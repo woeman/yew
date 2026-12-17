@@ -25,6 +25,7 @@ export const ICONS = {
   fog: S('<path d="M4 10h24M6 16h20M4 22h24"/>'),
   flag: S('<path d="M8 4v25"/><path d="M8 5h16l-4 6 4 6H8"/>'),
   back: S('<path d="M20 6L10 16l10 10"/>'),
+  eye: S('<path d="M3 16c4-7 9-10 13-10s9 3 13 10c-4 7-9 10-13 10S7 23 3 16z"/><circle cx="16" cy="16" r="4"/>'),
   sword: S('<path d="M16 3v20M11 23h10M16 23v6"/>'),
 };
 export const icon = (k) => ICONS[k] || ICONS.flag;

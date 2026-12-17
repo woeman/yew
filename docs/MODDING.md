@@ -22,7 +22,10 @@ phone-sized browser window. Jump straight into a mode with `?mode=agincourt` (or
 | `game/data/heroes.js` | King Henry and Edward, Prince of Wales |
 | `game/data/events.js` | Timed things inside a wave: bombardment, weather change, flux, extra spawns |
 | `game/data/history.js` | The history cards. Short, sourced, honest about doubt |
-| `game/src/engine/` | The rules (no DOM). `game.js` is the whole simulation |
+| `game/data/rules.js` | Tuning numbers for morale, fatigue, quivers, the fallen, the adaptive French, light, prisoners |
+| `game/data/cameras.js` | The three camera views every battle gets (field, line, commander) |
+| `game/data/advisors.js` | The tutor in each mode and every line he can say, as small rules |
+| `game/src/engine/` | The rules (no DOM). `game.js` is the core simulation, `systems.js` the deeper layers, `advisor.js` the tutor, `camera.js` where each view looks |
 | `game/src/render/canvas.js` | Draws the field. Could be swapped for a 3D renderer using the GLBs |
 | `game/src/main.js` | Screens, HUD, panels, input |
 
@@ -85,5 +88,35 @@ Yew.DATA.ENEMIES.knight.speed = 3   // takes effect for new spawns
   baggage raiders hunt your units, not your line. Banner lords speed up the men around them. Men crowd and slow in the press.
 - **Upgrades and orders.** Faster draw, heavier bows, padded jacks, veteran companies, earthworks;
   Council of War orders for the whole army.
-- **Hero.** Henry (or Edward at Crécy and Poitiers) walks where you tap, fights, and makes nearby archers loose faster.
+- **Hero and retinue.** Henry (or Edward at Crécy and Poitiers) walks where you tap and makes nearby archers
+  loose faster. Edward carries a bow. Tap a company and choose Follow: it joins his retinue, with billmen
+  forming in front of him and archers on his flanks, and marches wherever he goes.
+- **Movable companies.** Archers, billmen and the Harfleur garrison can be ordered to a new spot (tap, Move,
+  tap the ground). They are slow in mud and cannot shoot while marching.
+- **Morale.** Every enemy has nerve. Arrow hits, comrades falling beside them and horses impaled on stakes
+  shake them; below 20% they break and run back, spreading panic through the ranks. Banners rally them.
+  Your companies have nerve too: damage, being flanked, a nearby company destroyed or the hero falling
+  shake them. Wavering companies shoot slower; broken ones stop shooting. The hero steadies everyone inside
+  his command radius.
+- **Tiring archers.** A war bow is a heavy pull. Every loose tires the company; tired men shoot slower.
+  Hold fire and they recover.
+- **Quivers and pages.** Each company carries its own arrows (24 a man). When a quiver runs low a page runs a
+  sheaf from the nearest cart (or the baggage at the rear). Enemies who reach the pages cut them down.
+- **The fallen.** Every kill leaves bodies on that tile. Heaps slow those who follow, horses most, and the
+  enemy paths around them, so a good killing ground shapes the next wave.
+- **The French adapt.** Before each wave the French look at your line: with many stakes their knights dismount,
+  against massed archers they bring crossbowmen (who aim at your bowmen first), their horse lean toward your
+  weaker wing, and their foot path around your strongest killing grounds. Turn off per mode with `adaptive: false`.
+- **Veterans.** Companies get county names and earn ranks from kills (Blooded, Seasoned, Veteran): faster
+  reload, steadier nerve. On the March they carry their name, rank and wounds to the next battle.
+- **Light.** Waves can set `light` (1 = day, 0.3 = near dark). Range falls for both sides as light fails.
+  Crécy runs into the night, Harfleur has a night assault.
+- **Prisoners and ransom.** Nobles beaten down near your men, bogged, or running may yield. Their families pay
+  a quarter of the ransom after each wave. Guarding them slows your melee companies. When raiders hit the
+  baggage while you hold prisoners, you face the choice Henry faced at Agincourt.
+- **The tutor.** A made-up second-in-command with a real job of the time (a centenar, a master bowman, a
+  French sergeant, a squire) tells you what to decide right now. Add lines in `data/advisors.js`:
+  `{ id, priority, phase, cooldown, when: (g, h) => cond ? { text, focus: {x, y} } : null }`.
+- **Cameras.** Field (whole map), Line (low behind your archers), Commander (follows the hero). The engine
+  only says where each looks (`cameraTarget`), with pitch, height and yaw ready for a 3D renderer.
 - **Packing up.** On the March to Calais, archers carry their own stakes, wagons carry carts, ditches stay behind, and food runs out.

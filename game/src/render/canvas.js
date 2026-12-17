@@ -43,6 +43,7 @@ export class Renderer {
     this.ui = { select: null, placing: null, aim: false, ghost: null, ping: null, heroSel: false };
     this.rain = Array.from({ length: 140 }, () => ({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.6 }));
     this.time = 0;
+    this.cam = null; // { x, y, s } current camera, eased toward this.camGoal
   }
 
   resize(g) {
@@ -58,6 +59,28 @@ export class Renderer {
     this.s = Math.min(availW / g.W, availH / g.H);
     this.ox = (this.w - g.W * this.s) / 2;
     this.oy = this.pad.top + (availH - g.H * this.s) / 2;
+    this.fitS = this.s;
+    if (this.cam && this.camGoal?.fit) this.cam = { x: g.W / 2, y: g.H / 2, s: this.s };
+  }
+
+  // Camera: target comes from engine/camera.js cameraTarget(). The 2D view uses x, y and span;
+  // a 3D renderer would also use pitch, height and yaw. snap = jump without easing.
+  setCamera(g, target, dt, snap = false) {
+    this.camGoal = target;
+    const availW = this.w - this.pad.side * 2, availH = this.h - this.pad.top - this.pad.bottom;
+    const fitS = Math.min(availW / g.W, availH / g.H);
+    const goal = target.fit ? { x: g.W / 2, y: g.H / 2, s: fitS } : { x: target.x, y: target.y, s: Math.max(fitS, availW / target.span) };
+    if (!this.cam || snap) this.cam = { ...goal };
+    const k = 1 - Math.exp(-dt * 5);
+    for (const key of ['x', 'y', 's']) this.cam[key] += (goal[key] - this.cam[key]) * k;
+    // keep the field filling the view when zoomed in
+    const c = this.cam;
+    const halfW = availW / 2 / c.s, halfH = availH / 2 / c.s;
+    const cx = g.W <= halfW * 2 ? g.W / 2 : Math.min(Math.max(c.x, halfW), g.W - halfW);
+    const cy = g.H <= halfH * 2 ? g.H / 2 : Math.min(Math.max(c.y, halfH), g.H - halfH);
+    this.s = c.s;
+    this.ox = this.pad.side + availW / 2 - cx * c.s;
+    this.oy = this.pad.top + availH / 2 - cy * c.s;
   }
 
   toWorld(px, py) { return { x: (px - this.ox) / this.s, y: (py - this.oy) / this.s }; }
@@ -180,18 +203,27 @@ export class Renderer {
       const u = g.D.UNITS[this.ui.placing];
       if (u?.attack) ring(ctx, this.ui.ghost.x + 0.5, this.ui.ghost.y + 0.5, u.attack.range + 0.6 * (tileDef(g, idx(g, this.ui.ghost.x, this.ui.ghost.y))?.height || 0), 'rgba(240,230,200,0.55)', true);
     }
-    if (g.hero && g.hero.down <= 0 && this.ui.heroSel) ring(ctx, g.hero.x, g.hero.y, g.hero.def.aura.radius, 'rgba(230,190,90,0.6)', true);
+    if (g.hero && g.hero.down <= 0 && (this.ui.heroSel || this.ui.moving)) ring(ctx, g.hero.x, g.hero.y, g.hero.def.command ?? g.hero.def.aura.radius, 'rgba(230,190,90,0.6)', true);
+    // marching companies: a line to where they are going
+    for (const st of g.structs) if (st.moving && !st.dead) {
+      const m = st.moving; const tx = m.x ?? (m.to % g.W) + 0.5, ty = m.y ?? ((m.to / g.W) | 0) + 0.5;
+      ctx.strokeStyle = 'rgba(240,230,200,0.5)'; ctx.lineWidth = 0.05; ctx.setLineDash([0.2, 0.15]);
+      ctx.beginPath(); ctx.moveTo(st.x, st.y); ctx.lineTo(tx, ty); ctx.stroke(); ctx.setLineDash([]);
+      corners(ctx, Math.floor(tx), Math.floor(ty), 1, 1);
+    }
 
     // depth-sorted actors
     const actors = [];
     for (const st of g.structs) if (!st.def.ground) actors.push([st.y, 0, st]);
     for (const e of g.enemies) actors.push([e.y, 1, e]);
     if (g.hero && g.hero.down <= 0) actors.push([g.hero.y, 2, g.hero]);
+    for (const r of g.runners || []) actors.push([r.y, 3, r]);
     actors.sort((a, b) => a[0] - b[0]);
     for (const [, kind, o] of actors) {
       if (kind === 0) this.drawStruct(ctx, g, o);
       else if (kind === 1) this.drawEnemy(ctx, g, o);
-      else this.drawHero(ctx, g, o);
+      else if (kind === 2) this.drawHero(ctx, g, o);
+      else this.drawRunner(ctx, g, o);
     }
     // selection corners
     if (sel && !sel.dead) corners(ctx, sel.x - 0.5, sel.y - 0.5, 1, 1);
@@ -230,9 +262,21 @@ export class Renderer {
     }
     // volley aim
     if (this.ui.aim) { ctx.strokeStyle = 'rgba(160,30,30,0.9)'; ctx.lineWidth = 0.05; ctx.setLineDash([0.15, 0.1]); ctx.strokeRect(0.05, 0.05, g.W - 0.1, g.H - 0.1); ctx.setLineDash([]); }
+    if (this.ui.focus) { const f = this.ui.focus; f.t -= dt; if (f.t > 0) { const a = Math.min(1, f.t) * (0.6 + 0.4 * Math.sin(this.time * 6)); ring(ctx, f.x, f.y, 0.7, `rgba(240,200,90,${a})`); ring(ctx, f.x, f.y, 1.1, `rgba(240,200,90,${a * 0.5})`); } else this.ui.focus = null; }
     if (this.ui.ping) { const p = this.ui.ping; p.t -= dt; if (p.t > 0) ring(ctx, p.x, p.y, 1.1 + (0.6 - p.t), `rgba(${p.color || '200,40,40'},${p.t * 1.5})`); else this.ui.ping = null; }
     ctx.restore();
     this.drawWeather(g, dt);
+    // dusk and night
+    const dark = 1 - Math.min(1, g.light ?? 1);
+    if (dark > 0.02) { ctx.fillStyle = `rgba(12,16,38,${dark * 0.62})`; ctx.fillRect(0, 0, this.w, this.h); }
+  }
+
+  drawRunner(ctx, g, r) {
+    // a page with a sheaf of arrows under his arm
+    shadow(ctx, r.x, r.y, 0.18, 0.07);
+    const bob = Math.abs(Math.sin(this.time * 14 + r.x)) * 0.04;
+    this.drawFigure(ctx, 'archer-front', r.x, r.y - bob, 0.85, { tint: '#6b5a3a' });
+    if (!r.back) { ctx.fillStyle = '#d9c99a'; for (let n = 0; n < 4; n++) ctx.fillRect(r.x + 0.1 + n * 0.035, r.y - 0.62 - bob, 0.02, 0.3); }
   }
 
   drawGrid(g) {
@@ -288,6 +332,14 @@ export class Renderer {
       if (st.arrow === 'bodkin') { ctx.fillStyle = '#d8d2c2'; ctx.fillRect(st.x + 0.34, st.y + 0.2, 0.08, 0.08); }
     }
     if (st.s.hp && hpR < 0.999) bar(ctx, st.x, st.y - 0.85, hpR, st.ai ? '#4a6bb5' : '#c8b46a');
+    if (st.quiver != null && !st.ai) { const q = st.quiver / Math.max(1, (st.s.men || 1) * g.D.RULES.quiver.perMan); bar(ctx, st.x, st.y - 0.75, Math.min(1, q), q < 0.25 ? '#c0702a' : '#d8d2c2'); }
+    if (st.state && st.state !== 'steady') {
+      ctx.fillStyle = st.state === 'broken' ? '#c03a2a' : '#e2b54a'; ctx.font = 'bold 0.42px serif'; ctx.textAlign = 'center';
+      ctx.fillText(st.state === 'broken' ? '✕' : '!', st.x + 0.42, st.y - 0.55);
+    }
+    if (st.flanked) { ctx.strokeStyle = 'rgba(200,50,40,0.8)'; ctx.lineWidth = 0.05; ctx.strokeRect(st.x - 0.48, st.y - 0.48, 0.96, 0.96); }
+    if (st.rank) { ctx.fillStyle = '#e2b54a'; for (let n = 0; n < st.rank; n++) { const cx = st.x - 0.45, cy = st.y - 0.55 + n * 0.1; ctx.beginPath(); ctx.moveTo(cx - 0.08, cy); ctx.lineTo(cx, cy - 0.06); ctx.lineTo(cx + 0.08, cy); ctx.lineTo(cx + 0.08, cy + 0.03); ctx.lineTo(cx, cy - 0.03); ctx.lineTo(cx - 0.08, cy + 0.03); ctx.fill(); } }
+    if (g.hero?.retinue?.includes(st.id)) { ctx.fillStyle = '#e2b54a'; ctx.beginPath(); ctx.arc(st.x, st.y + 0.45, 0.06, 0, 7); ctx.fill(); }
     if (st.hitFlash > 0) { ctx.fillStyle = 'rgba(200,40,30,0.25)'; ctx.fillRect(st.x - 0.5, st.y - 0.5, 1, 1); }
   }
 
@@ -296,6 +348,7 @@ export class Renderer {
     const bob = Math.abs(Math.sin(e.step)) * 0.03;
     const sink = e.bogged ? 0.08 : 0;
     shadow(ctx, e.x, e.y, d.size * 1.2, d.size * 0.45);
+    if (e.routing) ctx.globalAlpha = 0.7;
     const name = d.move === 'horse' && Math.abs(e.vx) > Math.abs(e.vy) * 1.2 ? 'knight-mounted-side' : d.sprite;
     this.drawFigure(ctx, name, e.x, e.y + 0.05 - bob, h, { tint: d.tint, flip: name.endsWith('side') && e.face < 0, sink: sink * 3 });
     if (e.bogged) { ctx.fillStyle = 'rgba(45,32,20,0.85)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + 0.03, d.size * 0.9, 0.08, 0, 0, 7); ctx.fill(); }
@@ -303,6 +356,7 @@ export class Renderer {
     if (e.burn) { ctx.fillStyle = `rgba(255,140,40,${0.6 + 0.3 * Math.sin(this.time * 15)})`; ctx.beginPath(); ctx.arc(e.x, e.y - h * 0.5, 0.08, 0, 7); ctx.fill(); }
     if (e.hitFlash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(e.x, e.y - h * 0.5, 0.14, 0, 7); ctx.fill(); }
     if (e.hp < e.maxHp) bar(ctx, e.x, e.y - h - 0.08, e.hp / e.maxHp, '#a8322a');
+    ctx.globalAlpha = 1;
   }
 
   drawHero(ctx, g, h) {

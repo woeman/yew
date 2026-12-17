@@ -2,6 +2,8 @@
 // The game is a plain object `g`. The UI reads it and calls the action functions at the bottom.
 import { makeRng, clamp, dist2, deepClone, applyEffects } from './util.js';
 import { loadMap, tileDef, idx, tileAt, getField, invalidateFields, setTile, N8 } from './map.js';
+import * as S from './systems.js';
+import { advisorTick } from './advisor.js';
 
 let NEXT_ID = 1;
 
@@ -21,6 +23,7 @@ export function createGame(D, modeId, opts = {}) {
     weather: 'clear', wind: { x: 0, y: 0 },
     stats: { arrows: 0, hits: 0, kills: 0, leaks: 0, volleys: 0, missesThisWave: 0 },
     listeners: {},
+    runners: [], prisoners: [], ransomPaid: 0, decisions: [], pendingDecision: null, light: 1, frenchPlan: null,
   };
   g.side = mode.side || 'english';
   g.infiniteArrows = !!mode.infiniteArrows;
@@ -33,6 +36,7 @@ export function createGame(D, modeId, opts = {}) {
 
 export function on(g, type, fn) { (g.listeners[type] ||= []).push(fn); }
 export function emit(g, type, data) {
+  (g.recent ||= {})[type] = { t: g.t, data };
   for (const fn of g.listeners[type] || []) fn(data, g);
   for (const fn of g.listeners['*'] || []) fn({ type, data }, g);
   g.mode.on?.[type]?.(g, data);
@@ -54,6 +58,8 @@ function startStage(g, si) {
   // keep packed units, drop the rest
   g.structs = []; g.enemies = []; g.shots = []; g.pending = []; g.effects = []; g.decals = [];
   loadMap(g, stage.map);
+  g.fallen = new Float32Array(g.W * g.H); g.fallenSince = 0; g.runners = [];
+  g.light = stage.light ?? g.mode.light ?? 1;
   for (let i = 0; i < g.tiles.length; i++) {
     const t = tileDef(g, i);
     if (t.wall || t.gate) placeStruct(g, t.wall ? 'wall' : 'gate', i % g.W, (i / g.W) | 0, { free: true, side: 'player', force: true });
@@ -162,9 +168,12 @@ export function placeStruct(g, unitId, tx, ty, opts = {}) {
     id: NEXT_ID++, unit: unitId, def: d, i, x: tx + 0.5, y: ty + 0.5,
     side: opts.side || 'player', upgrades: { ...(from?.upgrades || {}) }, arrow: from?.arrow || d.attack?.arrow,
     cd: g.rng() * 1.5, spent: from ? 0 : unitCost(g, unitId), dead: false, hitFlash: 0, target: null,
+    morale: d.men ? 1 : null, name: from?.name, xp: from?.xp || 0, rank: from?.rank || 0,
   };
   refreshStats(g, s);
-  s.hp = s.s.hp;
+  s.hp = s.s.hp * (from?.hpRatio ?? 1);
+  S.initQuiver(g, s);
+  S.nameCompany(g, s);
   g.structs.push(s); g.sAt[i] = s;
   invalidateFields(g);
   emit(g, 'placed', s);
@@ -226,6 +235,7 @@ function removeStruct(g, s) {
 
 function structDestroyed(g, s) {
   removeStruct(g, s);
+  S.friendLost(g, s);
   if (s.def.tags?.includes('wall')) setTile(g, s.i, 'R');
   g.effects.push({ kind: 'dust', x: s.x, y: s.y, t: 0.8, max: 0.8 });
   emit(g, 'destroyed', s);
@@ -235,6 +245,7 @@ export function damageStruct(g, s, amount, pierce = 0) {
   if (s.dead || !s.s.hp) return;
   const arm = clamp((s.s.armour || 0) - pierce, 0, 0.9);
   s.hp -= amount * (1 - arm);
+  S.structShaken(g, s, (amount * (1 - arm)) / s.s.hp);
   s.hitFlash = 0.15;
   if (s.hp <= 0) structDestroyed(g, s);
 }
@@ -242,7 +253,7 @@ export function damageStruct(g, s, amount, pierce = 0) {
 const unitHeight = (g, s) => (tileDef(g, s.i).height || 0) + (s.s.height || 0);
 export function structRange(g, s) {
   const a = s.s.attack; if (!a) return 0;
-  return (a.range + 0.6 * unitHeight(g, s)) * (weatherDef(g).rangeMul || 1);
+  return (a.range + 0.6 * unitHeight(g, s)) * (weatherDef(g).rangeMul || 1) * S.lightRangeMul(g);
 }
 
 // ---------------------------------------------------------------- enemies
@@ -251,14 +262,16 @@ export function spawnEnemy(g, id, kind = 'main', at = null) {
   if (!d) return null;
   let tiles = g.spawns[kind] || g.spawns.main;
   if (!tiles?.length) tiles = g.spawns.main || [0];
-  const ti = at ?? g.rng.pick(tiles);
+  const ti = at ?? S.pickSpawnTile(g, tiles, kind, d);
   const hpMul = (g.mode.hpMul?.(g) ?? 1) * (g.nextWaveHpMul || 1);
   const e = {
     id: NEXT_ID++, type: id, def: d, x: (ti % g.W) + g.rng.range(0.2, 0.8), y: ((ti / g.W) | 0) + g.rng.range(0.2, 0.8),
     hp: d.hp * hpMul, maxHp: d.hp * hpMul, move: d.move || 'foot', behaviour: d.behaviour || 'advance',
     lane: g.rng.range(-0.3, 0.3), cd: 0, shootCd: g.rng.range(0.5, 2), burn: null, charged: false,
     dead: false, bogged: false, standing: 0, hitFlash: 0, vx: 0, vy: 0, face: 1, step: g.rng() * 10,
+    morale: S.enemyMoraleStart(g, d), routing: false, spawnTile: ti,
   };
+  e.moraleMax = e.morale;
   g.enemies.push(e);
   emit(g, 'spawned', e);
   return e;
@@ -271,18 +284,22 @@ function enemyArmour(g, e) {
   return a;
 }
 
-export function damageEnemy(g, e, amount, arrow = null, fromPlayer = true) {
+export function damageEnemy(g, e, amount, arrow = null, fromPlayer = true, src = null) {
   if (e.dead) return;
+  if (arrow?.speed) e.morale -= g.D.RULES.morale.hitShock;
   let mul = 1;
   if (arrow?.vs) for (const tag of e.def.tags || []) if (arrow.vs[tag]) mul *= arrow.vs[tag];
   const arm = clamp(enemyArmour(g, e) - (arrow?.pierce || 0), 0, 0.92);
   e.hp -= amount * mul * (1 - arm);
   e.hitFlash = 0.12;
-  if (e.hp <= 0) killEnemy(g, e, fromPlayer);
+  if (e.hp <= 0) { if (fromPlayer && S.tryCapture(g, e)) return; killEnemy(g, e, fromPlayer, src); }
 }
 
-function killEnemy(g, e, byPlayer = true) {
+function killEnemy(g, e, byPlayer = true, src = null) {
   e.dead = true;
+  S.addFallen(g, e);
+  S.shock(g, e.x, e.y, g.D.RULES.morale.deathShock);
+  S.creditKill(g, src);
   if (byPlayer) {
     g.stats.kills++;
     if (g.side !== 'french-attack') g.silver += e.def.bounty || 0;
@@ -339,7 +356,7 @@ function landShot(g, sh) {
   const fizzled = a.rainFizzle && g.rng() < (weatherDef(g).fireFizzle || 0);
   if (best) {
     g.stats.hits++;
-    damageEnemy(g, best, a.damage * (sh.dmgMul || 1), a);
+    damageEnemy(g, best, a.damage * (sh.dmgMul || 1), a, true, sh.src);
     if (a.burn && !fizzled && !best.dead) best.burn = { dps: a.burn.dps, t: a.burn.time };
   } else {
     g.stats.missesThisWave++;
@@ -374,9 +391,11 @@ export function callVolley(g, x, y) {
     for (let b = 0; b < bursts; b++) {
       const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
       if (dist2(s.x, s.y, px, py) > r * r) continue;
+      if (s.broken || s.moving) continue;
       const men = liveMen(s);
+      S.loosed(g, s);
       for (let k = 0; k < men * per / bursts + (bursts > 1 ? 1 : 0); k++) {
-        if (!takeArrows(g, s.arrow)) break;
+        if (!S.takeFromQuiver(g, s, s.arrow)) break;
         const [ox, oy] = g.rng.disc(1.1);
         g.pending.push({ at: g.t + b * 0.7 + g.rng.range(0, 0.45), s, tx: px + ox, ty: py + oy, arrowId: s.arrow });
         n++;
@@ -399,14 +418,112 @@ const liveMen = (s) => Math.max(1, Math.ceil((s.s.men || 1) * clamp(s.hp / s.s.h
 
 // ---------------------------------------------------------------- hero
 export function moveHero(g, x, y) {
-  if (!g.hero || g.hero.down > 0) return;
-  g.hero.tx = clamp(x, 0.3, g.W - 0.3); g.hero.ty = clamp(y, 0.3, g.H - 0.3);
+  const h = g.hero;
+  if (!h || h.down > 0) return;
+  h.tx = clamp(x, 0.3, g.W - 0.3); h.ty = clamp(y, 0.3, g.H - 0.3);
+  orderRetinue(g);
+}
+
+// ---------------------------------------------------------------- companies that march
+// A mobile company leaves its tile, walks in a straight line, and takes up a new tile on arrival.
+// While marching it cannot shoot or block, and it leaves anything it was standing behind.
+export function isMobile(s) { return !!s.def.mobile && !s.ai && !s.dead; }
+
+export function orderMove(g, s, x, y) {
+  if (!isMobile(s)) return false;
+  const dest = nearestFreeTile(g, s, Math.floor(x), Math.floor(y));
+  if (dest < 0) return false;
+  if (g.sAt[s.i] === s) { g.sAt[s.i] = null; invalidateFields(g); }
+  s.moving = { i: dest, x: (dest % g.W) + 0.5, y: ((dest / g.W) | 0) + 0.5 };
+  s.target = null;
+  emit(g, 'ordered', s);
+  return true;
+}
+
+function claimed(g, i, except) { return g.structs.some((o) => o !== except && o.moving && o.moving.i === i); }
+
+function nearestFreeTile(g, s, tx, ty) {
+  const place = s.def.place || 'build';
+  let best = -1, bd = Infinity;
+  for (let r = 0; r <= 4 && best < 0; r++) {
+    for (let y = ty - r; y <= ty + r; y++) for (let x = tx - r; x <= tx + r; x++) {
+      const i = idx(g, x, y); if (i < 0) continue;
+      const t = tileDef(g, i);
+      if (t.spawn || t.goal || (place === 'build' ? !t.build : !t.walk)) continue;
+      if ((g.sAt[i] && g.sAt[i] !== s) || claimed(g, i, s)) continue;
+      const d = (x - tx) ** 2 + (y - ty) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
+  }
+  return best;
+}
+
+function marchStep(g, s, dt) {
+  const m = s.moving;
+  const ti = tileAt(g, s.x, s.y);
+  const mud = ti >= 0 ? g.mud[ti] : 0;
+  const sp = (s.s.march || 1.2) * (1 - Math.min(0.5, mud * 0.5)) * dt;
+  const dx = m.x - s.x, dy = m.y - s.y, d = Math.hypot(dx, dy);
+  if (d > sp) { s.x += (dx / d) * sp; s.y += (dy / d) * sp; return; }
+  let dest = m.i;
+  if (g.sAt[dest] && g.sAt[dest] !== s) dest = nearestFreeTile(g, s, dest % g.W, (dest / g.W) | 0);
+  s.moving = null;
+  if (dest < 0) { dest = s.i; }
+  s.i = dest; s.x = (dest % g.W) + 0.5; s.y = ((dest / g.W) | 0) + 0.5;
+  g.sAt[dest] = s;
+  s.cd = Math.max(s.cd, 0.8); // unslinging, nocking
+  invalidateFields(g);
+  emit(g, 'arrived', s);
+}
+
+// ---------------------------------------------------------------- the hero's retinue
+// Companies attached to the hero march with him and keep a formation around him:
+// melee companies screen in front (toward the enemy), shooters stand on the flanks and behind.
+const SLOTS = {
+  front: [[0, -1.2], [-1.1, -1.1], [1.1, -1.1], [-2.2, -0.9], [2.2, -0.9]],
+  flank: [[-1.3, 0.2], [1.3, 0.2], [-2.4, 0.4], [2.4, 0.4], [0, 1.3], [-1.2, 1.4], [1.2, 1.4]],
+};
+
+export function toggleRetinue(g, s) {
+  const h = g.hero; if (!h || !isMobile(s)) return false;
+  h.retinue ||= [];
+  const k = h.retinue.indexOf(s.id);
+  if (k >= 0) h.retinue.splice(k, 1); else h.retinue.push(s.id);
+  emit(g, 'retinue', { s, joined: k < 0 });
+  return k < 0;
+}
+export function retinueOf(g) {
+  const h = g.hero; if (!h?.retinue) return [];
+  h.retinue = h.retinue.filter((id) => g.structs.some((s) => s.id === id && !s.dead));
+  return h.retinue.map((id) => g.structs.find((s) => s.id === id));
+}
+export function facing(g, x, y) {
+  // the enemy comes from the main spawn: "forward" points at it
+  const sp = (g.spawns.main || [0]);
+  let fx = 0, fy = 0;
+  for (const i of sp) { fx += (i % g.W) + 0.5; fy += ((i / g.W) | 0) + 0.5; }
+  fx = fx / sp.length - x; fy = fy / sp.length - y;
+  const l = Math.hypot(fx, fy) || 1;
+  return [fx / l, fy / l];
+}
+function orderRetinue(g) {
+  const h = g.hero; const list = retinueOf(g);
+  if (!list.length) return;
+  const [fx, fy] = facing(g, h.tx, h.ty);
+  const rx = -fy, ry = fx; // right-hand vector
+  let nf = 0, nl = 0;
+  for (const s of list) {
+    const melee = s.s.attack?.kind === 'melee';
+    const slot = melee ? SLOTS.front[nf++ % SLOTS.front.length] : SLOTS.flank[nl++ % SLOTS.flank.length];
+    const [sx, sy] = slot; // sx: right, sy: back (negative = forward)
+    orderMove(g, s, h.tx + rx * sx - fx * sy, h.ty + ry * sx - fy * sy);
+  }
 }
 function damageHero(g, amount, pierce = 0) {
   const h = g.hero; if (!h || h.down > 0) return;
   h.hp -= amount * (1 - clamp(h.def.armour - pierce, 0, 0.9));
   h.hitFlash = 0.15;
-  if (h.hp <= 0) { h.down = h.def.respawn; h.hp = 0; emit(g, 'toast', `${h.def.name} is carried back to the line`); }
+  if (h.hp <= 0) { h.down = h.def.respawn; h.hp = 0; S.heroFell(g); emit(g, 'toast', `${h.def.name} is carried back to the line`); }
 }
 
 // ---------------------------------------------------------------- waves
@@ -422,7 +539,8 @@ export function startWave(g) {
     w = { ...w, groups };
     g.through = 0;
   }
-  g.waveIndex = n; g.waveT = 0; g.phase = 'wave'; g.stats.missesThisWave = 0;
+  w = S.frenchCouncil(g, w);
+  g.waveIndex = n; g.waveT = 0; g.phase = 'wave'; g.stats.missesThisWave = 0; g.crisisRaised = false;
   g.currentWave = w;
   if (w.weather) setWeather(g, w.weather);
   g.nextWaveHpMul = w.hpMul || 1;
@@ -458,6 +576,9 @@ function waveCleared(g) {
     emit(g, 'toast', `Pages bring up ${resup} arrows, and gather ${recovered} more from the field`);
   }
   for (const s of g.structs) if (s.side === 'player' && s.s.hp && !s.def.tags?.includes('wall')) s.hp = Math.min(s.s.hp, s.hp + s.s.hp * 0.25);
+  for (const s of g.structs) if (s.morale != null) s.morale = Math.max(s.morale, 0.8);
+  S.refillQuivers(g);
+  S.payRansoms(g);
   if (g.hero) { g.hero.hp = g.hero.maxHp; g.hero.down = 0; }
   emit(g, 'wave-cleared', { n: g.waveIndex });
   if (!g.mode.endless && g.waveIndex >= waveList(g).length - 1) {
@@ -493,7 +614,7 @@ export function packAndMarch(g, choice = null) {
     if (s.unit === 'stakes') { if (stakes++ >= capacity.stakes) continue; }
     else if (s.unit === 'cart') { if (wagons++ >= capacity.wagons) continue; }
     else if (s.unit === 'ditch') continue;
-    carry.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow });
+    carry.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, hpRatio: s.s.hp ? Math.min(1, s.hp / s.s.hp + 0.3) : 1 });
   }
   g.reserve = carry;
   if (g.rations != null) { g.rations = Math.max(0, g.rations - (currentStage(g).days || 3)); }
@@ -540,6 +661,7 @@ function tick(g, dt) {
     while (g.spawnQueue.length && g.spawnQueue[0].at <= g.waveT) {
       const q = g.spawnQueue.shift();
       spawnEnemy(g, q.enemy, q.spawn);
+      if (q.spawn === 'rear' && !g.crisisRaised && g.prisoners.length) { g.crisisRaised = true; S.prisonerCrisis(g); }
     }
     for (const ev of g.timedEvents) {
       if (ev.next != null && g.waveT >= ev.next) {
@@ -553,7 +675,7 @@ function tick(g, dt) {
   if (g.pending.length) {
     const keep = [];
     for (const p of g.pending) {
-      if (p.at <= g.t) { if (!p.s.dead) fireShot(g, p.s.x + g.rng.range(-0.3, 0.3), p.s.y - 0.2, p.tx, p.ty, p.arrowId, { side: 'player', dmgMul: p.s.s.attack.damageMul || 1 }); }
+      if (p.at <= g.t) { if (!p.s.dead) fireShot(g, p.s.x + g.rng.range(-0.3, 0.3), p.s.y - 0.2, p.tx, p.ty, p.arrowId, { side: 'player', dmgMul: p.s.s.attack.damageMul || 1, src: p.s }); }
       else keep.push(p);
     }
     g.pending = keep;
@@ -568,6 +690,10 @@ function tick(g, dt) {
   }
   g.buckets = buckets;
 
+  S.lightTick(g, dt);
+  S.runnersTick(g, dt);
+  advisorTick(g, dt);
+  if (g.guardCrisis > 0) g.guardCrisis -= dt;
   updateStructs(g, dt, W);
   updateHero(g, dt);
   updateEnemies(g, dt, W, buckets);
@@ -614,9 +740,12 @@ function updateStructs(g, dt, W) {
     if (s.s.repair && g.phase === 'wave') {
       for (const o of g.structs) if (o !== s && o.def.tags?.includes('wall') && o.hp < o.s.hp && dist2(o.x, o.y, s.x, s.y) < s.s.repair.range ** 2) { o.hp = Math.min(o.s.hp, o.hp + s.s.repair.rate * dt); }
     }
+    if (s.moving) { marchStep(g, s, dt); continue; }
+    if (g.phase === 'wave') { S.structMoraleTick(g, s, dt); S.fatigueTick(g, s, dt); }
     const a = s.s.attack;
     if (!a || g.phase !== 'wave') continue;
-    let rate = 1;
+    if (s.broken) { s.cd = Math.max(s.cd, 0.3); continue; }
+    let rate = 1 / S.reloadFactor(g, s);
     if (hero && s.side === 'player' && dist2(hero.x, hero.y, s.x, s.y) < hero.def.aura.radius ** 2) rate /= hero.def.aura.reloadMul;
     if (hungry && !s.ai) rate *= 0.85;
     s.cd -= dt * rate;
@@ -635,7 +764,8 @@ function updateStructs(g, dt, W) {
     if (!best) { s.cd = 0.15; s.target = null; continue; }
     s.target = best;
     if (a.kind === 'melee') {
-      damageEnemy(g, best, a.damage, { pierce: a.pierce || 0, vs: {} });
+      const burden = 1 - S.guardBurden(g) * (g.guardCrisis > 0 ? 3 : 1);
+      damageEnemy(g, best, a.damage * (s.state === 'wavering' ? g.D.RULES.morale.waverMelee : 1) * Math.max(0.1, burden), { pierce: a.pierce || 0, vs: {} }, true, s);
       s.cd = a.reload; s.swing = 0.25;
       continue;
     }
@@ -645,13 +775,13 @@ function updateStructs(g, dt, W) {
     const arrow = g.D.ARROWS[s.arrow] || g.D.ARROWS[a.arrow];
     let fired = 0;
     for (let k = 0; k < men; k++) {
-      if (!s.ai && !takeArrows(g, s.arrow)) break;
+      if (!S.takeFromQuiver(g, s, s.arrow)) break;
       const d = Math.hypot(best.x - s.x, best.y - s.y);
       const T = d / arrow.speed;
       const lead = T * 0.9;
       const [ox, oy] = g.rng.disc(a.spread ?? 0.5);
       fireShot(g, s.x + g.rng.range(-0.35, 0.35), s.y + g.rng.range(-0.2, 0.2), best.x + best.vx * lead + ox, best.y + best.vy * lead + oy, s.arrow || a.arrow,
-        { side: 'player', dmgMul: a.damageMul || 1, delay: k * 0.05 });
+        { side: 'player', dmgMul: a.damageMul || 1, delay: k * 0.05, src: s });
       fired++;
     }
     if (!fired) {
@@ -662,6 +792,7 @@ function updateStructs(g, dt, W) {
       continue;
     }
     s.dry = false;
+    S.loosed(g, s);
     s.cd = a.reload * (arrow.reloadMul || 1) * g.rng.range(0.9, 1.1);
     s.draw = 0.35;
   }
@@ -685,6 +816,16 @@ function updateHero(g, dt) {
     else { h.tx = h.x; h.ty = h.y; }
   } else h.moving = false;
   h.cd -= dt;
+  const rg = h.def.ranged;
+  if (rg && h.cd <= 0 && g.phase === 'wave' && !h.moving) {
+    let best = null, bd = rg.range ** 2;
+    for (const e of g.enemies) { const d2v = dist2(e.x, e.y, h.x, h.y); if (!e.dead && d2v < bd && d2v > 0.8) { bd = d2v; best = e; } }
+    if (best && takeArrows(g, rg.arrow)) {
+      const T = Math.sqrt(bd) / g.D.ARROWS[rg.arrow].speed;
+      for (let k = 0; k < (rg.shots || 1); k++) fireShot(g, h.x, h.y - 0.2, best.x + best.vx * T, best.y + best.vy * T, rg.arrow, { side: 'player', dmgMul: rg.damageMul || 1, delay: k * 0.1 });
+      h.cd = rg.reload; h.draw = 0.35; return;
+    }
+  }
   if (h.cd <= 0 && g.phase === 'wave') {
     let best = null, bd = h.def.melee.range ** 2;
     for (const e of g.enemies) { const d2v = dist2(e.x, e.y, h.x, h.y); if (!e.dead && d2v < bd) { bd = d2v; best = e; } }
@@ -713,13 +854,14 @@ function updateEnemies(g, dt, W, buckets) {
     e.cd -= dt;
 
     // ranged: stop and shoot at the nearest unit in range
-    if (d.ranged && (e.shotsLeft ??= d.ranged.shots ?? 8) > 0) {
+    if (d.ranged && !e.routing && (e.shotsLeft ??= d.ranged.shots ?? 8) > 0) {
       e.shootCd -= dt;
-      const rr = d.ranged.range * (W.rangeMul || 1);
+      const rr = d.ranged.range * (W.rangeMul || 1) * S.lightRangeMul(g);
       let tgt = null, bd = rr * rr;
       for (const s of g.structs) {
         if (s.side !== 'player' || !s.s.hp || s.def.ground || !(s.s.attack || s.s.tags?.includes('wall'))) continue;
-        const d2v = dist2(s.x, s.y, e.x, e.y);
+        // crossbowmen pick out the bowmen first
+        const d2v = dist2(s.x, s.y, e.x, e.y) * (d.ranged.arrow === 'bolt' && s.s.attack?.kind === 'bow' ? 0.6 : 1);
         if (d2v < bd) { bd = d2v; tgt = s; }
       }
       if (hero && dist2(hero.x, hero.y, e.x, e.y) < bd) tgt = hero;
@@ -738,15 +880,17 @@ function updateEnemies(g, dt, W, buckets) {
     }
 
     // fight the hero if he is in the way
-    if (hero && dist2(hero.x, hero.y, e.x, e.y) < (0.45 + (d.size || 0.25)) ** 2) {
+    if (hero && !e.routing && dist2(hero.x, hero.y, e.x, e.y) < (0.45 + (d.size || 0.25)) ** 2) {
       if (e.cd <= 0) { damageHero(g, d.melee?.damage || 5); e.cd = d.melee?.reload || 1; e.swing = 0.25; }
       continue;
     }
 
+    S.enemyMoraleTick(g, e, dt);
     // pathing
-    const target = e.behaviour === 'hunt' ? 'units' : e.behaviour === 'sap' ? 'walls' : 'goal';
+    const target = e.routing ? 'spawn' : e.behaviour === 'hunt' ? 'units' : e.behaviour === 'sap' ? 'walls' : 'goal';
     const field = getField(g, e.move, target);
-    if (tdef.goal) { leak(g, e); continue; }
+    if (e.routing && (tdef.spawn || field[ti] < 0.6)) { e.dead = true; e.fled = true; g.silver += Math.round((d.bounty || 0) * 0.5); emit(g, 'fled', e); continue; }
+    if (!e.routing && tdef.goal) { leak(g, e); continue; }
     const W_ = g.W, x = ti % W_, y = (ti / W_) | 0;
     let next = -1, nv = field[ti];
     for (const [dx, dy] of N8) {
@@ -759,10 +903,10 @@ function updateEnemies(g, dt, W, buckets) {
     const blocker = (j) => { const s = j >= 0 ? g.sAt[j] : null; return s && s.side === 'player' && s.s.hp && isSolidFor(s, e.move) ? s : null; };
     const here = blocker(ti);
     const ahead = next >= 0 ? blocker(next) : null;
-    const foe = here || ahead;
+    const foe = e.routing ? null : here || ahead;
     if (foe) {
       if (!e.charged && d.charge) { damageStruct(g, foe, d.charge.damage); e.charged = true; }
-      if (foe.s.impale && e.move === 'horse') { if (e.cd <= 0) { damageEnemy(g, e, foe.s.impale.damage, null, true); damageStruct(g, foe, foe.s.impale.self); e.cd = d.melee?.reload || 1; } }
+      if (foe.s.impale && e.move === 'horse') { if (e.cd <= 0) { damageEnemy(g, e, foe.s.impale.damage, null, true, foe); S.shock(g, e.x, e.y, g.D.RULES.morale.impaleShock); damageStruct(g, foe, foe.s.impale.self); e.cd = d.melee?.reload || 1; } }
       else if (e.cd <= 0) {
         const mul = foe.def.tags?.includes('wall') ? (d.melee?.vs?.wall || 1) : 1;
         damageStruct(g, foe, (d.melee?.damage || 5) * mul);
@@ -785,6 +929,8 @@ function updateEnemies(g, dt, W, buckets) {
     if (e.move === 'foot' && crowd > 2) sp *= Math.max(0.45, 1 - 0.06 * (crowd - 2));
     for (const b of banners) if (b !== e && dist2(b.x, b.y, e.x, e.y) < b.def.aura.radius ** 2) { sp *= b.def.aura.speed; break; }
     if (e.standing > 0) sp *= 0.2;
+    if (g.fallen) sp *= S.fallenSpeed(g, ti, e.move);
+    if (e.routing) sp *= 1.15;
     const nx = (next % W_) + 0.5, ny = ((next / W_) | 0) + 0.5;
     let dx = nx - e.x, dy = ny - e.y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
     // lateral spread so a column doesn't walk single file
@@ -807,7 +953,7 @@ function isSolidFor(s, move) {
 
 // Handy for the sandbox and for ChatGPT: everything in one place.
 export const API = {
-  createGame, update, startWave, placeStruct, canPlace, sellStruct, upgradeStruct, setArrow, arrowAvailable,
+  createGame, update, startWave, placeStruct, orderMove, toggleRetinue, retinueOf, isMobile, canPlace, sellStruct, upgradeStruct, setArrow, arrowAvailable,
   buyDoctrine, callVolley, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
   addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit,
 };

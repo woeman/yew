@@ -47,6 +47,7 @@ export function getField(g, move, target = 'goal') {
   const heap = new Heap();
   let seeds = [];
   if (target === 'goal') seeds = g.goals;
+  else if (target === 'spawn') seeds = [...(g.spawns.main || []), ...(g.spawns.flank || []), ...(g.spawns.rear || [])];
   else {
     for (const s of g.structs) {
       if (s.dead || !s.s.hp || s.def.ground || s.side !== 'player') continue;
@@ -71,6 +72,10 @@ export function getField(g, move, target = 'goal') {
       let c = (dx && dy ? 1.414 : 1) / (tileDef(g, i).speed || 1);
       const s = g.sAt[i];
       if (s && !(target !== 'goal' && dist[i] === 0)) c += structCost(s, move);
+      // the fallen: heaps of dead men and horses are slow, ugly ground to cross
+      if (g.fallen && target !== 'spawn') c += (g.fallen[i] || 0) * (move === 'horse' ? g.D.RULES.fallen.pathHorse : g.D.RULES.fallen.pathFoot);
+      // the French commander steers foot around your killing grounds (threat map is set each wave)
+      if (g.threat && target === 'goal' && move === 'foot') c += g.threat[i] * g.D.RULES.adaptive.threatWeight;
       const nd = d + c;
       if (nd < dist[j]) { dist[j] = nd; heap.push(j, nd); }
     }

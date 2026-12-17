@@ -10,6 +10,9 @@ import { HEROES } from './heroes.js';
 import { EVENTS } from './events.js';
 import { HISTORY } from './history.js';
 import { MODES } from './modes.js';
+import { CAMERAS, CAMERA_ORDER } from './cameras.js';
+import { RULES } from './rules.js';
+import { ADVISORS, ADVICE, MODE_ADVISOR } from './advisors.js';
 
-export const DATA = { TILES, MAPS, UNITS, ENEMIES, ARROWS, UPGRADES, DOCTRINE, WEATHER, HEROES, EVENTS, HISTORY, MODES };
+export const DATA = { TILES, MAPS, UNITS, ENEMIES, ARROWS, UPGRADES, DOCTRINE, WEATHER, HEROES, EVENTS, HISTORY, MODES, CAMERAS, CAMERA_ORDER, RULES, ADVISORS, ADVICE, MODE_ADVISOR };
 export default DATA;

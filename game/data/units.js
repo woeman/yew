@@ -11,7 +11,7 @@
 export const UNITS = {
   archers: {
     name: 'Archers', short: 'Archers', side: 'english', cost: 50, hp: 120, armour: 0.1,
-    men: 6, solid: true, pathCost: 8, place: 'build',
+    men: 6, solid: true, pathCost: 8, place: 'build', mobile: true, march: 1.3,
     attack: { kind: 'bow', range: 5.5, reload: 2.0, arrow: 'broadhead', spread: 0.55 },
     arrowTypes: ['broadhead', 'bodkin', 'fire'],
     upgrades: ['draw', 'heavyBows', 'jacks', 'veteran', 'earthwork'],
@@ -22,7 +22,7 @@ export const UNITS = {
   },
   billmen: {
     name: 'Billmen', short: 'Billmen', side: 'english', cost: 60, hp: 240, armour: 0.35,
-    men: 3, solid: true, pathCost: 14, place: 'build',
+    men: 3, solid: true, pathCost: 14, place: 'build', mobile: true, march: 1.1,
     attack: { kind: 'melee', range: 1.3, reload: 1.0, damage: 14, pierce: 0.25 },
     upgrades: ['billDrill', 'jacks'], tags: ['melee'], icon: 'bill',
     sprite: 'billman-back', model: 'assets/models/yew-model-billman.glb',
@@ -51,7 +51,7 @@ export const UNITS = {
   // French garrison (Harfleur)
   crossbows: {
     name: 'Crossbowmen', short: 'Crossbows', side: 'french', cost: 55, hp: 80, armour: 0.3,
-    men: 3, solid: true, pathCost: 8, place: 'build',
+    men: 3, solid: true, pathCost: 8, place: 'build', mobile: true, march: 1.0,
     attack: { kind: 'bow', range: 5.2, reload: 3.4, arrow: 'bolt', spread: 0.3 },
     upgrades: ['crankDraw', 'pavise'], tags: ['archers'], icon: 'crossbow',
     sprite: 'knight-foot-back', tint: '#1d2f5c',
@@ -59,7 +59,7 @@ export const UNITS = {
   },
   garrison: {
     name: 'Men-at-arms', short: 'Garrison', side: 'french', cost: 65, hp: 260, armour: 0.55,
-    men: 2, solid: true, pathCost: 14, place: 'build',
+    men: 2, solid: true, pathCost: 14, place: 'build', mobile: true, march: 0.9,
     attack: { kind: 'melee', range: 1.3, reload: 1.1, damage: 16, pierce: 0.3 },
     upgrades: ['billDrill'], tags: ['melee'], icon: 'helm', sprite: 'knight-foot-back',
     blurb: 'Armoured defenders to hold a breach or the gate.',

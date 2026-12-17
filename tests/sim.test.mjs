@@ -2,6 +2,7 @@
 import { DATA } from '../game/data/index.js';
 import * as Y from '../game/src/engine/game.js';
 import { tileDef } from '../game/src/engine/map.js';
+import { resolveDecision } from '../game/src/engine/systems.js';
 
 function bot(g) {
   // spend silver: archers on buildable tiles near the goal, stakes in front, a few billmen
@@ -23,7 +24,10 @@ function bot(g) {
 function run(modeId, seed = 7) {
   const g = Y.createGame(DATA, modeId, { seed });
   let t = 0, waves = 0, volleys = 0;
+  const ev = {};
+  Y.on(g, '*', ({ type }) => { ev[type] = (ev[type] || 0) + 1; });
   while (g.phase !== 'over' && t < 3000) {
+    if (g.pendingDecision) resolveDecision(g, g.pendingDecision.options[seed % 2].id);
     if (g.phase === 'pack') Y.packAndMarch(g);
     if (g.phase === 'build') {
       if (g.side === 'french-attack') {
@@ -43,7 +47,9 @@ function run(modeId, seed = 7) {
     Y.update(g, 1 / 30); t += 1 / 30;
   }
   return { modeId, phase: g.phase, result: g.result, stage: g.stageIndex, wave: g.waveIndex + 1, lives: g.lives, through: g.through,
-    arrows: g.stats.arrows, hits: g.stats.hits, kills: g.stats.kills, leaks: g.stats.leaks, structs: g.structs.length, t: Math.round(t) };
+    arrows: g.stats.arrows, hits: g.stats.hits, kills: g.stats.kills, leaks: g.stats.leaks, structs: g.structs.length, t: Math.round(t),
+    ev: ['advice', 'rout', 'fled', 'captured', 'ransom', 'promoted', 'resupplied', 'runner-lost', 'company-state', 'french-plan', 'decision'].map((k) => `${k}:${ev[k] || 0}`).join(' '),
+    prisoners: g.prisoners.length, ransom: g.ransomPaid, maxFallen: Math.max(0, ...g.fallen).toFixed(1), light: g.light.toFixed(2) };
 }
 
 let fail = 0;

@@ -12,7 +12,7 @@ export const ENEMIES = {
   // ---- French, 1346-1415 ----
   footman: {
     name: 'Foot soldier', side: 'french', hp: 34, armour: 0.15, speed: 1.0, move: 'foot',
-    mudSens: 0.7, weight: 1, leak: 1, bounty: 4, size: 0.24, tags: ['unarmoured'],
+    mudSens: 0.7, weight: 1, leak: 1, bounty: 4, size: 0.24, tags: ['unarmoured'], morale: 0.75,
     melee: { damage: 5, reload: 1 }, sprite: 'billman-front', tint: '#2c3f73', scale: 0.85,
   },
   crossbowman: {
@@ -30,12 +30,12 @@ export const ENEMIES = {
   },
   manAtArms: {
     name: 'Man-at-arms', side: 'french', hp: 110, armour: 0.55, speed: 0.62, move: 'foot',
-    mudSens: 1.5, weight: 3, heavy: true, leak: 2, bounty: 12, size: 0.27, tags: ['armoured'],
+    mudSens: 1.5, weight: 3, heavy: true, leak: 2, bounty: 12, size: 0.27, tags: ['armoured'], ransom: 20, morale: 1.1,
     melee: { damage: 16, reload: 1.2 }, sprite: 'knight-foot-front', model: 'assets/models/yew-model-knight-foot.glb',
   },
   knight: {
     name: 'Mounted knight', side: 'french', hp: 140, armour: 0.45, speed: 1.9, move: 'horse',
-    mudSens: 1.7, weight: 5, heavy: true, leak: 2, bounty: 16, size: 0.36, tags: ['horse', 'armoured'],
+    mudSens: 1.7, weight: 5, heavy: true, leak: 2, bounty: 16, size: 0.36, tags: ['horse', 'armoured'], ransom: 35, morale: 1.2,
     charge: { damage: 55 }, melee: { damage: 18, reload: 1.1 },
     sprite: 'knight-mounted-front', model: 'assets/models/yew-model-knight-mounted.glb', scale: 1.15,
   },
@@ -52,7 +52,7 @@ export const ENEMIES = {
   },
   banner: {
     name: 'Banner lord', side: 'french', hp: 220, armour: 0.6, speed: 0.55, move: 'foot',
-    mudSens: 1.4, weight: 3, heavy: true, leak: 3, bounty: 40, size: 0.3, tags: ['armoured'],
+    mudSens: 1.4, weight: 3, heavy: true, leak: 3, bounty: 40, size: 0.3, tags: ['armoured'], ransom: 100, morale: 1.6, steady: true,
     aura: { radius: 2.2, speed: 1.25 }, melee: { damage: 20, reload: 1.2 },
     sprite: 'knight-foot-front', flag: true,
   },
@@ -70,7 +70,7 @@ export const ENEMIES = {
   },
   engManAtArms: {
     name: 'English man-at-arms', side: 'english', hp: 120, armour: 0.55, speed: 0.65, move: 'foot',
-    mudSens: 1.3, weight: 3, heavy: true, leak: 2, bounty: 14, size: 0.27, tags: ['armoured'],
+    mudSens: 1.3, weight: 3, heavy: true, leak: 2, bounty: 14, size: 0.27, tags: ['armoured'], ransom: 20,
     melee: { damage: 18, reload: 1.2 }, sprite: 'knight-foot-front', tint: '#8a1f1f',
   },
   miner: {

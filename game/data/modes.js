@@ -15,13 +15,13 @@ const AGINCOURT_WAVES = [
     ['footman', 10, 1.0, 0], ['crossbowman', 5, 1.4, 4],
   ], { weather: 'drizzle' }),
   W('stakes', 'Horsemen gather on their wings!', [
-    ['knight', 7, 1.1, 0], ['footman', 8, 0.9, 6],
+    ['knight', 7, 1.1, 0], ['footman', 8, 0.9, 6], ['flankRider', 3, 1.5, 4, 'flank'],
   ]),
   W('mud', 'Dismounted men-at-arms come on through the mud.', [
     ['manAtArms', 10, 1.2, 0], ['footman', 10, 0.8, 3],
   ], { weather: 'rain' }),
   W('longbow', 'Cavalry and foot together!', [
-    ['knight', 8, 0.9, 0], ['manAtArms', 12, 1.0, 5], ['crossbowman', 6, 1.2, 10],
+    ['knight', 8, 0.9, 0], ['manAtArms', 12, 1.0, 5], ['crossbowman', 6, 1.2, 10], ['flankRider', 4, 1.2, 3, 'flank'],
   ]),
   W('bodkins', 'Their vanguard closes in plate.', [
     ['manAtArms', 22, 0.8, 0], ['banner', 1, 0, 8],
@@ -34,31 +34,31 @@ const AGINCOURT_WAVES = [
   ]),
   W('french-command', 'The rearguard comes on. Hold the line!', [
     ['manAtArms', 34, 0.55, 0], ['banner', 3, 5, 2], ['crossbowman', 10, 1, 6], ['footman', 20, 0.5, 12],
-  ], { bonus: 0 }),
+  ], { bonus: 0, light: 0.8 }),
 ];
 
 const CRECY_WAVES = [
   W('crecy-ridge', 'The French come up the valley as evening falls.', [
     ['genoese', 12, 1.0, 0],
-  ], { weather: 'shower' }),
+  ], { weather: 'shower', light: 1 }),
   W('genoese', 'The crossbowmen advance again, shouting.', [
     ['genoese', 12, 0.9, 0], ['footman', 8, 0.9, 6],
-  ], { weather: 'overcast' }),
+  ], { weather: 'overcast', light: 0.95 }),
   W('crecy-charges', 'Knights ride down their own crossbowmen to reach us!', [
-    ['genoese', 6, 0.6, 0], ['knight', 10, 0.9, 3],
-  ]),
+    ['genoese', 6, 0.6, 0], ['knight', 10, 0.9, 3], ['flankRider', 3, 1.4, 5, 'flank'],
+  ], { light: 0.85 }),
   W('crecy-pits', 'Another charge up the slope!', [
     ['knight', 14, 0.8, 0], ['footman', 8, 0.8, 5],
-  ]),
+  ], { light: 0.75 }),
   W('black-prince', 'They press the Prince\'s division hard.', [
-    ['knight', 16, 0.7, 0], ['manAtArms', 8, 1, 6],
-  ], { hpMul: 1.2 }),
+    ['knight', 16, 0.7, 0], ['manAtArms', 8, 1, 6], ['flankRider', 4, 1.2, 2, 'flank'],
+  ], { hpMul: 1.2, light: 0.6 }),
   W('crecy-guns', 'Charge after charge into the dusk.', [
     ['knight', 20, 0.6, 0], ['banner', 1, 0, 8],
-  ], { hpMul: 1.3 }),
+  ], { hpMul: 1.3, light: 0.45 }),
   W('blind-king', 'The last great charge, in the dark.', [
     ['knight', 26, 0.5, 0], ['banner', 2, 5, 4], ['manAtArms', 10, 0.8, 10],
-  ], { hpMul: 1.4, weather: 'fog' }),
+  ], { hpMul: 1.4, weather: 'fog', light: 0.3 }),
 ];
 
 const HARFLEUR_WAVES = [
@@ -71,9 +71,9 @@ const HARFLEUR_WAVES = [
   W('harfleur-guns', 'The great guns open fire!', [
     ['engArcher', 10, 0.9, 0], ['miner', 5, 1.5, 4], ['engManAtArms', 4, 1.5, 10],
   ], { events: [{ type: 'bombard', at: 2, every: 7, count: 2, damage: 80, say: 'Gunstones crash into the walls' }] }),
-  W('harfleur-repairs', 'Another assault on the breaches.', [
+  W('harfleur-repairs', 'A night assault on the breaches.', [
     ['engBillman', 14, 0.7, 0], ['engManAtArms', 6, 1.2, 6], ['miner', 4, 1.5, 3],
-  ], { events: [{ type: 'bombard', at: 1, every: 6, count: 2, damage: 80 }] }),
+  ], { light: 0.45, events: [{ type: 'bombard', at: 1, every: 6, count: 2, damage: 80 }] }),
   W('dysentery', 'Fewer of them now. The flux is in their camp.', [
     ['engArcher', 12, 0.8, 0], ['engManAtArms', 10, 1, 4],
   ], { hpMul: 0.8, events: [{ type: 'bombard', at: 1, every: 5, count: 3, damage: 90 }] }),
@@ -87,7 +87,7 @@ const POITIERS_WAVES = [
     ['knight', 8, 1, 0],
   ]),
   W('poitiers-flank', 'More horse, and foot behind them.', [
-    ['knight', 10, 0.8, 0], ['footman', 10, 0.7, 4],
+    ['knight', 10, 0.8, 0], ['footman', 10, 0.7, 4], ['flankRider', 3, 1.4, 3, 'flank'],
   ]),
   W('archery-law', 'The Dauphin\'s division advances on foot.', [
     ['manAtArms', 18, 0.7, 0], ['crossbowman', 6, 1, 4],
@@ -142,12 +142,12 @@ export const MODES = {
         W('somme-fords', 'They try to stop the crossing!', [['knight', 6, 1, 0], ['footman', 12, 0.8, 4]]),
         W('hunger', 'A last attack at the ford.', [['manAtArms', 8, 1, 0], ['knight', 6, 1, 6]]),
       ] },
-      { map: 'peronne', name: 'The road beyond Péronne', days: 5, silver: 120, weather: 'drizzle', waves: [
+      { map: 'peronne', name: 'The road beyond Péronne', days: 5, silver: 220, weather: 'drizzle', waves: [
         W('heralds', 'French riders on both flanks!', [['flankRider', 6, 1.2, 0, 'flank'], ['footman', 12, 0.8, 2]]),
         W('stakes', 'Cavalry down the road!', [['knight', 12, 0.8, 0], ['flankRider', 4, 1.5, 5, 'flank']]),
-        W('archers-pay', 'Men-at-arms block the road ahead.', [['manAtArms', 14, 0.9, 0], ['crossbowman', 8, 1, 3]]),
+        W('archers-pay', 'Men-at-arms block the road ahead.', [['manAtArms', 12, 1.0, 0], ['crossbowman', 5, 1.2, 4]]),
       ] },
-      { map: 'agincourt', name: 'Agincourt', silver: 150, weather: 'rain', waves: [
+      { map: 'agincourt', name: 'Agincourt', silver: 260, weather: 'rain', waves: [
         W('mud', 'The French host advances.', [['knight', 8, 0.9, 0], ['manAtArms', 16, 0.8, 4]]),
         W('the-press', 'The main battle, packed tight.', [['manAtArms', 28, 0.6, 0], ['banner', 2, 5, 3]]),
         W('baggage-raid', 'The baggage is attacked!', [['manAtArms', 20, 0.7, 0], ['raider', 8, 0.7, 5, 'rear']]),
