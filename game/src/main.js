@@ -5,6 +5,7 @@ import { tileDef, idx } from './engine/map.js';
 import { Renderer, loadAssets, loadArt } from './render/canvas.js';
 import { cameraViews, cameraTarget } from './engine/camera.js';
 import { resolveDecision, RANK_NAMES, quiverCap } from './engine/systems.js';
+import { painting, frame as gilt, fillet, arrow, shower, seal } from './ui/paint.js';
 import { icon } from './ui/icons.js';
 
 const $ui = document.getElementById('ui');
@@ -50,65 +51,63 @@ function clearUI() { $ui.innerHTML = ''; view.layer = null; view.sheet = null; }
 function showTitle() {
   G = null; view.screen = 'title'; clearUI();
   const el = h(`<div class="screen" id="title" style="background-image:url(assets/art/title.jpg)">
-    <div class="shade"></div>
-    <div class="top"><h1>YEW</h1><div class="rule">❧</div><div class="sub">The longbow · 1346–1415</div></div>
+    <canvas class="rain" aria-hidden="true"></canvas>
+    <div class="shade"></div>${gilt}
+    <div class="top"><div class="era">1346 &nbsp;·&nbsp; 1415</div><h1>Yew</h1>${arrow}<div class="sub">The Longbow</div></div>
     <div class="actions">
-      <button class="btn red" data-go="map">Play</button>
-      <button class="btn blue" data-go="march">Campaign</button>
+      <button class="btn red" data-go="map">Choose battle</button>
+      <button class="btn blue" data-go="march">March to Calais</button>
       <button class="link" data-go="more">More ways to play</button>
     </div></div>`);
   el.querySelector('[data-go=map]').onclick = showMap;
   el.querySelector('[data-go=march]').onclick = () => startMode('march');
   el.querySelector('[data-go=more]').onclick = showMore;
   $ui.append(el);
+  shower(el.querySelector('.rain'));
   const ctx = canvas.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 
 // ================================================================ campaign map (battle select)
 function showMap(selected) {
-  view.screen = 'map'; clearUI();
+  G = null; view.screen = 'map'; clearUI();
   const done = save.get('won', {});
   const main = Object.entries(DATA.MODES).filter(([, m]) => m.main && m.pin);
   let sel = typeof selected === 'string' ? selected : save.get('lastMode', 'agincourt');
   if (!DATA.MODES[sel]?.main) sel = 'agincourt';
   const el = h(`<div class="screen" id="map">
-    <div class="header"><button class="back" aria-label="Back">${icon('back')}</button><h2>Campaign</h2><div class="sub">Northern France · 1346–1415</div></div>
-    <div class="mapwrap"><img src="assets/art/campaign-map.jpg" alt=""><div class="pins"></div></div>
-    <div class="mapfoot"><h3></h3><div class="blurb"></div><div class="date"></div><button class="btn red begin">Begin battle</button></div>
+    <div class="header"><button class="back" aria-label="Back">${icon('back')}</button><h2>Campaign</h2><div class="sub">Northern France &nbsp; · &nbsp; 1346–1415</div></div>
+    <div class="mapwrap"><img src="assets/art/campaign-vellum.webp" alt="">
+      <svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M18 81Q29 77 43 80T75 71Q82 61 74 44.5T58 13"/></svg>
+      <span class="calais">Calais</span><div class="pins"></div>${gilt}</div>
+    <div class="mapfoot"><div class="date"></div><h3></h3><div class="blurb"></div><button class="btn red begin">Begin battle</button></div>
   </div>`);
   el.querySelector('.back').onclick = showTitle;
-  const pins = el.querySelector('.pins'), img = el.querySelector('img');
-  const emblem = { agincourt: '✕', crecy: '⛰', harfleur: '♜', march: '➶' };
+  const pins = el.querySelector('.pins');
   for (const [id, m] of main) {
-    const p = h(`<button class="pin ${done[id] ? 'done' : ''}" data-id="${id}"><span class="seal">${emblem[id] || '✦'}</span><span class="label ${m.pin.baked ? 'hidden' : ''}">${esc(m.name.replace('The March to Calais', 'The March'))}</span></button>`);
+    const p = h(`<button class="pin ${done[id] ? 'done' : ''}" data-id="${id}" aria-label="${esc(m.name)}${done[id] ? ', won' : ''}"><span class="seal">${seal(id)}</span><span class="label">${esc(m.name.replace('The March to Calais', 'The March'))}</span></button>`);
+    p.style.left = m.pin.x * 100 + '%'; p.style.top = m.pin.y * 100 + '%';
     p.onclick = () => { sel = id; paint(); };
     pins.append(p);
   }
-  const layout = () => { // pins sit over the image, which is cropped to cover
-    const r = el.querySelector('.mapwrap').getBoundingClientRect();
-    const ar = 864 / 1290; let w = r.height * ar, hh = r.height; if (w < r.width) { w = r.width; hh = w / ar; }
-    pins.style.width = w + 'px'; pins.style.height = hh + 'px';
-    for (const p of pins.children) { const m = DATA.MODES[p.dataset.id]; p.style.left = m.pin.x * 100 + '%'; p.style.top = m.pin.y * 100 + '%'; }
-  };
   const paint = () => {
     const m = DATA.MODES[sel];
-    for (const p of pins.children) p.classList.toggle('sel', p.dataset.id === sel);
+    for (const p of pins.children) p.setAttribute('aria-pressed', String(p.dataset.id === sel));
+    el.querySelector('.route').classList.toggle('active', !!m.campaign);
     el.querySelector('h3').innerHTML = `${esc(m.name)}<small>${esc(m.subtitle)}</small>`;
     el.querySelector('.blurb').textContent = m.blurb;
     el.querySelector('.date').textContent = m.year;
     el.querySelector('.begin').textContent = m.campaign ? 'Begin the march' : 'Begin battle';
   };
   el.querySelector('.begin').onclick = () => startMode(sel);
-  img.onload = layout;
   $ui.append(el);
-  requestAnimationFrame(layout); addEventListener('resize', layout);
   paint();
 }
 
 function showMore() {
   const list = Object.entries(DATA.MODES).filter(([, m]) => !m.main);
+  const art = { poitiers: 'chronicle-poitiers.webp', endless: 'card-archer.jpg', french: 'card-charge.jpg', sandbox: 'card-stakes.jpg' };
   sheet(`<h3>More ways to play</h3>
-    ${list.map(([id, m]) => `<div class="row choice" data-id="${id}"><div class="grow"><b>${esc(m.name)}</b><span>${esc(m.subtitle)} · ${esc(m.blurb)}</span></div></div>`).join('')}`,
+    ${list.map(([id, m]) => `<button class="row choice story" data-id="${id}"><img src="assets/art/${art[id] || 'card-field.jpg'}" alt=""><div class="grow"><b>${esc(m.name)}</b><span>${esc(m.subtitle)} · ${esc(m.blurb)}</span></div></button>`).join('')}`,
   (el) => el.querySelectorAll('[data-id]').forEach((r) => (r.onclick = () => startMode(r.dataset.id))));
 }
 
@@ -124,6 +123,7 @@ async function startMode(id) {
   G.tutor = save.get('tutor', true);
   view.screen = 'battle'; view.cam = 'field'; view.pan = { x: 0, y: 0 };
   R.ui = { select: null, placing: null, aim: false, ghost: null, ping: null, heroSel: false, moving: null, focus: null };
+  R.cam = null;
   R.resize(G);
   hookEvents(G);
   buildBattleUI();
@@ -134,10 +134,10 @@ async function startMode(id) {
 function hookEvents(g) {
   Y.on(g, 'toast', (t) => toast(t));
   Y.on(g, 'card', ({ id }) => { if (g.waveIndex >= 0 && save.get('cards', true)) setTimeout(() => G === g && g.phase === 'build' && showCard(id), 600); });
-  Y.on(g, 'phase', () => buildBattleUI());
-  Y.on(g, 'wave-start', () => buildBattleUI());
+  Y.on(g, 'phase', () => { R.ui.aim = false; buildBattleUI(); });
+  Y.on(g, 'wave-start', () => { R.ui.placing = null; R.ui.ghost = null; buildBattleUI(); });
   Y.on(g, 'stage', ({ stage }) => { R.resize(g); toast(stage.name || ''); });
-  Y.on(g, 'over', (o) => setTimeout(() => showOver(o), 700));
+  Y.on(g, 'over', (o) => setTimeout(() => G === g && view.screen === 'battle' && showOver(o), 700));
   Y.on(g, 'destroyed', (s) => { if (R.ui.select === s) closeSheet(); });
   Y.on(g, 'advice', (a) => showAdvice(a));
   Y.on(g, 'decision', (d) => showDecision(d));
@@ -150,7 +150,7 @@ function hookEvents(g) {
 function showAdvice(a) {
   if (!G || view.screen !== 'battle') return;
   $ui.querySelector('.advice')?.remove();
-  const el = h(`<div class="advice"><div class="who"><b>${esc(a.who.name)}</b><span>${esc(a.who.role)}</span></div><p>${esc(a.text)}</p></div>`);
+  const el = h(`<button class="advice">${painting(a.who.id)}<span><span class="who"><b>${esc(a.who.name)}</b><em>${esc(a.who.role)}</em></span><span class="words">${esc(a.text)}</span></span></button>`);
   el.style.top = ((hudEls?.hud.offsetHeight || 50) + 6) + 'px';
   el.onclick = () => { if (a.focus) { R.ui.focus = { ...a.focus, t: 3 }; if (view.cam !== 'field') view.pan = { x: 0, y: 0 }; } el.remove(); };
   $ui.append(el);
@@ -174,7 +174,6 @@ function buildBattleUI() {
   const g = G, m = g.mode;
   const keep = [...$ui.children].filter((c) => c.classList.contains('card-back') || c.classList.contains('sheet-back') || c.classList.contains('over'));
   $ui.innerHTML = '';
-  const total = Y.totalWaves(g);
   const reverse = g.side === 'french-attack';
   const hud = h(`<div class="hud">
     <button class="ico" data-a="menu" aria-label="Menu">${icon('pause')}</button>
@@ -190,37 +189,43 @@ function buildBattleUI() {
   if (reverse) hud.querySelectorAll('.res')[0].classList.add('hidden');
 
   // build bar
+  const orders = h('<div class="orders"></div>');
   const bar = h('<div class="bar"></div>');
+  if (m.sandbox) bar.classList.add('sandbox');
   if (reverse) {
-    const b = h(`<button class="tool"><span>${icon('flag')}</span>Muster</button>`); b.onclick = showMuster; bar.append(b);
+    const b = h(`<button class="tool">${painting('muster')}<span>Muster</span></button>`); b.onclick = showMuster; bar.append(b);
   } else {
     for (const uid of m.units) {
       const u = DATA.UNITS[uid];
       const name = m.unitNames?.[uid] || u.short || u.name;
-      const b = h(`<button class="tool" data-u="${uid}">${icon(u.icon)}<span>${esc(name)}</span><span class="price">${Y.unitCost(g, uid)}</span><span class="badge hidden"></span></button>`);
-      b.onclick = () => { R.ui.placing = R.ui.placing === uid ? null : uid; R.ui.aim = false; R.ui.select = null; R.ui.heroSel = false; R.ui.ghost = null; refreshTools(); };
+      const b = h(`<button class="tool" data-u="${uid}">${painting(uid, icon(u.icon))}<span>${esc(name)}</span><span class="price">${Y.unitCost(g, uid)}</span><span class="badge hidden"></span></button>`);
+      b.onclick = () => { R.ui.moving = null; R.ui.placing = R.ui.placing === uid ? null : uid; R.ui.aim = false; R.ui.select = null; R.ui.heroSel = false; R.ui.ghost = null; refreshTools(); };
       bar.append(b);
     }
   }
-  if (m.doctrine?.length) { const c = h(`<button class="tool">${icon('council')}<span>Council</span><span class="price">orders</span></button>`); c.onclick = showCouncil; bar.append(c); }
-  if (m.sandbox) { const c = h(`<button class="tool">${icon('sword')}<span>Spawn</span><span class="price">sandbox</span></button>`); c.onclick = showSandbox; bar.append(c); }
-  $ui.append(bar);
+  if (m.doctrine?.length) { const c = h(`<button class="tool">${painting('council')}<span>Council</span><span class="price">Orders</span></button>`); c.onclick = showCouncil; bar.append(c); }
+  if (m.sandbox) { const c = h(`<button class="tool">${painting('spawn')}<span>Spawn</span><span class="price">Test</span></button>`); c.onclick = showSandbox; bar.append(c); }
+  const row = h('<div class="command"></div>');
+  orders.append(row, bar);
+  $ui.append(orders);
 
-  // right: volley + hold fire; left: hero + speed; centre: begin wave
+  // Give every command its own space below the terrain, including on short screens.
   const right = h('<div class="float right"></div>');
-  if (!reverse && m.units.includes('archers') || m.units.includes('crossbows')) {
-    const hold = h(`<button class="pill ${g.holdFire ? 'on' : ''}">${icon('hold')}Hold fire</button>`);
+  if (!reverse && (m.units.includes('archers') || m.units.includes('crossbows'))) {
+    const hold = h(`<button class="pill" aria-label="Hold fire">${icon('hold')}<span>Hold fire</span></button>`);
     hold.querySelector('svg').style.width = '18px';
-    hold.onclick = () => { g.holdFire = !g.holdFire; hold.classList.toggle('on', g.holdFire); toast(g.holdFire ? 'Hold! Save your arrows. The volley readies faster.' : 'Loose at will!'); };
+    hold.onclick = () => { g.holdFire = !g.holdFire; hold.setAttribute('aria-pressed', String(g.holdFire)); toast(g.holdFire ? 'Hold! Save your arrows. The volley readies faster.' : 'Loose at will!'); };
     const loose = h(`<button class="loose" aria-label="Loose volley"><svg class="cd" viewBox="0 0 86 86"><circle cx="43" cy="43" r="40" stroke="#c9a24a" stroke-width="4" fill="none" stroke-dasharray="251" stroke-dashoffset="0"/></svg><span>Loose!</span></button>`);
-    loose.onclick = () => { if (!Y.volleyReady(g)) return toast('The volley is not ready'); if (g.phase !== 'wave') return toast('Wait for the enemy'); R.ui.aim = !R.ui.aim; R.ui.placing = null; refreshTools(); toast(R.ui.aim ? 'Tap the field to loose a volley there' : ''); };
-    right.append(hold, loose);
+    loose.onclick = () => { if (!Y.volleyReady(g)) return toast('The volley is not ready'); if (g.phase !== 'wave') return toast('Wait for the enemy'); R.ui.aim = !R.ui.aim; R.ui.placing = null; R.ui.heroSel = false; R.ui.moving = null; refreshTools(); toast(R.ui.aim ? 'Tap the field to loose a volley there' : ''); };
+    hold.setAttribute('aria-pressed', String(g.holdFire));
+    right.append(hold);
+    if (g.phase === 'wave') right.append(loose);
   }
-  $ui.append(right);
+  row.append(right);
   const left = h('<div class="float left"></div>');
   if (g.hero) {
-    const hb = h(`<button class="pill">${icon('crown')}${esc(g.hero.def.name.split(',')[0])}</button>`); hb.querySelector('svg').style.width = '18px';
-    hb.onclick = () => { R.ui.heroSel = !R.ui.heroSel; R.ui.placing = null; R.ui.aim = false; refreshTools(); if (R.ui.heroSel) toast(`Tap the field to send ${g.hero.def.name.split(',')[0]} there`); };
+    const hb = h(`<button class="pill hero">${painting('crown')}<span>${esc(g.hero.def.name.split(',')[0])}</span></button>`);
+    hb.onclick = () => { R.ui.heroSel = !R.ui.heroSel; R.ui.moving = null; R.ui.placing = null; R.ui.aim = false; refreshTools(); if (R.ui.heroSel) toast(`Tap the field to send ${g.hero.def.name.split(',')[0]} there`); };
     left.append(hb);
   }
   const views = cameraViews(g);
@@ -233,25 +238,27 @@ function buildBattleUI() {
     toast(views.find((v) => v.id === view.cam)?.blurb || '');
   };
   left.append(cam);
-  const sp = h(`<button class="pill">${icon('fast')}<span>${g.speed}×</span></button>`); sp.querySelector('svg').style.width = '18px';
+  const sp = h(`<button class="pill speed" title="Game speed">${icon('fast')}<span>${g.speed}×</span></button>`); sp.querySelector('svg').style.width = '18px';
   sp.onclick = () => { g.speed = g.speed >= 3 ? 1 : g.speed + 1; sp.querySelector('span').textContent = g.speed + '×'; };
   left.append(sp);
-  $ui.append(left);
+  row.prepend(left);
   if (g.phase === 'build') {
     const c = h('<div class="float center"></div>');
     const n = g.waveIndex + 2;
-    const label = reverse ? 'Sound the advance' : `Begin wave ${n}${Number.isFinite(total) ? ' of ' + total : ''}`;
+    const label = reverse ? 'Sound the advance' : `Begin wave ${n}`;
     const go = h(`<button class="btn red small go">${label}</button>`);
-    go.onclick = () => { if (!Y.startWave(g)) toast(reverse ? 'Muster some men first' : 'No more waves'); else { R.ui.placing = null; } };
+    go.onclick = () => { if (!Y.startWave(g)) toast(reverse ? 'Muster some men first' : 'No more waves'); };
     c.append(go);
-    $ui.append(c);
+    row.append(c);
   } else if (g.phase === 'pack') { showPack(); }
   for (const k of keep) $ui.append(k);
   hudEls = { hud, bar, wave: hud.querySelector('.wave'), arrows: hud.querySelector('.arrows'), arrowbar: hud.querySelector('.arrowbar i'),
     silver: hud.querySelector('.silver'), lives: hud.querySelector('.lives'), wi: hud.querySelector('.wi'), mud: hud.querySelector('.mud i'),
     loose: right.querySelector('.loose'), cd: right.querySelector('.loose circle') };
   // the canvas leaves room for the bars
-  R.pad.top = hud.offsetHeight + 4; R.pad.bottom = bar.offsetHeight + 4; R.fit(g);
+  R.pad.top = hud.offsetHeight; R.pad.bottom = orders.offsetHeight; R.fit(g);
+  lastHud = '';
+  hudTick();
   refreshTools();
 }
 
@@ -260,11 +267,14 @@ function refreshTools() {
   for (const b of hudEls.bar.querySelectorAll('[data-u]')) {
     const uid = b.dataset.u;
     b.classList.toggle('on', R.ui.placing === uid);
+    b.setAttribute('aria-pressed', String(R.ui.placing === uid));
     const res = G.reserve.filter((r) => r.unit === uid).length;
     const badge = b.querySelector('.badge'); badge.classList.toggle('hidden', !res); badge.textContent = res + ' free';
     b.classList.toggle('poor', !res && G.silver < Y.unitCost(G, uid));
   }
   hudEls.loose?.classList.toggle('aim', !!R.ui.aim);
+  hudEls.loose?.setAttribute('aria-pressed', String(!!R.ui.aim));
+  $ui.querySelector('.hero')?.setAttribute('aria-pressed', String(!!R.ui.heroSel));
 }
 
 let lastHud = '';
@@ -276,7 +286,7 @@ function hudTick() {
   const key = [w, Math.floor(g.arrows), Math.floor(g.silver), g.lives, g.weather, g.through, g.morale, g.prisoners?.length].join();
   if (key !== lastHud) {
     lastHud = key;
-    hudEls.wave.textContent = `${stage}Wave ${Math.min(w, total)}${Number.isFinite(total) ? '/' + total : ''}`;
+    hudEls.wave.innerHTML = `<small>${stage}Wave</small>${Math.min(w, total)}${Number.isFinite(total) ? '/' + total : ''}`;
     hudEls.arrows.textContent = g.infiniteArrows ? '∞' : Math.floor(g.arrows);
     hudEls.arrowbar.style.width = Math.min(100, (g.arrows / 1500) * 100) + '%';
     hudEls.silver.textContent = Math.floor(g.silver);
@@ -339,7 +349,7 @@ function tapField(x, y) {
     else toast('They cannot stand there');
     return;
   }
-  if (R.ui.heroSel && g.hero) { Y.moveHero(g, x, y); R.ui.ping = { x, y, t: 0.5, color: '230,190,90' }; R.ui.heroSel = false; return; }
+  if (R.ui.heroSel && g.hero) { Y.moveHero(g, x, y); R.ui.ping = { x, y, t: 0.5, color: '230,190,90' }; R.ui.heroSel = false; refreshTools(); return; }
   if (g.hero && g.hero.down <= 0 && Math.hypot(g.hero.x - x, g.hero.y + 0.3 - y) < 0.6) { R.ui.heroSel = true; R.ui.placing = null; refreshTools(); toast(`Tap the field to send ${g.hero.def.name.split(',')[0]} there`); return; }
   const s = g.sAt[idx(g, tx, ty)];
   if (R.ui.placing) {
@@ -371,7 +381,7 @@ function sheet(html, wire) {
 function closeSheet() { view.sheet?.remove(); view.sheet = null; if (R) R.ui.select = null; }
 
 function openUnit(s) {
-  const g = G; R.ui.select = s;
+  const g = G;
   const draw = () => {
     if (s.dead) return closeSheet();
     const u = s.def, st = s.s, a = st.attack;
@@ -383,7 +393,7 @@ function openUnit(s) {
     }).join('');
     const arrows = (u.arrowTypes || []).map((id) => {
       const ar = DATA.ARROWS[id], ok = Y.arrowAvailable(g, id);
-      return `<button class="chip ${s.arrow === id ? 'on' : ''}" data-arrow="${id}" ${ok ? '' : 'disabled'} title="${esc(ar.blurb)}">${esc(ar.name)}${ok ? '' : ' 🔒'}</button>`;
+      return `<button class="chip ${s.arrow === id ? 'on' : ''}" data-arrow="${id}" ${ok ? '' : 'disabled'} title="${esc(ar.blurb)}">${esc(ar.name)}${ok ? '' : ' · locked'}</button>`;
     }).join('');
     const range = a ? (a.kind === 'bow' ? Y.structRange(g, s) : a.range).toFixed(1) : '–';
     const status = [];
@@ -394,7 +404,7 @@ function openUnit(s) {
     const mobile = Y.isMobile(s);
     const inRet = g.hero?.retinue?.includes(s.id);
     const orders = mobile ? `<div class="chips"><button class="chip" data-move>Move</button>${g.hero ? `<button class="chip ${inRet ? 'on' : ''}" data-ret>${inRet ? 'In retinue' : `Follow ${esc(g.hero.def.name.split(',')[0])}`}</button>` : ''}</div>` : '';
-    return `<h3>${esc(name)} <small>${Math.ceil(s.hp || 0)}/${Math.round(st.hp || 0)} hp</small></h3>
+    return `<h3>${painting(s.unit)}${esc(name)} <small>${Math.ceil(s.hp || 0)}/${Math.round(st.hp || 0)} hp</small></h3>
       ${status.length ? `<p class="status">${status.join('<br>')}</p>` : ''}
       ${orders}
       <p>${esc(u.blurb)}</p>
@@ -404,6 +414,7 @@ function openUnit(s) {
       <div class="foot">${u.card ? `<button class="btn blue small" data-card="${u.card}">History</button>` : ''}<button class="btn red small" data-sell>Sell ${Math.floor(s.spent * (g.phase === 'build' ? 0.8 : 0.5))}</button></div>`;
   };
   const el = sheet(draw(), wire);
+  R.ui.select = s;
   function wire(root) {
     root.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { if (Y.upgradeStruct(g, s, b.dataset.up)) rerender(); }));
     root.querySelectorAll('[data-arrow]').forEach((b) => (b.onclick = () => { if (Y.setArrow(g, s, b.dataset.arrow)) rerender(); else toast('Unlock it at the Council of War'); }));
@@ -417,7 +428,7 @@ function openUnit(s) {
 
 function showCouncil() {
   const g = G;
-  const draw = () => `<h3>Council of War <small>${Math.floor(g.silver)} silver</small></h3><p>Orders for the whole army. They last the battle.</p>` +
+  const draw = () => `<h3>${painting('council')}Council of War <small>${Math.floor(g.silver)} silver</small></h3><p>Orders for the whole army. They last the battle.</p>` +
     (g.prisoners?.length ? `<p class="status"><b>${g.prisoners.length} prisoners held</b>, worth ${g.prisoners.reduce((a, p) => a + p.ransom, 0)} silver in ransom. Their families pay a quarter after each attack${g.ransomPaid ? `; ${g.ransomPaid} paid so far` : ''}.</p>` : '') +
     g.mode.doctrine.map((id) => {
       const d = DATA.DOCTRINE[id], has = g.doctrine.has(id);
@@ -430,7 +441,7 @@ function showCouncil() {
 
 function showMuster() {
   const g = G, m = g.mode, w = g.nextWave;
-  const draw = () => `<h3>Muster <small>${Math.floor(g.silver)} livres left</small></h3>
+  const draw = () => `<h3>${painting('muster')}Muster <small>${Math.floor(g.silver)} livres left</small></h3>
     <p>Get <b>${w?.need ?? '?'}</b> men through the English line. Raiders go round the woods to the baggage. You have ${g.morale} attempt${g.morale === 1 ? '' : 's'} left.</p>` +
     m.sendable.map((id) => {
       const e = DATA.ENEMIES[id], n = g.muster[id] || 0;
@@ -523,10 +534,10 @@ function showCard(id, after) {
   const first = c.title.charAt(0), rest = c.title.slice(1);
   const el = h(`<div class="card-back"><div class="card">
     <div class="date">${esc(c.date)}</div>
-    <h2><span class="cap">${esc(first)}</span>${esc(rest)}</h2>
+    <h2><span class="cap">${esc(first)}</span><span>${esc(rest)}</span></h2>
     ${c.image ? `<img src="assets/art/${esc(c.image)}" alt="">` : ''}
     <p>${esc(c.body)}</p>
-    <div class="src">${esc(c.source)}</div>
+    <div class="src">${esc(c.source)}</div>${fillet}
     <button class="btn red">Continue</button>
   </div></div>`);
   el.querySelector('.btn').onclick = () => { el.remove(); view.layer = null; after?.(); };
@@ -539,7 +550,8 @@ function showOver({ result, card }) {
   const won = result === 'victory';
   if (won) { const d = save.get('won', {}); d[g.modeId] = true; save.set('won', d); }
   if (g.mode.endless) { const best = save.get('bestEndless', 0); if (g.waveIndex + 1 > best) save.set('bestEndless', g.waveIndex + 1); }
-  const el = h(`<div class="over">
+  closeSheet();
+  const el = h(`<div class="over">${gilt}${painting(won ? 'crown' : 'spawn')}${fillet}
     <h2>${won ? 'Victory' : g.mode.endless ? 'The line breaks' : 'Defeat'}</h2>
     <p>${won ? esc(g.mode.name) + ' is won.' : g.mode.endless ? `You held for ${g.waveIndex} waves. Best: ${save.get('bestEndless', 0)}.` : 'The line could not hold.'}</p>
     <div class="stats"><div><b>${g.stats.arrows.toLocaleString()}</b>arrows loosed</div><div><b>${g.stats.kills}</b>enemies felled</div><div><b>${g.stats.volleys}</b>volleys</div></div>

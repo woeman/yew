@@ -103,7 +103,7 @@ const POITIERS_WAVES = [
 export const MODES = {
   // ======== The main battles ========
   agincourt: {
-    name: 'Agincourt', subtitle: 'Field of Stakes', year: '25 October 1415', main: true, pin: { x: 0.73, y: 0.47, baked: true },
+    name: 'Agincourt', subtitle: 'Field of Stakes', year: '25 October 1415', main: true, pin: { x: 0.74, y: 0.445 },
     blurb: 'Open ploughland between two woods. Plant stakes, dig ditches and place your archers to shape the French advance. It has rained all night.',
     map: 'agincourt', side: 'english', hero: 'henry', weather: 'drizzle',
     units: ['archers', 'stakes', 'billmen', 'ditch', 'cart'],
@@ -112,7 +112,7 @@ export const MODES = {
     waves: AGINCOURT_WAVES, outro: 'agincourt-end',
   },
   crecy: {
-    name: 'Crécy', subtitle: 'Hold the Ridge', year: '26 August 1346', main: true, pin: { x: 0.36, y: 0.58 },
+    name: 'Crécy', subtitle: 'Hold the Ridge', year: '26 August 1346', main: true, pin: { x: 0.32, y: 0.56 },
     blurb: 'A winding valley climbs to your ridge. Height gives your archers range; the climb slows the French. Dig pits on the path.',
     map: 'crecy', side: 'english', hero: 'edward', weather: 'overcast',
     units: ['archers', 'stakes', 'ditch', 'billmen', 'cart'], unitNames: { ditch: 'Pits' },
@@ -121,7 +121,7 @@ export const MODES = {
     waves: CRECY_WAVES, outro: 'crecy-charges',
   },
   harfleur: {
-    name: 'Harfleur', subtitle: 'The Siege', year: 'August-September 1415', main: true, pin: { x: 0.11, y: 0.795, baked: true },
+    name: 'Harfleur', subtitle: 'The Siege', year: 'August-September 1415', main: true, pin: { x: 0.18, y: 0.81 },
     blurb: 'Play the French garrison. Hold the walls while English guns batter them; send masons to patch breaches.',
     map: 'harfleur', side: 'french', weather: 'overcast',
     units: ['crossbows', 'garrison', 'masons'],
@@ -131,7 +131,7 @@ export const MODES = {
     waves: HARFLEUR_WAVES, outro: 'harfleur-after', resource: 'Bolts',
   },
   march: {
-    name: 'The March to Calais', subtitle: 'Fighting retreat', year: 'October 1415', main: true, campaign: true, pin: { x: 0.75, y: 0.69 },
+    name: 'The March to Calais', subtitle: 'Fighting retreat', year: 'October 1415', main: true, campaign: true, pin: { x: 0.75, y: 0.71 },
     blurb: 'Three stands on the road from Harfleur. Between battles you pack up: archers carry their own stakes, and wagons carry the carts. Food runs short.',
     side: 'english', hero: 'henry', units: ['archers', 'stakes', 'billmen', 'ditch', 'cart'],
     doctrine: ['bodkins', 'fireArrows', 'spikedStakes', 'pitchDitches', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],

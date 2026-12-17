@@ -91,7 +91,7 @@ export const HISTORY = {
 
   // ---------- Crécy, 26 August 1346 ----------
   'crecy-ridge': {
-    date: '26 August 1346', title: 'The ridge at Crécy', image: 'card-field.jpg',
+    date: '26 August 1346', title: 'The ridge at Crécy', image: 'chronicle-crecy.webp',
     body: 'Edward III drew up his army on a ridge near Crécy-en-Ponthieu with woods behind it. The French arrived late in the day after a long march, and had to attack uphill into the setting sun.',
     source: 'Andrew Ayton and Philip Preston, The Battle of Crécy',
   },
@@ -128,12 +128,12 @@ export const HISTORY = {
 
   // ---------- Harfleur, August-September 1415 ----------
   'harfleur-siege': {
-    date: '18 August 1415', title: 'The siege of Harfleur', image: 'card-chronicle.jpg',
+    date: '18 August 1415', title: 'The siege of Harfleur', image: 'chronicle-harfleur.webp',
     body: 'Henry landed in Normandy in mid-August and surrounded Harfleur, the port at the mouth of the Seine. The town was walled and towered, and its defenders had prepared. You hold the walls for France.',
     source: 'Gesta Henrici Quinti',
   },
   'harfleur-flood': {
-    date: 'August 1415', title: 'The flooded valley', image: 'card-birdseye.jpg',
+    date: 'August 1415', title: 'The flooded valley', image: 'chronicle-harfleur.webp',
     body: 'The defenders dammed the river Lézarde, which flowed through the town, and flooded the valley on one side. The English could only come at Harfleur over the dry ground.',
     source: 'Gesta Henrici Quinti',
   },
@@ -158,14 +158,14 @@ export const HISTORY = {
     source: 'Gesta Henrici Quinti',
   },
   'harfleur-after': {
-    date: 'September 1415', title: 'A second Calais', image: 'card-field.jpg',
+    date: 'September 1415', title: 'A second Calais', image: 'chronicle-harfleur.webp',
     body: 'Henry put an English garrison into Harfleur and expelled many of its inhabitants, meaning to make it an English town like Calais. The siege had cost him dearly in men and time.',
     source: 'Anne Curry, Agincourt: A New History',
   },
 
   // ---------- Poitiers, 19 September 1356 ----------
   'poitiers-lane': {
-    date: '19 September 1356', title: 'The hedged lane', image: 'card-birdseye.jpg',
+    date: '19 September 1356', title: 'The hedged lane', image: 'chronicle-poitiers.webp',
     body: 'Near Poitiers, the Black Prince\'s army stood behind hedges and vineyards. A French mounted vanguard tried to charge up a narrow lane between the hedges, lined with English archers, and was shot down.',
     source: 'Geoffrey le Baker, Chronicle',
   },
@@ -187,12 +187,12 @@ export const HISTORY = {
 
   // ---------- The march to Calais, October 1415 ----------
   'march-calais': {
-    date: '8 October 1415', title: 'The march to Calais', image: 'card-field.jpg',
+    date: '8 October 1415', title: 'The march to Calais', image: 'chronicle-march.webp',
     body: 'After Harfleur, most of Henry\'s council urged him to sail home. Instead he marched for English-held Calais with about eight days\' food, hoping to show he could cross Normandy at will.',
     source: 'Anne Curry, Agincourt: A New History',
   },
   'somme-fords': {
-    date: '13-19 October 1415', title: 'The Somme', image: 'card-birdseye.jpg',
+    date: '13-19 October 1415', title: 'The Somme', image: 'chronicle-march.webp',
     body: 'The French held the ford of Blanchetaque near the river mouth, so Henry turned upstream along the Somme looking for a crossing, with a French army shadowing him on the far bank. He finally crossed at fords near Béthencourt and Voyennes on 19 October.',
     source: 'Anne Curry, Agincourt: A New History',
   },
