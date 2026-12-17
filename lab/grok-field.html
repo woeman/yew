@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Yew: Grok terrain test</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #8a969f;
+    overflow: hidden;
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+  canvas { display: block; touch-action: none; }
+  #label {
+    position: fixed;
+    z-index: 2;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 4px 8px;
+    color: rgba(232, 228, 220, 0.88);
+    font: 12.5px/1.35 ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0.03em;
+    pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  }
+  #err {
+    position: fixed;
+    z-index: 3;
+    left: 10px;
+    right: 10px;
+    top: 10px;
+    color: #f0d0c8;
+    font: 12px/1.4 ui-monospace, monospace;
+    white-space: pre-wrap;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="label">Yew: Grok terrain test</div>
+<div id="err" hidden></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+const FOG = 0x8a969f;
+const FIELD = 200;
+const SEGS = 256;
+const FURROW = 8.35;
+
+const F2 = 0.5 * (Math.sqrt(3) - 1);
+const G2 = (3 - Math.sqrt(3)) / 6;
+const GRAD = [[1, 1], [-1, 1], [1, -1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]];
+const perm = new Uint8Array(512);
+(() => {
+  const p = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) p[i] = i;
+  let s = 14151025;
+  for (let i = 255; i > 0; i--) {
+    s = (s * 16807 + 13) % 2147483647;
+    const j = s % (i + 1);
+    const t = p[i]; p[i] = p[j]; p[j] = t;
+  }
+  for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
+})();
+
+function noise2(xin, yin) {
+  const s = (xin + yin) * F2;
+  const i = Math.floor(xin + s);
+  const j = Math.floor(yin + s);
+  const t = (i + j) * G2;
+  const x0 = xin - (i - t);
+  const y0 = yin - (j - t);
+  const i1 = x0 > y0 ? 1 : 0;
+  const j1 = x0 > y0 ? 0 : 1;
+  const x1 = x0 - i1 + G2;
+  const y1 = y0 - j1 + G2;
+  const x2 = x0 - 1 + 2 * G2;
+  const y2 = y0 - 1 + 2 * G2;
+  const ii = i & 255;
+  const jj = j & 255;
+  let n0 = 0, n1 = 0, n2 = 0;
+  let t0 = 0.5 - x0 * x0 - y0 * y0;
+  if (t0 >= 0) {
+    const g = GRAD[perm[ii + perm[jj]] & 7];
+    t0 *= t0;
+    n0 = t0 * t0 * (g[0] * x0 + g[1] * y0);
+  }
+  let t1 = 0.5 - x1 * x1 - y1 * y1;
+  if (t1 >= 0) {
+    const g = GRAD[perm[ii + i1 + perm[jj + j1]] & 7];
+    t1 *= t1;
+    n1 = t1 * t1 * (g[0] * x1 + g[1] * y1);
+  }
+  let t2 = 0.5 - x2 * x2 - y2 * y2;
+  if (t2 >= 0) {
+    const g = GRAD[perm[ii + 1 + perm[jj + 1]] & 7];
+    t2 *= t2;
+    n2 = t2 * t2 * (g[0] * x2 + g[1] * y2);
+  }
+  return 70 * (n0 + n1 + n2);
+}
+
+function fbm(x, y, oct) {
+  let amp = 1, freq = 1, sum = 0, norm = 0;
+  for (let i = 0; i < oct; i++) {
+    sum += amp * noise2(x * freq, y * freq);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.03;
+  }
+  return sum / norm;
+}
+
+function makeRng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+function smoothstep(e0, e1, x) {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
+}
+
+function wander(z) {
+  return (
+    1.45 * Math.sin(z * 0.027) +
+    0.7 * Math.sin(z * 0.011 + 1.4) +
+    0.38 * noise2(z * 0.021, 2.2)
+  );
+}
+
+function wanderSlope(z) {
+  return (
+    1.45 * 0.027 * Math.cos(z * 0.027) +
+    0.7 * 0.011 * Math.cos(z * 0.011 + 1.4)
+  );
+}
+
+function broad(x, z) {
+  return fbm(x * 0.0072 + 12, z * 0.0064 - 4, 4);
+}
+
+function terrainHeight(x, z) {
+  let h = 1.45 * fbm(x * 0.0072 + 12, z * 0.0064 - 4, 5);
+  h += 0.32 * fbm(x * 0.02 + 3.2, z * 0.018 + 8, 3);
+  const phase = (x + wander(z)) * (Math.PI * 2 / FURROW);
+  const c = Math.cos(phase);
+  h += Math.sign(c) * Math.pow(Math.abs(c), 0.7) * 0.42;
+  h += 0.04 * noise2(x * 0.28 + 1.7, z * 0.24);
+  return h;
+}
+
+function snapToFurrow(x, z) {
+  const w = wander(z);
+  const k = Math.round((x + w) / FURROW - 0.5);
+  return (k + 0.5) * FURROW - w;
+}
+
+function hash2(i, j) {
+  let n = Math.imul(i, 374761393) + Math.imul(j, 668265263);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise(u, v, period) {
+  const x = u * period;
+  const y = v * period;
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const p = period;
+  const h = (i, j) => hash2(((i % p) + p) % p, ((j % p) + p) % p);
+  return (
+    h(ix, iy) * (1 - sx) * (1 - sy) +
+    h(ix + 1, iy) * sx * (1 - sy) +
+    h(ix, iy + 1) * (1 - sx) * sy +
+    h(ix + 1, iy + 1) * sx * sy
+  );
+}
+
+function makeMudMaps() {
+  const S = 512;
+  const height = new Float32Array(S * S);
+  for (let y = 0; y < S; y++) {
+    const v = y / S;
+    for (let x = 0; x < S; x++) {
+      const u = x / S;
+      let n = 0;
+      n += 0.5 * valueNoise(u, v, 6);
+      n += 0.28 * valueNoise(u, v, 13);
+      n += 0.14 * valueNoise(u, v, 27);
+      n += 0.08 * valueNoise(u, v, 54);
+      n += 0.075 * Math.sin((u * 36 + 0.12 * Math.sin(v * Math.PI * 2 * 2)) * Math.PI * 2);
+      height[y * S + x] = n;
+    }
+  }
+  const nCan = document.createElement("canvas");
+  nCan.width = nCan.height = S;
+  const nctx = nCan.getContext("2d", { willReadFrequently: true });
+  const nimg = nctx.createImageData(S, S);
+  const rCan = document.createElement("canvas");
+  rCan.width = rCan.height = S;
+  const rctx = rCan.getContext("2d", { willReadFrequently: true });
+  const rimg = rctx.createImageData(S, S);
+  const strength = 2.6;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const hl = height[y * S + ((x + S - 1) % S)];
+      const hr = height[y * S + ((x + 1) % S)];
+      const hd = height[((y + 1) % S) * S + x];
+      const hu = height[((y + S - 1) % S) * S + x];
+      let nx = (hl - hr) * strength;
+      let ny = (hd - hu) * strength;
+      let nz = 1;
+      const inv = 1 / Math.hypot(nx, ny, nz);
+      nx *= inv; ny *= inv; nz *= inv;
+      const o = (y * S + x) * 4;
+      nimg.data[o] = (nx * 0.5 + 0.5) * 255;
+      nimg.data[o + 1] = (ny * 0.5 + 0.5) * 255;
+      nimg.data[o + 2] = (nz * 0.5 + 0.5) * 255;
+      nimg.data[o + 3] = 255;
+      const hgt = height[y * S + x];
+      const rough = 0.84 + clamp01(hgt) * 0.16;
+      const rv = rough * 255;
+      rimg.data[o] = rv;
+      rimg.data[o + 1] = rv;
+      rimg.data[o + 2] = rv;
+      rimg.data[o + 3] = 255;
+    }
+  }
+  nctx.putImageData(nimg, 0, 0);
+  rctx.putImageData(rimg, 0, 0);
+  const normalMap = new THREE.CanvasTexture(nCan);
+  const roughMap = new THREE.CanvasTexture(rCan);
+  for (const tex of [normalMap, roughMap]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.repeat.set(64, 64);
+    tex.anisotropy = 8;
+  }
+  return { normalMap, roughMap };
+}
+
+function makeEnvironment(renderer) {
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 512;
+  const g = c.getContext("2d");
+  const sky = g.createLinearGradient(0, 0, 0, 512);
+  sky.addColorStop(0, "#66727c");
+  sky.addColorStop(0.38, "#8e99a3");
+  sky.addColorStop(0.5, "#a4aeb6");
+  sky.addColorStop(0.62, "#909aa3");
+  sky.addColorStop(1, "#5c666e");
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 1024, 512);
+  const rng = makeRng(77);
+  for (let i = 0; i < 36; i++) {
+    const x = rng() * 1024;
+    const y = 70 + rng() * 300;
+    g.fillStyle = `rgba(${150 + (rng() * 28) | 0},${156 + (rng() * 26) | 0},${162 + (rng() * 24) | 0},${0.05 + rng() * 0.06})`;
+    g.beginPath();
+    g.ellipse(x, y, 70 + rng() * 200, 14 + rng() * 36, rng() * 0.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const env = pmrem.fromEquirectangular(tex).texture;
+  tex.dispose();
+  pmrem.dispose();
+  return env;
+}
+
+function makeCanopy(seed) {
+  const rng = makeRng(seed);
+  const parts = [];
+  for (let b = 0; b < 3; b++) {
+    const rad = 0.62 + rng() * 0.48;
+    const geo = new THREE.IcosahedronGeometry(rad, 1);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const len = Math.hypot(x, y, z) || 1;
+      const nx = x / len, ny = y / len, nz = z / len;
+      const jag = 0.72 + rng() * 0.5;
+      let yy = ny * jag;
+      if (ny < 0) yy *= 0.28;
+      pos.setXYZ(i, nx * jag * rad, yy * rad * 0.7, nz * jag * rad);
+    }
+    geo.translate((rng() - 0.5) * 0.85, (rng() - 0.25) * 0.35, (rng() - 0.5) * 0.85);
+    parts.push(geo);
+  }
+  const merged = mergeGeometries(parts);
+  merged.computeVertexNormals();
+  merged.computeBoundingBox();
+  const center = new THREE.Vector3();
+  merged.boundingBox.getCenter(center);
+  merged.translate(-center.x, -center.y, -center.z);
+  return merged;
+}
+
+function build() {
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: false,
+    powerPreference: "high-performance",
+    stencil: false,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.body.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(FOG);
+  scene.fog = new THREE.FogExp2(FOG, 0.0082);
+  scene.environment = makeEnvironment(renderer);
+
+  const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.25, 450);
+  const look = new THREE.Vector3(2, 0.4, -6);
+  const horiz = 30;
+  const az = Math.PI / 4;
+  camera.position.set(
+    look.x + Math.sin(az) * horiz,
+    look.y + 30,
+    look.z + Math.cos(az) * horiz
+  );
+
+  const hemi = new THREE.HemisphereLight(0xb7c3cb, 0x3c3832, 0.92);
+  scene.add(hemi);
+
+  const sun = new THREE.DirectionalLight(0xe6c7a2, 2.45);
+  sun.position.set(-42, 16, 30);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 4;
+  sun.shadow.camera.far = 140;
+  sun.shadow.camera.left = -70;
+  sun.shadow.camera.right = 70;
+  sun.shadow.camera.top = 70;
+  sun.shadow.camera.bottom = -70;
+  sun.shadow.bias = -0.00018;
+  sun.shadow.normalBias = 0.045;
+  sun.shadow.radius = 2.4;
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun);
+
+  const { normalMap, roughMap } = makeMudMaps();
+  normalMap.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  roughMap.anisotropy = normalMap.anisotropy;
+
+  const geo = new THREE.PlaneGeometry(FIELD, FIELD, SEGS, SEGS);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const tint = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const h = terrainHeight(x, z);
+    pos.setY(i, h);
+    const wetness = smoothstep(0.48, -0.55, h);
+    const patch = fbm(x * 0.013 + 19, z * 0.013 - 6, 2) * 0.04;
+    let r = 0.49 + (0.27 - 0.49) * wetness + patch;
+    let g = 0.45 + (0.29 - 0.45) * wetness + patch * 0.95;
+    let b = 0.40 + (0.28 - 0.40) * wetness + patch * 0.75;
+    tint.setRGB(clamp01(r), clamp01(g), clamp01(b), THREE.SRGBColorSpace);
+    colors[i * 3] = tint.r;
+    colors[i * 3 + 1] = tint.g;
+    colors[i * 3 + 2] = tint.b;
+  }
+  pos.needsUpdate = true;
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+
+  const mud = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.66,
+    metalness: 0,
+    map: null,
+    normalMap,
+    normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: roughMap,
+    vertexColors: true,
+    envMapIntensity: 0.42,
+  });
+  const field = new THREE.Mesh(geo, mud);
+  field.receiveShadow = true;
+  field.castShadow = false;
+  scene.add(field);
+
+  const puddleRng = makeRng(9001);
+  const puddleList = [];
+  let guard = 0;
+  while (puddleList.length < 40 && guard < 7000) {
+    guard++;
+    const z = (puddleRng() - 0.5) * 168;
+    const xGuess = (puddleRng() - 0.5) * 120;
+    const x = snapToFurrow(xGuess, z);
+    if (Math.abs(x) > 64 || Math.abs(z) > 86) continue;
+    if (Math.abs(x - xGuess) > 3.2) continue;
+    if (broad(x, z) > -0.04) continue;
+    const e = 3;
+    const slope = Math.hypot(broad(x + e, z) - broad(x - e, z), broad(x, z + e) - broad(x, z - e)) / (2 * e);
+    if (slope > 0.11) continue;
+    let close = false;
+    for (let k = 0; k < puddleList.length; k++) {
+      const p = puddleList[k];
+      const dx = p.x - x, dz = p.z - z;
+      if (dx * dx + dz * dz < 42) { close = true; break; }
+    }
+    if (close) continue;
+    puddleList.push({
+      x, z,
+      y: terrainHeight(x, z) + 0.035,
+      w: 1.15 + puddleRng() * 0.85,
+      l: 2.4 + puddleRng() * 4.6,
+      yaw: Math.atan2(-wanderSlope(z), 1) + (puddleRng() - 0.5) * 0.08,
+    });
+  }
+
+  const puddleGeo = new THREE.CircleGeometry(1, 14);
+  puddleGeo.rotateX(-Math.PI / 2);
+  const puddleMat = new THREE.MeshStandardMaterial({
+    color: 0x1b2327,
+    roughness: 0.075,
+    metalness: 0.02,
+    envMapIntensity: 1.85,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
+  const puddles = new THREE.InstancedMesh(puddleGeo, puddleMat, Math.max(1, puddleList.length));
+  puddles.count = puddleList.length;
+  puddles.receiveShadow = true;
+  puddles.castShadow = false;
+  puddles.frustumCulled = false;
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < puddleList.length; i++) {
+    const p = puddleList[i];
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.set(p.w, 1, p.l);
+    dummy.updateMatrix();
+    puddles.setMatrixAt(i, dummy.matrix);
+  }
+  puddles.instanceMatrix.needsUpdate = true;
+  scene.add(puddles);
+
+  const trunkGeo = new THREE.CylinderGeometry(0.055, 0.15, 1, 5, 1);
+  trunkGeo.translate(0, 0.5, 0);
+  const trunkMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0,
+    envMapIntensity: 0.15,
+  });
+  const canopyGeos = [makeCanopy(11), makeCanopy(29), makeCanopy(47)];
+  const canopyMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.9,
+    metalness: 0,
+    envMapIntensity: 0.12,
+  });
+
+  const treeRng = makeRng(1415);
+  const trees = [];
+  const cell = 3.4;
+  const grid = new Map();
+  const occupied = (x, z, d) => {
+    const cx = Math.floor(x / cell);
+    const cz = Math.floor(z / cell);
+    const d2 = d * d;
+    for (let ix = cx - 1; ix <= cx + 1; ix++) {
+      for (let iz = cz - 1; iz <= cz + 1; iz++) {
+        const arr = grid.get(ix + "," + iz);
+        if (!arr) continue;
+        for (let n = 0; n < arr.length; n++) {
+          const dx = arr[n].x - x, dz = arr[n].z - z;
+          if (dx * dx + dz * dz < d2) return true;
+        }
+      }
+    }
+    return false;
+  };
+  for (const side of [-1, 1]) {
+    let placed = 0;
+    let tries = 0;
+    while (placed < 200 && tries < 8000) {
+      tries++;
+      const depth = Math.pow(treeRng(), 0.62);
+      const x = side * (72 + depth * 25);
+      const z = (treeRng() - 0.5) * 192;
+      const minD = tries > 5000 ? 2.6 : 3.35;
+      if (occupied(x, z, minD)) continue;
+      const key = Math.floor(x / cell) + "," + Math.floor(z / cell);
+      let bucket = grid.get(key);
+      if (!bucket) { bucket = []; grid.set(key, bucket); }
+      bucket.push({ x, z });
+      const tall = treeRng() < 0.28;
+      const scale = 0.75 + treeRng() * 0.7;
+      trees.push({
+        x, z,
+        y: terrainHeight(x, z),
+        rot: treeRng() * Math.PI * 2,
+        leanX: (treeRng() - 0.5) * 0.08,
+        leanZ: (treeRng() - 0.5) * 0.08,
+        trunkH: (tall ? 3.4 : 1.7) + treeRng() * (tall ? 2.8 : 1.5),
+        girth: (0.75 + treeRng() * 0.55) * scale,
+        cw: (1.55 + treeRng() * 1.35) * scale,
+        ch: (0.85 + treeRng() * 0.7) * scale,
+        cd: (1.35 + treeRng() * 1.25) * scale,
+        variant: (treeRng() * 3) | 0,
+        autumn: treeRng() < 0.34,
+        hue: treeRng(),
+      });
+      placed++;
+    }
+  }
+
+  const groups = [[], [], []];
+  for (let i = 0; i < trees.length; i++) groups[trees[i].variant].push(trees[i]);
+
+  const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, trees.length);
+  trunks.castShadow = true;
+  trunks.receiveShadow = true;
+  trunks.frustumCulled = false;
+  const up = new THREE.Vector3();
+  const col = new THREE.Color();
+  for (let i = 0; i < trees.length; i++) {
+    const t = trees[i];
+    dummy.position.set(t.x, t.y - 0.04, t.z);
+    dummy.rotation.set(t.leanX, t.rot, t.leanZ);
+    dummy.scale.set(t.girth, t.trunkH, t.girth);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(i, dummy.matrix);
+    col.setHSL(0.07, 0.16 + t.hue * 0.08, 0.13 + t.hue * 0.05, THREE.SRGBColorSpace);
+    trunks.setColorAt(i, col);
+  }
+  trunks.instanceMatrix.needsUpdate = true;
+  trunks.instanceColor.needsUpdate = true;
+  scene.add(trunks);
+
+  const canopyMeshes = [];
+  for (let v = 0; v < 3; v++) {
+    const list = groups[v];
+    if (!list.length) continue;
+    const mesh = new THREE.InstancedMesh(canopyGeos[v], canopyMat, list.length);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      dummy.position.set(t.x, t.y - 0.04, t.z);
+      dummy.rotation.set(t.leanX, t.rot, t.leanZ);
+      dummy.updateMatrix();
+      up.set(0, t.trunkH * 0.78, 0).applyQuaternion(dummy.quaternion);
+      dummy.position.set(t.x + up.x, t.y - 0.04 + up.y, t.z + up.z);
+      dummy.scale.set(t.cw, t.ch, t.cd);
+      dummy.rotation.y += 0.4;
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+      if (t.autumn) col.setHSL(0.08, 0.14, 0.11 + t.hue * 0.05, THREE.SRGBColorSpace);
+      else col.setHSL(0.24 + t.hue * 0.06, 0.12 + t.hue * 0.08, 0.09 + t.hue * 0.05, THREE.SRGBColorSpace);
+      mesh.setColorAt(i, col);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.instanceColor.needsUpdate = true;
+    scene.add(mesh);
+    canopyMeshes.push(mesh);
+  }
+
+  const stakeGeo = new THREE.CylinderGeometry(0.004, 0.062, 1.9, 6, 1);
+  stakeGeo.translate(0, 0.95, 0);
+  const stakeMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.78,
+    metalness: 0,
+    envMapIntensity: 0.2,
+  });
+  const stakes = new THREE.InstancedMesh(stakeGeo, stakeMat, 40);
+  stakes.castShadow = true;
+  stakes.receiveShadow = true;
+  stakes.frustumCulled = false;
+  const stakeRng = makeRng(40);
+  for (let i = 0; i < 40; i++) {
+    const t = i / 39;
+    const x = -56 + t * 112 + (stakeRng() - 0.5) * 0.7;
+    const z = -4.5 + Math.sin(t * Math.PI) * 2.4 + (stakeRng() - 0.5) * 0.6;
+    const y = terrainHeight(x, z);
+    dummy.position.set(x, y - 0.1, z);
+    dummy.rotation.set(-0.88 + (stakeRng() - 0.5) * 0.16, (stakeRng() - 0.5) * 0.45, (stakeRng() - 0.5) * 0.07);
+    const girth = 0.82 + stakeRng() * 0.4;
+    dummy.scale.set(girth, 0.86 + stakeRng() * 0.38, girth);
+    dummy.updateMatrix();
+    stakes.setMatrixAt(i, dummy.matrix);
+    col.setHSL(0.075, 0.22, 0.4 + stakeRng() * 0.12, THREE.SRGBColorSpace);
+    stakes.setColorAt(i, col);
+  }
+  stakes.instanceMatrix.needsUpdate = true;
+  stakes.instanceColor.needsUpdate = true;
+  scene.add(stakes);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.copy(look);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.screenSpacePanning = false;
+  controls.minDistance = 12;
+  controls.maxDistance = 130;
+  controls.minPolarAngle = 0.22;
+  controls.maxPolarAngle = Math.PI / 2 - 0.14;
+  controls.touches.ONE = THREE.TOUCH.ROTATE;
+  controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+  controls.update();
+
+  function clampView() {
+    controls.target.x = Math.max(-80, Math.min(80, controls.target.x));
+    controls.target.z = Math.max(-80, Math.min(80, controls.target.z));
+    controls.target.y = 0.4;
+    const floor = terrainHeight(camera.position.x, camera.position.z) + 1.15;
+    if (camera.position.y < Math.max(1.15, floor)) {
+      camera.position.y = Math.max(1.15, floor);
+    }
+    camera.lookAt(controls.target);
+  }
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  renderer.setAnimationLoop(() => {
+    controls.update();
+    clampView();
+    renderer.render(scene, camera);
+  });
+}
+
+try {
+  build();
+} catch (err) {
+  const el = document.getElementById("err");
+  el.hidden = false;
+  el.textContent = String(err && err.stack || err);
+}
+</script>
+</body>
+</html>
