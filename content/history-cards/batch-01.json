@@ -1,0 +1,38 @@
+[
+  {
+    "id": "tennis-balls",
+    "title": "The Tennis Balls",
+    "body": "The Dauphin is said to have sent a barrel of tennis balls to Henry V, mocking him as a youth still fit only for games. The story appears in English chronicles such as Elmham’s Liber Metricus (c. 1418) and later Holinshed, which Shakespeare used. No French writer records it. Historians judge it a legend, likely grown from a rude joke among envoys or from older tales of insulting gifts. It makes sharp theatre but is not reliable history.",
+    "source": "Thomas Elmham, Liber Metricus"
+  },
+  {
+    "id": "henry-youth",
+    "title": "Henry’s Youth",
+    "body": "Prince Henry was no idle tavern boy. From thirteen he helped govern Wales and fought the Welsh rising. At sixteen an arrow struck his face at Shrewsbury; the wound left a scar. He ordered captives executed at fourteen and took real command in his late teens. Near-contemporary accounts speak of youthful excess, yet the record is of early, hard military work that shaped the king he became.",
+    "source": "Christopher Allmand, Henry V"
+  },
+  {
+    "id": "french-claim",
+    "title": "The Claim to France",
+    "body": "Henry V revived the English claim to the French crown that Edward III had pressed through his mother, Isabella, daughter of Philip IV. French lawyers answered with the Salic Law, barring inheritance through women. Henry first demanded the full crown, then the lands of the Treaty of Brétigny. When talks failed he invaded in 1415. The claim gave legal colour to the war; force and French civil strife later turned it into the Treaty of Troyes.",
+    "source": "Anne Curry, Agincourt: A New History"
+  },
+  {
+    "id": "southampton-plot",
+    "title": "The Southampton Plot",
+    "body": "In July 1415, as Henry prepared to sail for France, a plot surfaced to replace him with Edmund Mortimer, Earl of March, whose descent from Edward III’s second son gave a stronger hereditary claim. Mortimer himself revealed it. The ringleaders—Richard, Earl of Cambridge, Lord Scrope, and Sir Thomas Grey—were tried at Southampton and beheaded in early August. Henry sailed days later with his throne secured.",
+    "source": "T.B. Pugh, Henry V and the Southampton Plot"
+  },
+  {
+    "id": "harfleur-siege",
+    "title": "The Siege of Harfleur",
+    "body": "Henry landed in Normandy in mid-August 1415 and invested Harfleur, the key port at the Seine mouth. Guns and mines battered the walls for five weeks. Dysentery swept the English camp; thousands fell sick or died. The town surrendered on 22 September after no relief came. Henry left a garrison and expelled many inhabitants, intending a second Calais. The siege had already cut his army hard.",
+    "source": "Gesta Henrici Quinti"
+  },
+  {
+    "id": "march-calais",
+    "title": "The March to Calais",
+    "body": "After Harfleur most of Henry’s council urged him to sail home. He chose instead to march overland to Calais with eight days’ food and a depleted army. The French had broken the Somme fords. Henry swung east, crossed higher up, and was brought to battle at Agincourt on 25 October. The march was a calculated gamble that turned into one of England’s most famous victories.",
+    "source": "Anne Curry, Agincourt: A New History"
+  }
+]
