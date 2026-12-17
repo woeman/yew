@@ -1,181 +1,193 @@
 # Yew Wave Lines
+## Agincourt, 25 October 1415 — English Longbowmen
 
-Historically grounded lines for English longbowmen at Agincourt, 25 October 1415. No named historical figures speaking invented dialogue. No tabards or fantasy elements.
+Historically grounded lines for the tower-defence game *Yew*.  
+No tabards, no fantasy elements, no invented speech for named historical persons.  
+Themes: yew longbows, sharpened stakes (pointed both ends, ~6 ft), rain-softened ploughed clay field, massed volleys, French cavalry and dismounted men-at-arms bogged in mud, fatigue, arrow conservation, eventual close combat with mallets, axes and swords.
+
+Battle progression: early French mounted charges, middle dismounted advance through the mud, late crush at the line, French break only in wave 30.
+
+---
 
 ## Wave Intros
 
-**Wave 1**
-Herald: "French banners show across the field!"
-Captain: "Drive the stakes firm and hold this ground."
+**Wave 1**  
+Herald: "French host forms beyond the ploughland!"  
+Captain: "Drive the stakes in deep and wait for the word."
 
-**Wave 2**
-Herald: "Horsemen gather on their right!"
-Captain: "Nock your arrows and wait for the order to loose."
+**Wave 2**  
+Herald: "Horsemen gather on their left wing!"  
+Captain: "Plant the points firm and nock the first shaft."
 
-**Wave 3**
-Herald: "Cavalry forms opposite the stakes!"
-Captain: "Plant them deep in the mud, points toward the horses."
+**Wave 3**  
+Herald: "Cavalry wheel to charge our right!"  
+Captain: "Shoot low at the horses once they leave the far edge."
 
-**Wave 4**
-Herald: "More horse coming through the mud!"
-Captain: "Keep the stakes angled and shoot for the mounts."
+**Wave 4**  
+Herald: "More knights push into the centre mass!"  
+Captain: "Loose by ranks and keep the volley even."
 
-**Wave 5**
-Herald: "Horses shy from the stakes!"
-Captain: "Aim for the gaps and drive them into their own."
+**Wave 5**  
+Herald: "Cavalry turn after striking the points!"  
+Captain: "Reload and watch both flanks; they may try again."
 
-**Wave 6**
-Herald: "Cavalry wheel and charge the flanks!"
-Captain: "Loose low at the horses before they reach the points."
+**Wave 6**  
+Herald: "Horses founder and turn among their own!"  
+Captain: "Loose into the confusion before they reform."
 
-**Wave 7**
-Herald: "Mounted men press against the stake line!"
-Captain: "Hold firm—the stakes will turn them."
+**Wave 7**  
+Herald: "Horses and men thrash in the mire!"  
+Captain: "Do not leave the stakes unguarded."
 
-**Wave 8**
-Herald: "Horses turn back into their own ranks!"
-Captain: "Shoot the disordered mounts while they mill."
+**Wave 8**  
+Herald: "Their line bunches on the narrow front!"  
+Captain: "Shoot into the thick of them; every shaft counts."
 
-**Wave 9**
-Herald: "The cavalry charge breaks on the stakes!"
-Captain: "Reload and watch for another attempt."
+**Wave 9**  
+Herald: "Crossbowmen try a distant shot!"  
+Captain: "Ignore them and keep the longbows on the men-at-arms."
 
-**Wave 10**
-Herald: "Their foot begin the advance across the field!"
-Captain: "Draw to the ear and loose the first flight together."
+**Wave 10**  
+Herald: "The ground softens under their weight!"  
+Captain: "Aim for the gaps; the mud will do half our work."
 
-**Wave 11**
-Herald: "Dismounted men-at-arms move through the mud!"
-Captain: "Volley at the leaders to slow the press."
+**Wave 11**  
+Herald: "Their foot begin the slow advance!"  
+Captain: "Hold your fire until they close within two hundred paces."
 
-**Wave 12**
-Herald: "The ground churns under their weight!"
-Captain: "Hold steady—mud will do half the work."
+**Wave 12**  
+Herald: "Dismounted knights struggle through the mire!"  
+Captain: "Keep the rain of arrows steady until they falter."
 
-**Wave 13**
-Herald: "Second line of men-at-arms follows!"
-Captain: "Refresh your strings and loose another flight."
+**Wave 13**  
+Herald: "Second body of men-at-arms presses forward!"  
+Captain: "Thin them before they reach the stakes."
 
-**Wave 14**
-Herald: "They sink deeper with every step!"
-Captain: "Concentrate fire on the centre where they pack."
+**Wave 14**  
+Herald: "French foot sink to the knee in clay!"  
+Captain: "Nock again and aim for those still moving."
 
-**Wave 15**
-Herald: "Mud reaches their knees!"
-Captain: "Give them no rest; loose until they stall."
+**Wave 15**  
+Herald: "Another wave of plate advances over the fallen!"  
+Captain: "Do not waste shafts on those already down."
 
-**Wave 16**
-Herald: "The field narrows and they bunch!"
-Captain: "Keep the rate high while your arms hold."
+**Wave 16**  
+Herald: "Their advance slows to a crawl!"  
+Captain: "Draw hard and send the next flight."
 
-**Wave 17**
-Herald: "Men fall in the soft ground!"
-Captain: "Do not waste shafts—pick your marks."
+**Wave 17**  
+Herald: "French knights pile upon one another!"  
+Captain: "Aim for the living; the dead already block the way."
 
-**Wave 18**
-Herald: "Their knights press forward still!"
-Captain: "Stakes hold—shoot over them into the mass."
+**Wave 18**  
+Herald: "The field is a bog of mud and bodies!"  
+Captain: "Hold the stakes and shoot only at those who close."
 
-**Wave 19**
-Herald: "The French pile upon their dead!"
-Captain: "Save some arrows for the close."
+**Wave 19**  
+Herald: "Some stakes shift in the soft ground!"  
+Captain: "Hammer them deeper or plant fresh ones."
 
-**Wave 20**
-Herald: "More ranks come from the rear!"
-Captain: "Steady volleys; the mud slows them more than us."
+**Wave 20**  
+Herald: "Arrows begin to run short in the rear!"  
+Captain: "Share what remains and ready the mallets."
 
-**Wave 21**
-Herald: "They reach the stake line!"
-Captain: "Drop bows if need be and take up your mallets."
+**Wave 21**  
+Herald: "They reach the line of stakes!"  
+Captain: "Strike those who come through the gaps."
 
-**Wave 22**
-Herald: "The press thickens at the front!"
-Captain: "Hold the line—fatigue will claim them."
+**Wave 22**  
+Herald: "Close work begins on the right!"  
+Captain: "Leave the bows and press into the fight."
 
-**Wave 23**
-Herald: "Arrows grow scarce among us!"
-Captain: "Make each shaft count on the nearest."
+**Wave 23**  
+Herald: "More plate struggles free of the mud!"  
+Captain: "Meet them with mallet and short sword."
 
-**Wave 24**
-Herald: "Their armour weighs them in the clay!"
-Captain: "When shafts fail, advance with axes and stakes."
+**Wave 24**  
+Herald: "The centre holds under the weight!"  
+Captain: "Keep the flanks clear and watch for any who break through."
 
-**Wave 25**
-Herald: "Men-at-arms stumble and fall at the line!"
-Captain: "Use the mallets—they serve for stakes and skulls."
+**Wave 25**  
+Herald: "Their second line falters behind the first!"  
+Captain: "Finish those in front before the next reach us."
 
-**Wave 26**
-Herald: "The crush grows denser before us!"
-Captain: "Close and strike before they recover."
+**Wave 26**  
+Herald: "Arrows nearly spent in the front ranks!"  
+Captain: "Drop the bows and take up axe and mallet."
 
-**Wave 27**
-Herald: "Few arrows left in the sheaves!"
-Captain: "Lay down the bows and join the fight."
+**Wave 27**  
+Herald: "Few arrows left in the bags!"  
+Captain: "Use what remains on the nearest and then join the melee."
 
-**Wave 28**
-Herald: "They pile high against the stakes!"
-Captain: "Drive them back into the mud."
+**Wave 28**  
+Herald: "The field lies thick with the fallen!"  
+Captain: "Hold your places and wait for the word to advance."
 
-**Wave 29**
-Herald: "The centre holds under the weight!"
-Captain: "Hold firm—victory lies in endurance."
+**Wave 29**  
+Herald: "French foot begin to fall back!"  
+Captain: "Press them only if the line stays firm."
 
-**Wave 30**
-Herald: "The enemy turns from the field!"
-Captain: "Stand ready—the work is not yet done."
+**Wave 30**  
+Herald: "Their host breaks and turns!"  
+Captain: "Stay behind the stakes until the order is given."
+
+---
 
 ## Archer Barks
+*(Max 8 words each)*
 
-- "Loose the volley now!"
-- "Stakes hold the horses."
-- "Mud sucks at my boots."
-- "Arms ache from the draw."
-- "Nock! Draw! Loose!"
-- "String wet from the rain."
-- "They're bogging in the clay."
-- "Share your shafts, lad."
-- "Arrows fly thick as rain."
-- "Horses turn on the points."
-- "My string frays in the wet."
-- "Draw to the ear."
-- "Clay clings to every step."
-- "Volley again before they close."
-- "Mallet ready if they reach."
-- "Arrows scarce—make them count."
-- "French plate sinks deeper."
-- "Hold the line behind stakes."
-- "Breath short after the march."
-- "Plant the next stake firm."
-- "Watch for the wheel."
-- "Nock quick—they're closing."
-- "Bows of yew hold true."
-- "Fatigue hits the arms."
-- "Horses rear at the stakes."
-- "Loose together, lads."
-- "The mud does our work."
-- "Strings dry where we can."
-- "They pile on the fallen."
-- "Keep the rate steady."
-- "Save shafts for the close."
-- "Yew sings in the wet."
-- "Stakes angled for the charge."
-- "Arms burn after the pull."
-- "French sink to their knees."
-- "Drop the bow—take the mallet."
-- "Mud claims their speed."
-- "Nock again while we hold."
-- "The field turns to mire."
-- "We hold this narrow ground."
+1. Loose the volley now.  
+2. Stakes hold firm, lads.  
+3. Mud sucks at my boots.  
+4. Nock and draw again.  
+5. They're bogging in the clay.  
+6. Arms ache from the draw.  
+7. Arrows fly thick as hail.  
+8. Share your shafts, mate.  
+9. Horses turn on the points.  
+10. String is wet and heavy.  
+11. Plant deeper or they break.  
+12. French sink in the mire.  
+13. Keep the volley steady.  
+14. Yew sings true today.  
+15. Mallet ready if they close.  
+16. Aim low at the horses.  
+17. Clay clings to every step.  
+18. Arrows low—save the rest.  
+19. Stakes shift in the soft ground.  
+20. Draw hard and loose.  
+21. They're crawling through the mud.  
+22. My fingers are raw.  
+23. Watch the gaps between stakes.  
+24. Bowstring slips in the wet.  
+25. Plate sinks knee-deep.  
+26. Nock faster—they're closing.  
+27. This field is a bog.  
+28. Hold the line behind the points.  
+29. Last shafts in the bag.  
+30. Drop the bow and take the mallet.  
+31. Horses founder on the stakes.  
+32. Mud claims their footing.  
+33. Loose into the mass.  
+34. Arms tremble from the effort.  
+35. They pile on their own dead.  
+36. Stake holds—don't leave it.  
+37. Rain softens every step they take.  
+38. Share the arrows that remain.  
+39. Close work now—axes out.  
+40. Yew and ash still bite.
+
+---
 
 ## End-of-Battle Lines
 
-- "The French break and leave the field."
-- "Mud and yew decided the day."
-- "Stakes stand where the horses fell."
-- "Few of us fell today."
-- "The field drinks their numbers."
-- "Arms heavy, yet the line held."
-- "We rest on the stakes tonight."
-- "Arrows spent, but the ground is ours."
-- "Their plate lies thick in the clay."
-- "The march was long; the field is won."
+1. The field is ours—count the fallen.  
+2. Mud claims more than steel today.  
+3. Stakes and yew held the line.  
+4. Few arrows left, but the work is done.  
+5. They broke on the points and the clay.  
+6. Hold still until the captains call the advance.  
+7. The ploughland is thick with their dead.  
+8. We kept the narrow front.  
+9. Mallets and axes finished what the bows began.  
+10. The host turns—stay in place.
