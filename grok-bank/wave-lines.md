@@ -17,108 +17,108 @@ Herald: "Cavalry forms opposite the stakes!"
 Captain: "Plant them deep in the mud, points toward the horses."
 
 **Wave 4**
-Herald: "The enemy advances in ranks!"
-Captain: "Draw to the ear and loose together."
-
-**Wave 5**
 Herald: "More horse coming through the mud!"
 Captain: "Keep the stakes angled and shoot for the mounts."
 
-**Wave 6**
-Herald: "Their foot follow behind the horse!"
-Captain: "Volley at the leaders to slow the press."
-
-**Wave 7**
-Herald: "The ground churns under their weight!"
-Captain: "Hold steady—mud will do half the work."
-
-**Wave 8**
-Herald: "Second line of men-at-arms moves!"
-Captain: "Refresh your strings and loose another flight."
-
-**Wave 9**
+**Wave 5**
 Herald: "Horses shy from the stakes!"
 Captain: "Aim for the gaps and drive them into their own."
 
+**Wave 6**
+Herald: "Cavalry wheel and charge the flanks!"
+Captain: "Loose low at the horses before they reach the points."
+
+**Wave 7**
+Herald: "Mounted men press against the stake line!"
+Captain: "Hold firm—the stakes will turn them."
+
+**Wave 8**
+Herald: "Horses turn back into their own ranks!"
+Captain: "Shoot the disordered mounts while they mill."
+
+**Wave 9**
+Herald: "The cavalry charge breaks on the stakes!"
+Captain: "Reload and watch for another attempt."
+
 **Wave 10**
-Herald: "The field narrows before us!"
-Captain: "Concentrate fire on the centre where they pack."
+Herald: "Their foot begin the advance across the field!"
+Captain: "Draw to the ear and loose the first flight together."
 
 **Wave 11**
-Herald: "Arrow flights meet their advance!"
-Captain: "Keep the rate high while your arms hold."
+Herald: "Dismounted men-at-arms move through the mud!"
+Captain: "Volley at the leaders to slow the press."
 
 **Wave 12**
-Herald: "Men fall in the soft ground!"
-Captain: "Do not waste shafts—pick your marks."
+Herald: "The ground churns under their weight!"
+Captain: "Hold steady—mud will do half the work."
 
 **Wave 13**
-Herald: "Their knights press forward still!"
-Captain: "Stakes hold—shoot over them into the mass."
+Herald: "Second line of men-at-arms follows!"
+Captain: "Refresh your strings and loose another flight."
 
 **Wave 14**
+Herald: "They sink deeper with every step!"
+Captain: "Concentrate fire on the centre where they pack."
+
+**Wave 15**
 Herald: "Mud reaches their knees!"
 Captain: "Give them no rest; loose until they stall."
 
-**Wave 15**
+**Wave 16**
+Herald: "The field narrows and they bunch!"
+Captain: "Keep the rate high while your arms hold."
+
+**Wave 17**
+Herald: "Men fall in the soft ground!"
+Captain: "Do not waste shafts—pick your marks."
+
+**Wave 18**
+Herald: "Their knights press forward still!"
+Captain: "Stakes hold—shoot over them into the mass."
+
+**Wave 19**
 Herald: "The French pile upon their dead!"
 Captain: "Save some arrows for the close."
 
-**Wave 16**
-Herald: "Horse and foot mix in disorder!"
-Captain: "Shoot the mounts first to break the charge."
-
-**Wave 17**
-Herald: "They reach the stake line!"
-Captain: "Drop bows if need be and take up your mallets."
-
-**Wave 18**
-Herald: "The press thickens at the front!"
-Captain: "Hold the line—fatigue will claim them."
-
-**Wave 19**
+**Wave 20**
 Herald: "More ranks come from the rear!"
 Captain: "Steady volleys; the mud slows them more than us."
 
-**Wave 20**
+**Wave 21**
+Herald: "They reach the stake line!"
+Captain: "Drop bows if need be and take up your mallets."
+
+**Wave 22**
+Herald: "The press thickens at the front!"
+Captain: "Hold the line—fatigue will claim them."
+
+**Wave 23**
 Herald: "Arrows grow scarce among us!"
 Captain: "Make each shaft count on the nearest."
 
-**Wave 21**
+**Wave 24**
 Herald: "Their armour weighs them in the clay!"
 Captain: "When shafts fail, advance with axes and stakes."
 
-**Wave 22**
-Herald: "The French falter in the soft field!"
-Captain: "Push forward and finish what the bows began."
-
-**Wave 23**
-Herald: "Men-at-arms stumble and fall!"
+**Wave 25**
+Herald: "Men-at-arms stumble and fall at the line!"
 Captain: "Use the mallets—they serve for stakes and skulls."
 
-**Wave 24**
-Herald: "The enemy line breaks into clusters!"
+**Wave 26**
+Herald: "The crush grows denser before us!"
 Captain: "Close and strike before they recover."
 
-**Wave 25**
+**Wave 27**
 Herald: "Few arrows left in the sheaves!"
 Captain: "Lay down the bows and join the fight."
 
-**Wave 26**
-Herald: "Their numbers thin before the stakes!"
+**Wave 28**
+Herald: "They pile high against the stakes!"
 Captain: "Drive them back into the mud."
 
-**Wave 27**
-Herald: "The field is theirs no longer!"
-Captain: "Hold firm—victory lies in endurance."
-
-**Wave 28**
-Herald: "French banners waver in the rain!"
-Captain: "One last effort; the day turns."
-
 **Wave 29**
-Herald: "Their rear will not advance!"
-Captain: "Rest your arms but keep the stakes set."
+Herald: "The centre holds under the weight!"
+Captain: "Hold firm—victory lies in endurance."
 
 **Wave 30**
 Herald: "The enemy turns from the field!"
