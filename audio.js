@@ -1,3 +1,4 @@
+import {loadAsset} from './assets.js';
 // Yew • original rain, gallop, longbow and impact recordings from Arrowstorm.
 // YAW1: little-endian u16 rate, u8 count and one reserved byte. Each clip has
 // an 8-byte name, u32 frames, u8 channels and 3 reserved bytes, then planar
@@ -72,8 +73,8 @@ export class Sound {
 
   prepare() {
     if (this.loading || this.bank || this.clips || this.disposed) return;
-    this.loading = fetch('./assets/sound/line.bin')
-      .then(r => { if (!r.ok) throw Error('Sound bank unavailable'); return r.arrayBuffer(); })
+    this.loading = loadAsset(()=>fetch('./assets/sound/line.bin')
+      .then(r => { if (!r.ok) throw Error('Sound bank unavailable'); return r.arrayBuffer(); }))
       .then(b => { if (!this.disposed) { this.bank = b; this.start(); } })
       .catch(() => { this.bank = null; }) // a later gesture can retry
       .finally(() => { this.loading = null; });

@@ -1,3 +1,4 @@
+import {loadAsset} from './assets.js';
 // Yew • the English line. Both levels of detail share the original Arrowstorm
 // joint tracks. Each warrior has a row in a palette texture, so an entire rank
 // can be drawn in a handful of calls without making everyone move in unison.
@@ -190,8 +191,8 @@ function soldier(i,bow,clips) {
 }
 
 async function rank(file,bow,max,root) {
-  const [stream,lod,map]=await Promise.all([reader(file),reader(file+'Far'),
-    new T.TextureLoader().loadAsync('./assets/'+file+'Paint.jpg')]);
+  const [stream,lod,map]=await Promise.all([loadAsset(()=>reader(file)),loadAsset(()=>reader(file+'Far')),
+    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.jpg'))]);
   const {near,count,clips,evaluate}=rig(stream,bow);
   const far=geometry(lod,lod.short(),1);lod.end();
   map.colorSpace=T.SRGBColorSpace;

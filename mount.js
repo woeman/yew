@@ -1,3 +1,4 @@
+import {loadAsset} from './assets.js';
 // Yew — the Arrowstorm horse, rider, heraldry and five 48 Hz animations.
 // All mounts share the same mesh, animation bank and PBR maps. The 43-bone
 // skeleton is per rider, so a horse can check its stride or fall independently.
@@ -134,7 +135,7 @@ async function load(name) {
 }
 
 export async function loadMounts(){
-  const [bank,gear,arms,bay,blaze,dark,grey,greyFace,normal,faceNormal]=await Promise.all(files.map(load));
+  const [bank,gear,arms,bay,blaze,dark,grey,greyFace,normal,faceNormal]=await Promise.all(files.map(name=>loadAsset(()=>load(name))));
   const {geometry,joints,bind,clips,stride}=bank;
   const [charge,drive,idle,brace,death]=clips;
   const equipment=gearMaterial(gear);

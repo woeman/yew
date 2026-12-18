@@ -71,7 +71,7 @@ function menu(){
     m.root.visible=i<7;
     m.root.position.set([0,-2.25,2.6,-4.7,5.4,-1.4,1.5][i]||0,0,-11-[0,4,3,5,6,9,10,0,0,0][i]);
     m.root.rotation.y=i===0?-.19:.12*Math.sin(i);
-    m.hp=0;
+    m.hp=0;m.death=0;
   });
 }
 function dialog(heading,html,action,callback,back='Main menu'){
@@ -100,7 +100,7 @@ function start(){
 }
 function muster(){
   mode='orders';show(mode);stage=0;orders=[];salvo.reset();flight=null;shake=0;
-  live.length=0;lances.forEach(m=>m.root.visible=false);
+  live.length=0;lances.forEach(m=>{m.root.visible=false;m.hp=m.death=0;});
   set('campaign','Wave '+(wave+1)+' of 3  ·  Line '+health+'/6');
   set('battle',waves[wave][0]);set('threat',waves[wave][2]);
   $('choices').innerHTML=supplies.map(([icon,name,detail])=>
@@ -147,7 +147,8 @@ function finish(win){
 }
 function down(m,breach=false){
   if(m.death)return;
-  m.hp=0;m.death=.001;live.splice(live.indexOf(m),1);
+  m.hp=0;m.death=.001;
+  const i=live.indexOf(m);if(i!==-1)live.splice(i,1);
   if(lock===m)lock=null;
   if(breach){
     health=Math.max(0,health-1);m.root.visible=false;
@@ -246,7 +247,7 @@ function battle(dt){
   cooldown=Math.max(0,cooldown-dt);volleyTime+=dt;releaseTime+=dt;
   tipTime-=dt;alertTime-=dt;
   advance(dt);salvo.tick(dt,live);
-  if(flight&&!flight.alive)flight=null;
+  if(flight&&(!flight.alive||flight.t<-.03||!flight.mark))flight=null;
   target();
   if(pressing&&lock&&cooldown<=0&&!flight){
     if(!charge)sound.cue(4);
@@ -292,7 +293,7 @@ function cameraPose(dt){
   if(mode==='title'){
     fov=portrait?54:41;
     if(portrait){
-      eye.set(-1.75+.21*drift,1.08,-5.55);at.set(-.09,1.69,-11);
+      eye.set(-1.19+.075*drift,1.08,-5.55);at.set(-.09,1.69,-11);
     }else{
       eye.set(-1.82+.28*drift,.96,-5.84);
       at.set(-Math.min(1.66,camera.aspect*.84),1.42,-11);
@@ -300,9 +301,9 @@ function cameraPose(dt){
   }else if(mode==='orders'){
     fov=portrait?52:43;
     if(portrait){
-      eye.set(4.25+drift*.54,2.53,3.5);at.set(-2.4,.44,-3.7);
+      eye.set(7.4+drift*.24,1.86,-4.3);at.set(3.5,.74,-1.55);
     }else{
-      eye.set(4.63+drift*.47,2.17,3.35);at.set(-3.3,1.32,-1.9);
+      eye.set(7.4+drift*.36,1.97,-4.3);at.set(3.26,1.23,-2.32);
     }
   }else if(flight){
     fov=64;
@@ -326,6 +327,8 @@ function cameraPose(dt){
   if(shake>0&&mode==='combat'){
     eye.y+=shake*Math.sin(clock*91);eye.x+=shake*.6*Math.cos(clock*73);shake=Math.max(0,shake-dt*.31);
   }
+  scene.fog.near=field&&mode==='combat'&&!flight?23:13;
+  scene.fog.far=field&&mode==='combat'&&!flight?92:77;
   camera.fov=fov;camera.updateProjectionMatrix();camera.lookAt(at);camera.updateMatrixWorld();
   bow.pose(charge,releaseTime,mode==='combat'&&!field&&!flight);
 }

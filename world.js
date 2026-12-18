@@ -1,3 +1,4 @@
+import {loadAsset} from './assets.js';
 // Yew • Black Sun. The combat plane stays at y=0. Height is confined to the banks.
 import * as T from './three.module.min.js';
 
@@ -154,7 +155,7 @@ function field(scene, time, n, soil, slope) {
         colour=mix(colour,water,.87*pool);
         colour*=.56+.44*pigment.b;
         colour*=1.-.34*smoothstep(12.,18.,abs(xyz.x));
-        float mist=smoothstep(10.,74.,distance(cameraPosition,xyz));
+        float mist=smoothstep(11.,78.+min(10.,cameraPosition.y*.54),distance(cameraPosition,xyz));
         gl_FragColor=vec4(mix(colour,fogTint,mist),1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -207,7 +208,7 @@ function woods(scene,bank,r) {
   for(let i=0;i<135;i++){
     const side=i%2?-1:1, far=i>105;
     const x=far?r(-20,20):side*r(17.25,34),z=far?r(-77,-64):r(-71,15);
-    const h=r(3.08,8.36)*(far?.44:1);
+    const h=r(3.08,8.36)*(far?.63:1);
     const a=V(x,bank(x,z)-.83,z), b=a.clone().add(V(r(-1.2,1.2),h,r(-1.3,1.3)));
     const col=bark[i%4];
     branch(a,b,.044*h,i%3===0?3:2,col);
@@ -215,6 +216,13 @@ function woods(scene,bank,r) {
       const c=a.clone().lerp(b,r(.36,.61));
       branch(c,c.clone().add(V(-side*r(1.8,4),r(1.8,4.3),r(-2.4,2.4))),.021*h,2,col);
     }
+  }
+  // Low, tangled shoots at the edge of the woods break up the distant ridge.
+  for(let i=0;i<305;i++){
+    const side=i%2?-1:1,x=side*r(15.6,25),z=r(-65,8);
+    const a=V(x,bank(x,z)-.21,z);
+    const b=a.clone().add(V(r(-.8,.8),r(.6,2.8),r(-.7,.7)));
+    branch(a,b,r(.014,.046),i%4===0?2:1,bark[i%4]);
   }
   hedge.draw(scene,'The two woods',timber);
   const rye=new Batch();
@@ -358,8 +366,8 @@ function storm(scene, glow, r) {
 export async function makeWorld(scene,renderer){
   const loader=new T.TextureLoader();
   const [soil,bump]=await Promise.all([
-    loader.loadAsync(new URL('./assets/Soil.png',import.meta.url).href),
-    loader.loadAsync(new URL('./assets/FallowBump.png',import.meta.url).href)
+    loadAsset(()=>loader.loadAsync(new URL('./assets/Soil.png',import.meta.url).href)),
+    loadAsset(()=>loader.loadAsync(new URL('./assets/FallowBump.png',import.meta.url).href))
   ]);
   soil.colorSpace=T.SRGBColorSpace;
   for(const map of [soil,bump]){
