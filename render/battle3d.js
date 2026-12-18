@@ -232,7 +232,8 @@ export async function makeBattlefield(canvas, b) {
   soil.colorSpace = T.SRGBColorSpace;
   for (const map of [soil, bump]) { map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = min(4, renderer.capabilities.getMaxAnisotropy()); }
   const clock = { value: 0 }, noise = noiseMap();
-  sky(scene, clock, noise.tex);
+  // No eclipse over the battle: the black sun is a painted mood, not an event of the day.
+  sky(scene, clock, noise.tex, { eclipse: 0 });
   const rain = storm(scene, glow, sampler(1326));
   const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump);
   makeWoods(scene, b.field, terrain.bank, sampler(1415));
@@ -313,10 +314,13 @@ export async function makeBattlefield(canvas, b) {
   // Archers draw and loose in a ragged rhythm while their company shoots.
   function drawEnglish(b, t) {
     let ka = 0, ke = 0;
+    const hide = api.hideSlot;
     for (const c of b.companies) {
       companySlots(c, slots);
       const shooting = c.unit === 'archers' && c.state === 'line' && b.t - c.lastShot < 3;
       for (let i = 0; i < slots.length; i++) {
+        // The player stands in this place: the camera is his eyes, so he is not drawn.
+        if (hide && hide.company === c.id && hide.slot === i) continue;
         const s = slots[i], id = c.id * 100 + i;
         const off = hash(id, 1);
         if (c.unit === 'archers') {
@@ -403,7 +407,19 @@ export async function makeBattlefield(canvas, b) {
     v.x = max(-90, min(90, v.x)); v.z = max(-b.field.def.depth - 30, min(60, v.z));
     v.dist = max(22, min(320, v.dist)); v.yaw = max(-.55, min(.55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
   }
+  let fpOn = false;
   function placeCamera(dt) {
+    const fp = api.fp;
+    if (fp) {
+      // First person: the eyes of one archer in the line.
+      camera.position.set(fp.x, fp.y, fp.z);
+      camera.rotation.set(fp.pitch, fp.yaw, 0, 'YXZ');
+      if (!fpOn || abs(camera.fov - fp.fov) > .05) { camera.fov = fp.fov; camera.near = .03; camera.far = 900; camera.updateProjectionMatrix(); }
+      fpOn = true;
+      camera.updateMatrixWorld();
+      return;
+    }
+    if (fpOn) { fpOn = false; camera.near = .5; camera.far = 1600; size(); }
     clampView(goal);
     const k = 1 - exp(-dt * 10);
     for (const key of ['x', 'z', 'yaw', 'pitch', 'dist']) view[key] += (goal[key] - view[key]) * k;
@@ -539,6 +555,7 @@ export async function makeBattlefield(canvas, b) {
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
+    if (api.beforeCamera) api.beforeCamera();
     placeCamera(dt);
     banners(b, camera);
     rain.tick(t, dt, camera);
@@ -546,5 +563,6 @@ export async function makeBattlefield(canvas, b) {
     if (mudT <= 0) { terrain.upload(); mudT = .5; }
     renderer.render(scene, camera);
   }
-  return { renderer, scene, camera, render, size, view: goal, ground, showZone, overlay };
+  const api = { renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fp: null, hideSlot: null, beforeCamera: null };
+  return api;
 }

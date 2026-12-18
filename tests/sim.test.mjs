@@ -114,4 +114,40 @@ check(avg(wise, 't') > 900 && avg(wise, 't') < 1700, `a won battle runs about ${
   for (let i = 0; i < 20 * 120 && b.phase === 'battle'; i++) { S.step(b, 1 / 20); b.events.length = 0; }
   check(b.earned > earned, `killing and capturing the French earns crowns (${Math.floor(b.earned - earned)})`);
 }
+// 8. Your own bow: one archer, but a well-drawn aimed arrow counts.
+{
+  const { BOW, launch, fly, predict, strike } = await import('../fps/ballistics.js');
+  let best = 0;
+  for (let p = .2; p < 1.1; p += .02) best = Math.max(best, predict(0, BOW.nock, 0, 0, p, 1).range);
+  check(best > 200 && best < 260, `a full draw carries about 220 m at a high angle (${best.toFixed(0)} m)`);
+  check(predict(0, BOW.nock, 0, 0, .5, .4).range < best * .65, 'a short draw falls well short of that');
+  // A flat shot at a man 40 m away strikes him.
+  const man = { x: 0, z: -40, mounted: false, state: 'advance' };
+  const s = launch(0, BOW.nock, 0, 0, .03, 1);
+  let hit = null;
+  for (let i = 0; i < 600 && !hit && s.y > 0; i++) { const prev = { ...s }; fly(s, 1 / 120); hit = strike(prev, s, [man]); }
+  check(!!hit && hit.height > 0 && hit.height < 1.8, 'a flat aimed shot strikes the man it was aimed at');
+
+  const b = S.createBattle(AGINCOURT, { seed: 5 });
+  const c = b.companies.find(c => c.unit === 'archers');
+  const arrows = c.arrows;
+  check(S.playerLoose(b, c) && c.arrows === arrows - 1, 'your arrows come out of the company quiver');
+  let shots = 0;
+  for (let n = 0; n < 20; n++) {
+    const b2 = S.createBattle(AGINCOURT, { seed: 100 + n }), c2 = b2.companies.find(c => c.unit === 'archers');
+    c2.arrowhead = 'bodkin';
+    S.startWave(b2);
+    const knight = { id: 999, x: 0, z: -80, def: { name: 'Dismounted men-at-arms', armour: 'plate', wounds: 3, ransom: 30 }, type: 'footMaa', wounds: 3, mounted: false,
+      state: 'advance', morale: 1, heading: 0, group: { alive: 1 } };
+    let k = 0;
+    while (knight.state !== 'dead' && k < 10) { S.playerHit(b2, c2, knight, { draw: 1, range: 80, height: 1.2 }); k++; }
+    shots += k;
+  }
+  check(shots / 20 <= 2.2, `full-draw bodkins bring a knight in plate down in one or two hits (${(shots / 20).toFixed(1)} on average)`);
+  const close = { id: 998, x: 0, z: -30, def: { armour: 'plate', wounds: 3, ransom: 30 }, wounds: 3, mounted: false, state: 'advance', morale: 1, heading: 0, group: { alive: 1 } };
+  c.arrowhead = 'bodkin';
+  check(S.playerHit(b, c, close, { draw: 1, range: 30, height: 1.2 }) === 'kill', 'at close range one full-draw bodkin kills him');
+  const weak = { id: 997, x: 0, z: -30, def: { armour: 'jack', wounds: 2, ransom: 2 }, wounds: 2, mounted: false, state: 'advance', morale: 1, heading: 0, group: { alive: 1 } };
+  check(S.playerHit(b, c, weak, { draw: .4, range: 30, height: 1.2 }) === 'wound', 'a short draw only wounds');
+}
 if (failed) { console.log(failed + ' failed'); process.exit(1); } else console.log('all passed');
