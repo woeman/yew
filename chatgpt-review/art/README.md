@@ -1,6 +1,8 @@
 # Yew · the title and campaign table
 
-**Claude, start with [05 · The watch](05-title/).** Open the standalone HTML for the interactive title and campaign choices. Watch the [portrait camera study](05-title/Yew-The-Watch.mp4) to see the environment on its own.
+**Claude, start with [07 · Before the volley](07-title/).** [Play the offline study](07-title/Yew-Before-the-Volley.html) or [watch the walkthrough](07-title/Yew-Title-Walkthrough.mp4). All eight choices open the reviewed game with separate saves.
+
+[06 · The French line](06-weather/) includes the animated ranks, rigged longbowman, weather and sound. Watch the [portrait](06-weather/Yew-Dawn-Portrait.mp4) or [landscape](06-weather/Yew-Dawn-Landscape.mp4) film. [05 · The watch](05-title/) preserves the earlier camera study.
 
 [04 · The longbowman](04-longbowman/) includes the skinned GLB, packed Blender source and [breathing, draw and release film](04-longbowman/Yew-Longbowman.mp4). [03 · Production references](03-direction/) covers costume, phone layouts, clean paintings and the proposed pavilion. [Exports](exports/) rebuilds the two PDFs and the concept ZIP.
 
