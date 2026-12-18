@@ -358,8 +358,8 @@ export function startWave(b) {
 function spawnGroup(b, spec, attachTo) {
   const def = FRENCH[spec.type];
   const g = {
-    id: b.ids++, type: spec.type, def, mounted: def.mounted, agents: [], x: spec.x, z: 0,
-    cohesion: 1, gait: 0, gaitT: 0, speed: 0, broken: false, drift: 0, aim: spec.aim || 'auto', targetX: spec.x,
+    id: b.ids++, type: spec.type, def, mounted: def.mounted, agents: [], x: spec.x ?? (spec.rear ? b.data.baggage.x : 0), z: 0,
+    cohesion: 1, gait: 0, gaitT: 0, speed: 0, broken: false, drift: 0, aim: spec.aim || 'auto', targetX: spec.x ?? 0,
     rear: !!spec.rear, wave: b.wave, alive: 0,
   };
   const n = spec.count;
@@ -385,10 +385,12 @@ function spawnGroup(b, spec, attachTo) {
       lastObstacle: 0, crowd: 0, hit: 0, rs: sz,
     };
     if (g.route) {
-      // Stand in column on the track, the front rank at its start, the rest strung back behind it.
-      const p = g.route.at(0);
-      a.x = p.x + sx * -p.uz * -1 + sz * p.ux; a.z = p.z - sx * p.ux + sz * p.uz;
-      a.heading = atan2(p.ux, p.uz);
+      // Stand in column on the track, the front rank `from` metres along it, the rest strung back behind.
+      const s = (spec.from || 0) + sz, p = g.route.at(max(0, s)), back = min(0, s);
+      a.x = p.x + sx * p.uz + back * p.ux; a.z = p.z - sx * p.ux + back * p.uz;
+      a.heading = atan2(p.ux, p.uz); a.rs = s;
+      // Men in plate who join partway down the track have already slogged through the mud to get there.
+      if (def.weight === 'plate' && !def.mounted) a.stamina -= (spec.from || 0) * SOIL.slog;
     }
     g.agents.push(a); b.agents.push(a);
   }
@@ -710,7 +712,12 @@ function soilSpeed(b, a) {
 
 function moveAgent(b, a, dt) {
   const g = a.group, f = b.field;
-  if (a.state === 'down') { a.t -= dt; if (a.t <= 0) a.state = 'advance'; return; }
+  if (a.state === 'down') {
+    a.t -= dt;
+    // A man thrown far out in the field struggles back to his own lines, as the survivors of the charges did.
+    if (a.t <= 0) a.state = a.type === 'thrown' && a.z < -CAVALRY.thrownWalkBack ? 'rout' : 'advance';
+    return;
+  }
   if (a.state === 'refuse') {
     a.t -= dt; a.speed = max(0, a.speed - 6 * dt);
     if (a.t <= 0) {
@@ -989,6 +996,8 @@ function morale(b, dt) {
     if (b.field.soil(a.x, a.z) === 3 && a.supp > .2) a.morale -= MORALE.boggedPerSec * dt;
     for (const ban of banners) if (ban !== a && abs(ban.x - a.x) < MORALE.bannerRadius && abs(ban.z - a.z) < MORALE.bannerRadius) { a.morale = min(1, a.morale + MORALE.bannerRally * dt); break; }
     a.morale -= (1 - b.frenchMorale) * .004 * dt;
+    // A man in plate who is spent, stuck in the mud and out of the fight, gives himself up.
+    if (!a.mounted && a.def.ransom >= 30 && a.state === 'advance' && a.stamina < MORALE.spent.stamina && b.r() < MORALE.spent.chance * dt) { capture(b, a); continue; }
     if (a.morale < MORALE.routAt) {
       // Exhausted men in plate near the English line yield rather than run.
       if (!a.mounted && a.def.ransom >= 30 && a.z > -MORALE.surrender.radius && a.stamina < MORALE.surrender.staminaBelow && b.r() < .5) capture(b, a);
@@ -1055,6 +1064,9 @@ function raid(b, dt) {
     if (hypot(a.x - b.baggage.x, a.z - b.baggage.z) < 8) {
       b.baggage.raided += dt;
       for (const k of b.carts) k.arrows = max(0, k.arrows - 8 * dt);
+      // Once his arms are full he makes off with the plunder.
+      a.loot = (a.loot || 0) + dt;
+      if (a.loot > MORALE.raidLoot) { a.state = 'rout'; a.foe = null; }
     }
   }
 }
