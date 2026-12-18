@@ -3,7 +3,7 @@
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
 import { loadMounts } from '../mount.js?v=3';
-import { loadCrowd } from '../line.js?v=3';
+import { loadCrowd, loadProp } from '../line.js?v=4';
 import { makeSalvo } from '../salvo.js?v=3';
 import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=3';
 import { loadAsset } from '../assets.js';
@@ -135,10 +135,10 @@ function makeWoods(scene, field, bank, r) {
 }
 
 // ---------------------------------------------------------------- small props
-function makeStakes(scene, max) {
-  const g = new T.CylinderGeometry(.025, .065, 1.9, 5, 1);
-  g.translate(0, .95, 0);
-  const mesh = new T.InstancedMesh(g, new T.MeshLambertMaterial({ color: 0x6b4b33 }), max);
+function makeStakes(scene, max, prop) {
+  // The stake model is a single sharpened pole from the Meshy community library (CC0), cut down to 1k triangles.
+  const mesh = new T.InstancedMesh(prop.geometry, prop.material, max);
+  mesh.castShadow = true;
   mesh.name = 'Sharpened stakes';
   mesh.count = 0; mesh.frustumCulled = false;
   scene.add(mesh);
@@ -234,18 +234,23 @@ export async function makeBattlefield(canvas, b) {
   const rain = storm(scene, glow, sampler(1326));
   const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump);
   makeWoods(scene, b.field, terrain.bank, sampler(1415));
-  const stakes = makeStakes(scene, 400);
+  const stakes = makeStakes(scene, 400, await loadProp('Stake'));
   const banners = makeBanners(scene);
 
   // Men and horses.
-  const [archers, english, french, fallen, mounts] = await Promise.all([
+  // Billman and Knight are Meshy community models (CC0) fitted to the Arrowstorm skeleton, so
+  // they share its idle, walk and fighting clips.
+  const [archers, english, french, frenchLight, fallen, fallenEnglish, mounts] = await Promise.all([
     loadCrowd('Longbow', true, 220),
-    loadCrowd('Bill', false, 60, { tint: new T.Color(0xf0e2cc) }),
-    loadCrowd('Bill', false, 420, { tint: new T.Color(0x8a9cc8) }),
-    loadCrowd('Bill', false, 500, { tint: new T.Color(0x9aa0b4) }),
+    loadCrowd('Billman', false, 60, { palette: true, normal: true, tint: new T.Color(0xa89c8a) }),
+    loadCrowd('Knight', false, 360, { palette: true, normal: true }),
+    loadCrowd('Billman', false, 240, { palette: true, normal: true, tint: new T.Color(0x8290b8) }),
+    loadCrowd('Knight', false, 300, { palette: true, normal: true, tint: new T.Color(0xb8b8b8) }),
+    loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0) }),
     loadMounts(),
   ]);
-  for (const c of [archers, english, french, fallen]) scene.add(c.mesh);
+  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
+  const HEAVY = new Set(['footMaa', 'banner', 'thrown']);
   const pool = new Map(), spare = [], MAXH = 80;
   let made = 0;
   function mountFor(id) {
@@ -328,7 +333,7 @@ export async function makeBattlefield(canvas, b) {
   }
 
   function drawFrench(b, t, dt) {
-    let kf = 0;
+    let kf = 0, kl = 0;
     const seen = new Set();
     for (const a of b.agents) {
       if (!isActive(a)) continue;
@@ -342,16 +347,17 @@ export async function makeBattlefield(canvas, b) {
         m.pose(m.dist, t, a.speed, a.state === 'refuse' ? 1 : 0, 0);
         continue;
       }
-      if (kf >= french.max) continue;
+      const heavy = HEAVY.has(a.type), crowd = heavy ? french : frenchLight, k = heavy ? kf : kl;
+      if (k >= crowd.max) continue;
       const off = hash(a.id, 1);
       const yaw = a.state === 'melee' ? 0 : a.heading;
-      french.place(kf, a.x, 0, a.z, yaw, .97 + .07 * off, a.state === 'down' ? .9 : 0);
-      if (a.state === 'melee') french.animate(kf, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
-      else if (a.speed > .3) french.animate(kf, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
-      else french.animate(kf, floor(off * 5), t / 4 + off, 5, 0, 0);
-      kf++;
+      crowd.place(k, a.x, 0, a.z, yaw, .97 + .07 * off, a.state === 'down' ? .9 : 0);
+      if (a.state === 'melee') crowd.animate(k, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
+      else if (a.speed > .3) crowd.animate(k, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
+      else crowd.animate(k, floor(off * 5), t / 4 + off, 5, 0, 0);
+      if (heavy) kf++; else kl++;
     }
-    french.commit(kf);
+    french.commit(kf); frenchLight.commit(kl);
     // Horses that fell stay where they fell.
     for (const c of b.corpses) {
       if (c.kind !== 'horse') continue;
@@ -366,17 +372,16 @@ export async function makeBattlefield(canvas, b) {
   }
 
   function drawDead() {
-    let k = 0;
+    let k = 0, ke = 0;
     for (const [x, z, yaw, fr] of deadMen) {
-      if (k >= fallen.max) break;
-      fallen.place(k, x, .05, z, yaw, 1, 1);
-      fallen.colour(k, fr ? FR : EN);
-      fallen.animate(k, 0, 0, 5, 0, 0);
-      k++;
+      const crowd = fr ? fallen : fallenEnglish, i = fr ? k : ke;
+      if (i >= crowd.max) continue;
+      crowd.place(i, x, .05, z, yaw, 1, 1);
+      crowd.animate(i, 0, 0, 5, 0, 0);
+      if (fr) k++; else ke++;
     }
-    fallen.commit(k);
+    fallen.commit(k); fallenEnglish.commit(ke);
   }
-  const FR = new T.Color(0x7f8fb8), EN = new T.Color(0xd8c8b0);
 
   // ------------------------------------------------------------ camera
   const view = { x: 0, z: -22, yaw: 0, pitch: .78, dist: 70 };

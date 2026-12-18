@@ -31,3 +31,13 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `node tests/sim.test.mjs` plays the whole battle headless with two bots. A careless bot that looses at everything should lose; a bot that holds on armour, volleys horses and charges tired men should win.
 
 Open `play.html?seed=7` to replay a particular battle.
+
+### Models from the Meshy community library
+
+These models come from the Meshy community library, where shared models are CC0 (public domain), so they can ship in a paid game without credit. We thank their makers here all the same.
+
+- `Stake.bytes`, `StakePaint.jpg`, `StakeNormal.jpg`: "piquet" (meshy.ai/posts/01a25293-f757-7135-8d7f-cfeae9f39897), cut from 172k to 1k triangles.
+- `Knight*.{bytes,jpg,png}`: the white-tabard French knight by valmirvokshi (meshy.ai/posts/01a1186c-f676-71e6-9b29-5297b7dd19d2). The bill in his hands is the billman's.
+- `Billman*.{bytes,jpg,png}`: the kettle-hat billman by Zion-Zangar (meshy.ai/posts/01a20a98-92b9-740c-aa1e-2dea6dfae194).
+
+The knight and billman were fitted to the Arrowstorm `Bill` skeleton, so they use its idle, walking and fighting clips. Each has a full-detail mesh with a normal map for close views, and a distant mesh of about 3k triangles that `palette` paints one colour per triangle from `*FarPaint.png`.
