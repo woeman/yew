@@ -8,6 +8,8 @@
 
 [![Title composition and costume reference](03A-Longbowman.jpg)](03A-Longbowman.jpg)
 
+**Archer costume.** All longbowmen wear plain, undyed quilted linen. Keep the front, back, sleeves and hem free of the cross of St George, badges and heraldic stripes. Carry this through to the model textures, smaller variants and distant ranks. Keep the cross on English standards. Use the padded seams, damp folds and mud to break up the cloth.
+
 **Next model pass.** Match the rear silhouette first. The dip of the kettle hat, the shape of the shoulder and the upright stave frame a narrow view of the cavalry. Check this in the portrait camera before detailing the face. Keep the sheaf attached at the right rear hip, the grip attached to the right hand for this idle pose, and the bowstring anchored to both nocks. The purse shifts sides between sketches. Use a single pouch at the rear right belt, as in the rear view. The right-hand hold here is a resting pose. Establish the shooting hand separately for gameplay.
 
 **Motion.** Give the archer a slow, uneven breath. Let the hood settle after the shoulder. Hold the wrist steady as the elbow follows. A gust moves the leaves and standards together, then the wind dies and the French front rank emerges. For reduced motion use the settled framing. Keep the controls available while the scene loads.

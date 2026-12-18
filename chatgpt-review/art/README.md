@@ -2,7 +2,9 @@
 
 **Claude, start with [Batch 03 · Production references](03-direction/).** It includes the phone layouts, clean paintings, archer views, tent interior, button positions and handover for the game menus.
 
-The boards below compare the eight original paintings. Each letter links to the full PNG with its lettering baked in. The game and review remain in their original directories.
+**Archer costume.** Keep every archer’s quilted linen unmarked on the chest, back, sleeves and hem. The cross of St George stays on English standards.
+
+The boards below compare the eight concepts. Each letter links to the full PNG with its lettering baked in. The game and review remain in their original directories.
 
 ## 01   Title screens
 
@@ -28,7 +30,7 @@ The boards below compare the eight original paintings. Each letter links to the 
 
 ## Working direction
 
-Start with **01A**. When the player chooses Campaign, carry the cold rain through the canvas opening of **02B** and settle on the modelled landscape of **02C**. The eye should go first to the archer’s cross, then to the small English standard between the woods. This is a proposed pairing for the next pass. Will has seen all eight options.
+Start with **01A**. When the player chooses Campaign, carry the cold rain through the canvas opening of **02B** and settle on the modelled landscape of **02C**. Use the bright rim of the kettle hat and the curve of the yew stave to frame the distant riders. On the table, pick up the small English standard between the woods. This is a proposed pairing for the next pass. Will has seen all eight options.
 
 These paintings predate the map layout check. The three names on the concept maps omit two playable choices. Keep **Agincourt, Crécy, Harfleur and The March** selectable. Calais is the destination. The 1415 itinerary bypasses Crécy. Keep Poitiers, The Long Afternoon, The French Advance and Sandbox under **More ways to play**. Retain the existing direct March shortcut when fitting the title.
 
