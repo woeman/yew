@@ -61,3 +61,9 @@
 #early{position:absolute;right:10px;top:calc(var(--top) + 280px);max-width:132px;text-align:center;pointer-events:auto;background:#140d1bd0;border:1px solid var(--gold);font-size:13px}
 #early em{font:15px Fell;font-style:normal;color:var(--gold)}
 @media (max-width:420px){.meters{gap:9px}.meters span{font-size:15px}#top b{font-size:15px}}
+/* watch mode: the game plays itself, captions say why */
+#caption{position:absolute;left:50%;bottom:calc(var(--bottom) + 70px);transform:translate(-50%,8px);width:max-content;max-width:88%;text-align:center;
+  font:600 clamp(19px,5.4vw,26px)/1.2 var(--display);letter-spacing:.03em;color:var(--paper);background:#120c18c8;border:1px solid var(--edge);padding:9px 16px;
+  opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
+#caption.on{opacity:1;transform:translate(-50%,0)}
+body.watching #deploy,body.watching #council,body.watching #cmd,body.watching #who,body.watching #early,body.watching #toast{display:none!important}

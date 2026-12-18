@@ -11,7 +11,12 @@ const params = new URLSearchParams(location.search);
 const b = S.createBattle(AGINCOURT, { seed: +params.get('seed') || (Date.now() % 100000), deploy: true });
 const WAVES = AGINCOURT.waves.length;
 let field, speed = 2, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
-let screen = 'menu', tool = null, selected = null;
+let screen = 'menu', tool = null, selected = null, watching = false;
+// Timers on the game's own clock, so they stop while paused and can be stepped frame by frame.
+let tick = 0;
+const timers = [];
+const later = (sec, fn) => timers.push({ at: tick + sec, fn });
+const wait = sec => new Promise(r => later(sec, r));
 const undo = [];
 const said = new Set();
 const NAMES = { archers: 'Archer company', menAtArms: 'Men-at-arms', cart: 'Arrow cart' };
@@ -161,7 +166,7 @@ function openCouncil(summary = '') {
   $('deploy').hidden = false; $('council').hidden = false;
   $('historical').hidden = true; $('remove').hidden = true;
   set('ready', 'Sound the horn');
-  field.overlay.zones = true; field.overlay.routes = true;
+  field.overlay.zones = !watching; field.overlay.routes = true;
   set('wave-name', `Before wave ${b.wave + 2}`); set('wave-count', ` of ${WAVES}`);
   set('council-over', `Wave ${b.wave + 2} of ${WAVES}: ${w.name}`);
   $('council-text').textContent = '';
@@ -235,7 +240,8 @@ function finish() {
      The English lost ${s.englishLost} men.</p>
      <p>${s.arrowsUsed.toLocaleString()} arrows loosed. ${s.impaled} horses impaled on the stakes. ${s.earned} crowns won in ransom and plunder.</p>
      ${won ? '<p><i>On the real day the English lost a few hundred men at most. The French lost several thousand, among them the dukes of Alençon, Bar and Brabant.</i></p>' : ''}`,
-    ['Fight again', restart], ['Title', quit]);
+    ...(watching ? [['Play it yourself', restart], ['Watch again', () => { location.hash = 'watch'; location.reload(); }]] : [['Fight again', restart]]),
+    ['Title', quit]);
 }
 // A fresh battle is a reload; the hash skips the title.
 function restart() { location.hash = 'play'; location.reload(); }
@@ -291,8 +297,13 @@ function events() {
     else if (e.type === 'pageDown') toast('A page carrying arrows has been cut down.', 3, 'page');
     else if (e.type === 'waveOver') {
       const s = S.summary(b);
-      setTimeout(() => { if (b.phase === 'between' && screen === 'battle') openCouncil(`The wave is spent. ${s.men} of ${s.start} men stand, and ${ECONOMY.waveBonus} crowns come in for holding.`); }, 1200);
-    } else if (e.type === 'over') setTimeout(finish, 1500);
+      later(1.2, () => {
+        if (b.phase !== 'between' || screen !== 'battle') return;
+        openCouncil(`The wave is spent. ${s.men} of ${s.start} men stand, and ${ECONOMY.waveBonus} crowns come in for holding.`);
+        if (watching) watchCouncil();
+      });
+    } else if (e.type === 'over') later(1.5, finish);
+    if (watching) watchEvent(e);
   }
   b.events.length = 0;
 }
@@ -318,6 +329,7 @@ function bindOrders() {
   $('pause-btn').onclick = pause;
   $('early').onclick = callEarly;
   $('play').onclick = startDeploy;
+  $('watch-btn').onclick = startWatch;
   $('how-btn').onclick = () => { $('menu').hidden = true; howTo(() => { $('menu').hidden = false; }); };
 }
 function zoneAt(p) {
@@ -459,6 +471,110 @@ function bindPointer(canvas) {
   };
 }
 
+// ---------------------------------------------------------------- watch mode
+// The game plays itself while a few words at a time say what it is doing and why.
+let capT = 0, lastCap = '', capAt = -99, brainAt = 0, head = null, order = null, volleyAt = -99;
+function caption(text, sec = 2.6) {
+  if (text === lastCap && tick - capAt < 6) return;
+  lastCap = text; capAt = tick;
+  set('caption', text); $('caption').classList.add('on'); capT = sec;
+}
+const look = (x, z, dist, pitch = .85) => Object.assign(field.view, { x, z, dist, pitch, yaw: 0 });
+async function startWatch() {
+  watching = true; speed = 3;
+  for (const o of all('[data-speed]')) o.classList.toggle('on', o.dataset.speed === '3');
+  document.body.classList.add('watching');
+  startDeploy();
+  field.overlay.zones = false;
+  set('wave-name', 'Watch a battle'); set('wave-count', '');
+  look(0, -95, 175, .9);
+  caption('The French come down three tracks', 3); await wait(3.2);
+  caption('Off the tracks: deep mud', 2.6); await wait(2.8);
+  look(0, -8, 150, .95);
+  const D = AGINCOURT;
+  let said = '';
+  for (const spec of D.army) {
+    const text = spec.unit === 'archers' ? 'Archers along the line' : 'Men-at-arms hold the centre';
+    if (text !== said) { caption(text, 2.2); said = text; }
+    S.place(b, spec.unit, spec.x, spec.z, spec.face || 0);
+    await wait(.45);
+  }
+  await wait(.6);
+  caption('Stakes in front: horses can\'t pass', 3);
+  for (const c of b.companies.filter(c => c.unit === 'archers')) {
+    const w = c.front + 8, z = c.z - D.stakeGap, per = Math.ceil(c.men * ENGLISH.archers.stakesPerMan / 2);
+    S.stakeLine(b, c.x - w / 2, z, c.x + w / 2, z, w / per);
+    await wait(.35);
+  }
+  await wait(1.2);
+  caption('Carts behind: spare arrows', 2.4);
+  for (const k of D.carts) { S.place(b, 'cart', k.x, k.z); await wait(.5); }
+  await wait(1.6);
+  b.phase = 'between';
+  openCouncil();
+  watchCouncil();
+}
+async function watchCouncil() {
+  look(0, -8, 150, .95);
+  if (b.wave >= 0) { caption('Wave held. Ransoms pay crowns', 2.6); await wait(2.8); }
+  let arrows = S.summary(b).arrowsLeft, bought = 0;
+  while (arrows < 4500 && S.buy(b, 'arrows') && bought < 8) { arrows += ECONOMY.shop.arrows.arrows; bought++; }
+  if (bought) { caption('Buying arrows before they run out', 2.4); await wait(2.6); }
+  let refilled = false;
+  for (const c of b.companies) if (S.reinforceCost(b, c) && S.buy(b, 'reinforce', c)) refilled = true;
+  if (refilled) { caption('Refilling the ranks', 2); await wait(2.2); }
+  for (const c of [...b.companies].sort((p, q) => Math.abs(p.x) - Math.abs(q.x))) {
+    const ups = S.upgradesFor(b, c);
+    const pick = ups.length > 1 ? ups.find(u => u.id === (Math.abs(c.x) < 30 ? 'warbow' : 'quick')) : ups[0];
+    if (!pick || b.gold < pick.cost || !S.upgrade(b, c, pick.id)) continue;
+    select(c);
+    caption({ yeoman: 'Training yeomen: faster, harder', warbow: 'Heavy bows: they pierce armour', quick: 'Quick bows: more arrows, faster' }[pick.id], 2.4);
+    await wait(2.6);
+  }
+  select(null);
+  const w = AGINCOURT.waves[b.wave + 1];
+  caption(`Wave ${b.wave + 2}: ${w.name}`, 2.4); await wait(2.6);
+  soundHorn();
+  head = order = null;
+}
+// Captions for what happens on the field.
+function watchEvent(e) {
+  if (e.type === 'impale') caption('Horses hit the stakes', 2.4);
+  else if (e.type === 'captured') caption('A lord yields: ransom', 2.2);
+  else if (e.type === 'companyBroken') caption('A company breaks', 2.2);
+  else if (e.type === 'standardFell') caption('The standard is down!', 3);
+}
+// The bot: the same play the tests use. It thinks once a simulated second.
+function watchFrame(dt, live) {
+  if (screen !== 'battle' || b.phase !== 'battle' || !live) return;
+  const act = b.agents.filter(a => S.isActive(a) && a.state !== 'rout');
+  // Follow the nearest French.
+  if (act.length) {
+    const near = act.reduce((m, a) => a.z > m.z ? a : m, act[0]);
+    // Keep both the English line and the nearest French on screen.
+    const v = field.view, k = Math.min(1, dt * .8);
+    v.z += (Math.max(-80, Math.min(-22, near.z * .5)) - v.z) * k;
+    v.dist += (Math.max(85, Math.min(185, -near.z * .95 + 45)) - v.dist) * k;
+    v.x += (Math.max(-45, Math.min(45, near.x * .75)) - v.x) * k;
+  }
+  if (b.t < brainAt) return;
+  brainAt = b.t + 1;
+  const foot = act.some(a => !a.mounted && a.def.armour === 'plate');
+  const horse = act.filter(a => a.mounted);
+  let nearest = Infinity;
+  for (const a of act) nearest = Math.min(nearest, -a.z);
+  const h = foot ? 'bodkin' : 'broadhead', o = foot && nearest > 90 ? 'hold' : 'atWill';
+  S.setArrowhead(b, 'all', h); S.setOrder(b, 'all', o);
+  if (o !== order && act.length) caption(o === 'hold' ? 'Hold: let the armour come close' : 'Loose!', 2.2);
+  else if (h !== head && act.length) caption(h === 'bodkin' ? 'Bodkins: they punch through plate' : 'Broadheads: they cut horses', 2.4);
+  if (act.length) { order = o; head = h; }
+  for (const r of horse) if (r.z > -130 && r.z < -40) {
+    if (S.volleyAt(b, r.x + r.vx * 2.5, r.z + r.vz * 2.5) && tick - volleyAt > 10) { volleyAt = tick; caption('Volley on the horsemen', 2.2); }
+    break;
+  }
+  if (S.meleeAvailable(b) && S.meleeCharge(b)) caption('They\'re worn out. Charge!', 2.6);
+}
+
 // ---------------------------------------------------------------- loop
 let keysTick = () => {};
 function frame(now) {
@@ -480,6 +596,12 @@ function frame(now) {
   events();
   hud();
   toastT -= dt; if (toastT <= 0) $('toast').hidden = true;
+  if (!paused) {
+    tick += dt;
+    for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= tick) { const t = timers.splice(i, 1)[0]; t.fn(); }
+  }
+  if (watching) watchFrame(dt, live);
+  capT -= dt; if (capT <= 0) $('caption').classList.remove('on');
   requestAnimationFrame(frame);
 }
 
@@ -491,7 +613,9 @@ async function boot() {
   keysTick = bindPointer(canvas);
   window.Yew = { b, S, field, startDeploy, soundHorn, openCouncil, callEarly, finish };
   $('load').hidden = true;
-  if (params.get('play') || location.hash === '#play') startDeploy(); else showMenu();
+  if (params.get('play') || location.hash === '#play') startDeploy();
+  else if (params.get('watch') || location.hash === '#watch') startWatch();
+  else showMenu();
   requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); set('loading', 'Could not load the battlefield: ' + e.message); });
