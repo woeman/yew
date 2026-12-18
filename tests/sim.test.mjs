@@ -63,7 +63,8 @@ for (const [name, rows] of [['naive', naive], ['smart', wise]]) {
 }
 check(avg(wise, 'result') >= .8, 'a thinking player who spends the ransoms usually wins');
 check(avg(naive, 'result') < avg(wise, 'result'), 'never shopping or giving orders loses more often');
-check(avg(wise, 't') > 900 && avg(wise, 't') < 1700, `a won battle runs about ${(avg(wise, 't') / 120).toFixed(0)} minutes at double speed`);
+check(avg(wise, 't') > 480 && avg(wise, 't') < 720, `a won battle runs ${(avg(wise, 't') / 60).toFixed(1)} minutes of fighting at normal speed (8 to 12 wanted)`);
+check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fighting');
 
 // 4. Stakes stop horses: without stakes the wing charge should hurt more.
 {

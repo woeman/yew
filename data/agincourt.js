@@ -31,6 +31,7 @@ export const SOIL = {
   rainPerSec: { dry: 0, drizzle: .00005, heavy: .00015 },
   speed: { horse: [1, .9, .75, .5], plate: [1, .9, .7, .45], light: [1, .95, .9, .75] },
   stamina: [.18, .26, .38, .6],                    // stamina per metre for men in plate
+  slog: .45,                                       // stamina already spent per metre of track a late-entering column skipped
 };
 
 export const CAVALRY = {
@@ -40,11 +41,11 @@ export const CAVALRY = {
   boltChance: .4, boltTime: 4, horseWounds: 2,
   stakeSpeed: 8, stakeHits: 2, refuseTime: [2, 4],
   contactKills: 1.5, contactShock: .05, contactPush: 4,
-  thrownStand: 3, thrownStamina: 25,
+  thrownStand: 3, thrownStamina: 25, thrownWalkBack: 60,           // unhorsed further out than this go back
 };
 
 export const MELEE = {
-  interval: 1, crowdDensity: 1.2, crowdDrain: 1.4, chargeUnlock: 40,
+  interval: .75, crowdDensity: 1.2, crowdDrain: 1.4, chargeUnlock: 40,
   staminaFloor: .33,
 };
 
@@ -54,18 +55,20 @@ export const MORALE = {
   waverAt: .4, breakAt: .12, waverRate: .67, standardRally: .12, standardRadius: 30, restRally: .03,
   casualtyToMorale: .9, armyBreakAt: .25,
   surrender: { radius: 25, staminaBelow: 30, chance: .25 },
+  spent: { stamina: 6, chance: .12 },   // per second, for a spent man in plate floundering out of the fight
+  raidLoot: 12,                       // seconds a baggage raider plunders before he makes off
 };
 
 // French soldiers. armour: what an arrow meets. guard: how much melee damage armour stops.
 export const FRENCH = {
   mountedMaa: { name: 'Mounted men-at-arms', mounted: true, armour: 'plate', barding: 'front', wounds: 3, skill: .2, guard: .7, weight: 'plate', ransom: 40, gallop: 12 },
   varlet:     { name: 'Varlets and squires', mounted: true, armour: 'jack', barding: 'none', wounds: 2, skill: .12, guard: .2, weight: 'light', ransom: 5, gallop: 11 },
-  footMaa:    { name: 'Dismounted men-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.9, ransom: 30 },
-  banner:     { name: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 1.9, ransom: 150, rally: true },
+  footMaa:    { name: 'Dismounted men-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 2.2, ransom: 30 },
+  banner:     { name: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 2.2, ransom: 150, rally: true },
   crossbow:   { name: 'Crossbowmen', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .25, weight: 'light', walk: 1.8, ransom: 2,
-                shoot: { range: 125, reload: 6, killChance: .03, shots: 8 } },
+                shoot: { range: 125, reload: 6, killChance: .03, shots: 6 } },
   archer:     { name: 'French archers', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
-                shoot: { range: 145, reload: 7, killChance: .03, shots: 8 } },
+                shoot: { range: 145, reload: 7, killChance: .03, shots: 6 } },
   raider:     { name: 'Baggage raiders', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
   thrown:     { name: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
   coutilier:  { name: 'Coutiliers', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
@@ -106,7 +109,7 @@ export const ENGLISH = {
 export const AGINCOURT = {
   id: 'agincourt', name: 'Agincourt', date: '25 October 1415',
   field: { depth: 260, behind: 70, halfWidthNear: 62, halfWidthFar: 80, wetBase: .28, wetNoise: .18, centreWet: .12 },
-  weather: ['drizzle', 'drizzle', 'drizzle', 'heavy', 'heavy', 'heavy', 'heavy', 'heavy'],
+  weather: ['drizzle', 'drizzle', 'heavy', 'heavy', 'heavy', 'heavy'],
   // A good default deployment, also used by tests. x is the company centre.
   army: [
     { unit: 'archers', x: -54, z: -3, face: -.28 }, { unit: 'archers', x: -38, z: -1, face: -.18 }, { unit: 'archers', x: -21, z: 1, face: -.08 },
@@ -125,29 +128,30 @@ export const AGINCOURT = {
     left:   { width: 12, points: [[-52, -165], [-62, -144], [-40, -127], [-58, -105], [-46, -85], [-60, -67], [-50, -40]] },
     right:  { width: 12, points: [[52, -165], [42, -146], [62, -126], [44, -105], [60, -86], [46, -68], [52, -40]] },
   },
+  // Six waves, one for each stage of the day. Each is kept small and enters partway down its
+  // track (`from`, metres along it), so the whole battle runs 8 to 12 minutes at normal speed.
+  // The French still cross open ploughland under the arrows: where they enter, the foot are
+  // about 100 m from our line or more, beyond the range at which plate is worth shooting, and
+  // men in plate who enter further down have already spent stamina getting there (SOIL.slog).
   waves: [
-    { name: 'The provocation', herald: 'Crossbowmen and archers come down the middle track to shoot at us. Their arrows do little at long range, and neither do ours.',
-      groups: [{ type: 'crossbow', count: 40, route: 'centre', delay: 0 }, { type: 'archer', count: 30, route: 'centre', delay: 12 }] },
-    { name: 'The coutiliers', herald: 'Lightly armed men with long knives run down both side tracks. They are quick and unarmoured: broadheads cut them down.',
-      groups: [{ type: 'coutilier', count: 36, route: 'left', delay: 0 }, { type: 'coutilier', count: 36, route: 'right', delay: 6 }] },
+    { name: 'The provocation', herald: 'Crossbowmen and archers come down the middle track to shoot at us, and lightly armed coutiliers with long knives run down both side tracks. Their arrows do little at long range, and neither do ours. Broadheads cut down men without armour.',
+      groups: [{ type: 'crossbow', count: 26, route: 'centre', from: 52, delay: 0 }, { type: 'archer', count: 20, route: 'centre', from: 52, delay: 5 },
+               { type: 'coutilier', count: 22, route: 'left', from: 40, delay: 6 }, { type: 'coutilier', count: 22, route: 'right', from: 40, delay: 9 }] },
     { name: 'The wing charges', herald: 'Mounted men-at-arms on both wings. They mean to ride down the archers. Trust the stakes.',
-      groups: [{ type: 'mountedMaa', count: 28, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 28, route: 'right', delay: 4, aim: 'right' }] },
-    { name: 'Behind the pavises', herald: 'Pavise-bearers carry great shields down the centre with crossbowmen behind them. Shoot at the flanks, or wait until they are close.',
-      groups: [{ type: 'pavisier', count: 30, route: 'centre', delay: 0 }, { type: 'crossbow', count: 50, route: 'centre', delay: 6 },
-               { type: 'coutilier', count: 30, route: 'left', delay: 30 }] },
+      groups: [{ type: 'mountedMaa', count: 22, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 22, route: 'right', delay: 3, aim: 'right' }] },
     { name: 'The vanguard on foot', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
-      groups: [{ type: 'footMaa', count: 130, route: 'centre', delay: 0, aim: 'centre' }, { type: 'banner', count: 3, delay: 0, attach: 0 },
-               { type: 'coutilier', count: 30, route: 'right', delay: 20 }] },
+      groups: [{ type: 'footMaa', count: 80, route: 'centre', from: 95, delay: 0, aim: 'centre' }, { type: 'banner', count: 3, delay: 0, attach: 0 },
+               { type: 'coutilier', count: 22, route: 'right', from: 30, delay: 8 }] },
     { name: 'Riders behind the line', herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
-      groups: [{ type: 'mountedMaa', count: 24, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 80, route: 'centre', delay: 10, aim: 'centre' },
-               { type: 'banner', count: 2, delay: 10, attach: 0 }, { type: 'raider', count: 20, delay: 50, rear: true }] },
-    { name: 'The main battle', herald: 'The second division: men-at-arms on every track, crossbowmen behind them.',
-      groups: [{ type: 'footMaa', count: 100, route: 'centre', delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
-               { type: 'footMaa', count: 40, route: 'left', delay: 8 }, { type: 'footMaa', count: 40, route: 'right', delay: 8 },
-               { type: 'crossbow', count: 40, route: 'centre', delay: 40 }] },
+      groups: [{ type: 'mountedMaa', count: 18, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 50, route: 'centre', from: 124, delay: 5, aim: 'centre' },
+               { type: 'banner', count: 2, delay: 5, attach: 0 }, { type: 'raider', count: 14, delay: 20, rear: true }] },
+    { name: 'The main battle', herald: 'The second division: men-at-arms on every track, then pavise-bearers carrying great shields with crossbowmen sheltering behind them. Shoot at the flanks of the pavises, or wait until they are close.',
+      groups: [{ type: 'footMaa', count: 56, route: 'centre', from: 124, delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
+               { type: 'footMaa', count: 20, route: 'left', from: 95, delay: 4 }, { type: 'footMaa', count: 20, route: 'right', from: 95, delay: 4 },
+               { type: 'pavisier', count: 22, route: 'centre', from: 82, delay: 6 }, { type: 'crossbow', count: 28, route: 'centre', from: 82, delay: 10 }] },
     { name: 'The rearguard', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
-      groups: [{ type: 'varlet', count: 36, route: 'left', delay: 0 }, { type: 'varlet', count: 36, route: 'right', delay: 2 },
-               { type: 'footMaa', count: 70, route: 'centre', delay: 12, aim: 'centre' }, { type: 'banner', count: 2, delay: 12, attach: 2 },
-               { type: 'coutilier', count: 40, route: 'centre', delay: 30 }] },
+      groups: [{ type: 'varlet', count: 28, route: 'left', delay: 0 }, { type: 'varlet', count: 28, route: 'right', delay: 2 },
+               { type: 'footMaa', count: 44, route: 'centre', from: 124, delay: 4, aim: 'centre' }, { type: 'banner', count: 2, delay: 4, attach: 2 },
+               { type: 'coutilier', count: 28, route: 'centre', from: 52, delay: 10 }] },
   ],
 };
