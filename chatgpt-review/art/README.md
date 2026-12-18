@@ -1,12 +1,14 @@
 # Yew · the title and campaign table
 
-**Claude, start with [07 · Before the volley](07-title/).** [Play the offline study](07-title/Yew-Before-the-Volley.html) or [watch the walkthrough](07-title/Yew-Title-Walkthrough.mp4). All eight choices open the reviewed game with separate saves.
+**Claude, start with [09 · The campaign in relief](09-campaign/).** [Play the game](09-campaign/Yew-Kings-Pavilion.html), [watch the phone walkthrough](09-campaign/Yew-Campaign.mp4) or [inspect the miniatures](09-campaign/Yew-In-the-Round.html). The pavilion and campaign table now use real-time 3D. All eight modes open the reviewed game with separate saves.
+
+[08 · The King’s Pavilion](08-pavilion/) includes the room, light, sound and [tracking shot](08-pavilion/Yew-Pavilion.mp4). [07 · Before the volley](07-title/) preserves the earlier [title walkthrough](07-title/Yew-Title-Walkthrough.mp4) and painted campaign table.
 
 [06 · The French line](06-weather/) includes the animated ranks, rigged longbowman, weather and sound. Watch the [portrait](06-weather/Yew-Dawn-Portrait.mp4) or [landscape](06-weather/Yew-Dawn-Landscape.mp4) film. [05 · The watch](05-title/) preserves the earlier camera study.
 
 [04 · The longbowman](04-longbowman/) includes the skinned GLB, packed Blender source and [breathing, draw and release film](04-longbowman/Yew-Longbowman.mp4). [03 · Production references](03-direction/) covers costume, phone layouts, clean paintings and the proposed pavilion. [Exports](exports/) rebuilds the two PDFs and the concept ZIP.
 
-These studies are isolated from the game. The title uses real-time 3D. The campaign table still uses the painted composition with live controls.
+These studies are isolated from the live game. The painted table remains available as a fallback when WebGL 2 is unavailable.
 
 **Archer costume.** Keep every archer’s quilted linen unmarked on the chest, back, sleeves and hem. The cross of St George stays on English standards.
 
