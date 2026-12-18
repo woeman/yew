@@ -8,7 +8,7 @@ const smooth = x => x * x * (3 - 2 * x);
 const wrap = (v, n) => v - floor(v / n) * n;
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 
-function sampler(seed) {
+export function sampler(seed) {
   return (low = 0, high = 1) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return low + (high - low) * (seed / 4294967296);
@@ -16,7 +16,7 @@ function sampler(seed) {
 }
 
 // Interpolated noise shared between CPU earth relief and the moving sky.
-function noiseMap() {
+export function noiseMap() {
   const r = sampler(291415);
   const a = new Uint8Array(256 * 256);
   for (let i = 0; i < a.length; i++) a[i] = floor(r(0, 256));
@@ -33,7 +33,7 @@ function noiseMap() {
   return { n, tex };
 }
 
-function sky(scene, time, noise) {
+export function sky(scene, time, noise) {
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false,
     uniforms:{ t:time, cloud:{value:noise} },
@@ -165,7 +165,7 @@ function field(scene, time, n, soil, slope) {
   return bank;
 }
 
-class Batch {
+export class Batch {
   constructor(){ this.p=[];this.c=[];this.i=[]; }
   vertex(a,col){ this.p.push(a.x,a.y,a.z);this.c.push(col.r,col.g,col.b); }
   log(a,b,r,s,colour,n=5) {
@@ -258,7 +258,7 @@ function woods(scene,bank,r) {
   const set = count=>ranks.forEach((m,i)=>{m.visible=i<count;});set(0);return set;
 }
 
-function storm(scene, glow, r) {
+export function storm(scene, glow, r) {
   const rain=644,ravens=17,capacity=560, limit=rain+ravens*6+capacity;
   const d=new Float32Array(4*3*limit),tint=new Float32Array(4*4*limit),indices=[];
   for(let i=0;i<limit;i++){

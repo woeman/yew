@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120d18">
+<meta name="robots" content="noindex">
+<title>Yew • Agincourt (development build)</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./play.css">
+</head>
+<body>
+<main id="game">
+  <canvas id="view" aria-label="The field at Agincourt seen from above. Drag to look around, pinch or scroll to zoom."></canvas>
+  <div class="shade"></div>
+  <section id="load" class="screen">
+    <div class="seal"></div><h1>Yew</h1><p id="loading" role="status">Mustering the army</p>
+  </section>
+  <section id="td" class="screen" hidden>
+    <header id="top">
+      <div><b id="wave-name"></b><span id="wave-count"></span></div>
+      <div class="meters">
+        <label>Arrows <span id="arrows"></span></label>
+        <label>Men <span id="men"></span></label>
+        <label>French <span id="french"></span></label>
+      </div>
+    </header>
+    <div id="toast" hidden></div>
+    <nav id="cmd" aria-label="Orders to every archer company">
+      <button data-order="hold">Hold</button>
+      <button data-order="atWill" class="on">At will</button>
+      <button data-order="rapid">Rapid</button>
+      <button id="volley">Volley</button>
+      <button id="charge" disabled>Charge</button>
+      <button id="head" title="Arrowhead">Broadhead</button>
+    </nav>
+    <nav id="time" aria-label="Time">
+      <button data-speed="0">Pause</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button>
+    </nav>
+  </section>
+  <section id="card" class="screen" hidden>
+    <article class="panel">
+      <div class="overline" id="card-over"></div>
+      <h2 id="card-title"></h2>
+      <div id="card-text"></div>
+      <button class="primary" id="card-go"></button>
+    </article>
+  </section>
+  <noscript>Enable JavaScript to play Yew in your browser.</noscript>
+</main>
+<script type="module" src="./play.js"></script>
+</body></html>

@@ -19,3 +19,15 @@ Serve this directory using `python3 -m http.server 8000` and open http://localho
 The entry point is main.js. World rendering, animated cavalry, the English line, the bow, projectile simulation and audio are split into world.js, mount.js, line.js, bow.js, salvo.js and audio.js. Units use metres. Positive Z points towards the defenders.
 
 Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licences for Cinzel and IM Fell English are in assets/.
+
+## Tower defence build (in development)
+
+`play.html` is the new top-down tower defence game: you command the English army at Agincourt from a three-quarter camera above a full 3D field, and Arrowstorm stays in `index.html` as the arcade mode. It is a development build and is not linked from the title screen yet.
+
+- `sim/battle.js` is the whole battle simulation in plain JavaScript, with no drawing. Metres and seconds; the English line is at z = 0 and the French start at z = -260.
+- `data/agincourt.js` holds every number: arrowheads against armour, archery rates and beaten zones, soil and mud, cavalry gaits, morale, the French and English units, the default deployment and the five waves.
+- `render/battle3d.js` draws the simulation with the Arrowstorm assets: the rigged horses from `mount.js`, the longbowmen and billmen from `line.js` (now also used as free crowds), and the arrows from `salvo.js`.
+- `play.js` connects the simulation, the field and the HUD.
+- `node tests/sim.test.mjs` plays the whole battle headless with two bots. A careless bot that looses at everything should lose; a bot that holds on armour, volleys horses and charges tired men should win.
+
+Open `play.html?seed=7` to replay a particular battle.

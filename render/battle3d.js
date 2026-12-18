@@ -1,0 +1,440 @@
+// Yew • the 3D battlefield for the tower defence view. It reads the simulation
+// (sim/battle.js) and never changes it. World units are metres; the English
+// face -z, the French come from far -z.
+import * as T from '../three.module.min.js';
+import { loadMounts } from '../mount.js?v=3';
+import { loadCrowd } from '../line.js?v=3';
+import { makeSalvo } from '../salvo.js?v=3';
+import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=3';
+import { loadAsset } from '../assets.js';
+import { companySlots, isActive } from '../sim/battle.js';
+
+const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
+const sat = x => max(0, min(1, x));
+const smooth = x => x * x * (3 - 2 * x);
+const frac = x => x - floor(x);
+const hash = (i, s) => frac(sin((i + 1) * 52.127 + s * 31.19) * 2381.07);
+
+// ---------------------------------------------------------------- terrain
+function makeTerrain(scene, field, clock, n, soil, bump) {
+  const f = field, depth = f.def.depth, behind = f.def.behind;
+  // Height: flat where men fight, banks rising into the woods and behind the French.
+  function bank(x, z) {
+    const hw = f.halfWidth(z);
+    const e = smooth(sat(max((abs(x) - hw + 2) / 18, (-z - depth - 10) / 30, (z - behind) / 30)));
+    return e * (1.2 + 7 * n(65 + x * .041, 68 - z * .044)) + .25 * sat(z / behind) * 2;
+  }
+  const W = f.half + 60, z0 = -depth - 90, z1 = behind + 60;
+  const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [];
+  for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) {
+    const x = -W + 2 * W * j / nx, z = z0 + (z1 - z0) * i / nz;
+    const clod = n(43 + x * .204, 36 - z * .131), gully = n(51 + x * .86, 22 - z * .56);
+    const rut = sin(x * 9.7 + clod * 5.7 - z * .11), rise = bank(x, z);
+    const wet = sat((.75 * gully + .33 * clod - .067 * rut - .194) * 1.46 - rise);
+    pos.push(x, rise, z);
+    uv.push(x * .275 + .155 * clod, -z * .26 + .055 * gully);
+    dye.push(sat(.15 + clod * .84 + rut * .09), wet, sat(1 - rise * .25));
+    mud.push((x + f.half) / (f.cols * f.cell), (z - f.zMin) / (f.rows * f.cell));
+    if (i < nz && j < nx) { const k = i * (nx + 1) + j; ix.push(k, k + nx + 2, k + 1, k, k + nx + 1, k + nx + 2); }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('dye', new T.Float32BufferAttribute(dye, 3));
+  geo.setAttribute('mudUv', new T.Float32BufferAttribute(mud, 2));
+  geo.setIndex(ix);
+  geo.computeVertexNormals();
+  // The simulation's wetness grid, uploaded a few times a second.
+  const wetTex = new T.DataTexture(new Uint8Array(f.cols * f.rows), f.cols, f.rows, T.RedFormat);
+  wetTex.magFilter = wetTex.minFilter = T.LinearFilter;
+  let version = -1;
+  function upload() {
+    if (version === f.version) return;
+    version = f.version;
+    const d = wetTex.image.data;
+    for (let k = 0; k < d.length; k++) d[k] = f.wet[k] * 255;
+    wetTex.needsUpdate = true;
+  }
+  upload();
+  const mat = new T.ShaderMaterial({
+    uniforms: { t: clock, clay: { value: soil }, ruts: { value: bump }, fogTint: { value: scene.fog.color }, churn: { value: wetTex },
+      fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far } },
+    vertexShader: `
+      attribute vec3 dye; attribute vec2 mudUv;
+      varying vec3 xyz,N,pigment; varying vec2 coord,mc;
+      void main(){ xyz=position; N=normal; coord=uv; pigment=dye; mc=mudUv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `
+      varying vec3 xyz,N,pigment; varying vec2 coord,mc;
+      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint; uniform float t,fogNear,fogFar;
+      void main(){
+        vec3 top=texture2D(clay,coord).rgb;
+        vec3 wash=texture2D(clay,mat2(.38,-.21,.19,.36)*coord).rgb;
+        vec2 relief=texture2D(ruts,coord).rg-.5;
+        float field=texture2D(churn,mc).r;
+        float churned=smoothstep(.35,.95,field);
+        float flood=pigment.g*.6+.12-1.68*top.r-.95*wash.r+.5*churned;
+        float pool=smoothstep(.72,.82,flood)*.6;
+        float wet=max(smoothstep(.30,.72,flood),churned);
+        vec3 soil=mix(top,wash,.26)*vec3(.93,.98,1.15)*(.54+.78*pigment.r)*(1.-.38*wet);
+        soil*=1.-.32*churned;
+        vec3 U=normalize(N+vec3(relief.x,0.,-relief.y)*3.5);
+        vec3 V=normalize(cameraPosition-xyz);
+        vec3 L=normalize(vec3(-.25,.49,-1.));
+        float light=clamp(dot(U,L),0.,1.);
+        vec3 colour=soil*(vec3(.61,.66,.98)+light*vec3(1.56,.85,.53));
+        colour+=pow(clamp(dot(U,normalize(V+L)),0.,1.),58.)*(.024+.066*wet)*vec3(1.,.6,.34);
+        vec3 lake=normalize(vec3(relief.x*.38,1.,relief.y*.41+sin(xyz.z*6.+xyz.x*1.3+t*3.5)*.011));
+        float streak=pow(clamp(dot(reflect(-V,lake),normalize(vec3(.062,.154,-1.))),0.,1.),114.);
+        float grazing=1.-max(0.,dot(V,lake));
+        vec3 water=vec3(.06,.05,.07)+vec3(.09,.06,.08)*grazing*grazing+streak*vec3(.5,.2,.06);
+        colour=mix(colour,water,.8*pool);
+        colour*=.56+.44*pigment.b;
+        float mist=smoothstep(fogNear,fogFar,distance(cameraPosition,xyz));
+        gl_FragColor=vec4(mix(colour,fogTint,mist),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const ground = new T.Mesh(geo, mat);
+  ground.name = 'Agincourt • the ploughland';
+  scene.add(ground);
+  return { bank, upload, mat };
+}
+
+// Bare October woods along both edges, baked into one mesh.
+function makeWoods(scene, field, bank, r) {
+  const timber = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const bark = [0x231b28, 0x36232c, 0x29202b, 0x402b32].map(c => new T.Color(c));
+  const wood = new Batch();
+  const V = (x, y, z) => new T.Vector3(x, y, z);
+  function branch(a, b, w, depth, col) {
+    const d = b.clone().sub(a), h = d.length();
+    const mid = a.clone().lerp(b, .54).add(V(r(-.3, .3), 0, r(-.3, .3)));
+    wood.log(a, mid, w, w * .65, col, depth > 1 ? 5 : 3);
+    wood.log(mid, b, w * .65, w * .24, col, depth > 1 ? 4 : 3);
+    if (depth === 0) return;
+    const side = r() < .5 ? -1 : 1;
+    branch(mid, mid.clone().addScaledVector(d, .41).addScaledVector(V(side * r(.25, .65), r(.02, .25), r(-.36, .36)), h), w * .47, depth - 1, col);
+    branch(b, b.clone().addScaledVector(d, .54).addScaledVector(V(-side * r(.19, .47), r(.05, .18), r(-.33, .33)), h), w * .34, depth - 1, col);
+  }
+  const depth = field.def.depth, behind = field.def.behind;
+  for (let i = 0; i < 520; i++) {
+    const side = i % 2 ? -1 : 1, z = r(-depth - 40, behind + 30);
+    const x = side * (field.halfWidth(z) + r(1, 45));
+    const h = r(7, 17);
+    const a = V(x, bank(x, z) - .8, z), b = a.clone().add(V(r(-1.5, 1.5), h, r(-1.5, 1.5)));
+    branch(a, b, .045 * h, i % 3 === 0 ? 3 : 2, bark[i % 4]);
+  }
+  for (let i = 0; i < 260; i++) {
+    const x = r(-90, 90), z = r(-depth - 80, -depth - 40);
+    const h = r(6, 14), a = V(x, bank(x, z) - .8, z);
+    branch(a, a.clone().add(V(r(-1, 1), h, r(-1, 1))), .045 * h, 2, bark[i % 4]);
+  }
+  wood.draw(scene, 'The woods of Tramecourt and Agincourt', timber);
+}
+
+// ---------------------------------------------------------------- small props
+function makeStakes(scene, max) {
+  const g = new T.CylinderGeometry(.025, .065, 1.9, 5, 1);
+  g.translate(0, .95, 0);
+  const mesh = new T.InstancedMesh(g, new T.MeshLambertMaterial({ color: 0x6b4b33 }), max);
+  mesh.name = 'Sharpened stakes';
+  mesh.count = 0; mesh.frustumCulled = false;
+  scene.add(mesh);
+  const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3();
+  return function update(stakes) {
+    let k = 0;
+    for (const st of stakes) {
+      // Planted leaning towards the enemy, about 40 degrees off upright.
+      e.set(-.7 + hash(st.id, 1) * .15, st.lean + (hash(st.id, 2) - .5) * .3, (hash(st.id, 3) - .5) * .12, 'YXZ');
+      q.setFromEuler(e);
+      m.compose(p.set(st.x, -.1, st.z), q, s.set(1, st.alive ? 1 : .35, 1));
+      mesh.setMatrixAt(k++, m);
+    }
+    mesh.count = k;
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+}
+
+function bannerTexture(colours, cross) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 96;
+  const x = c.getContext('2d');
+  x.fillStyle = colours[0]; x.fillRect(0, 0, 64, 96);
+  x.fillStyle = colours[1];
+  if (cross) { x.fillRect(26, 0, 12, 96); x.fillRect(0, 30, 64, 12); }
+  else for (const [px, py] of [[16, 20], [44, 20], [30, 52], [16, 80], [44, 80]]) { x.beginPath(); x.arc(px, py, 6, 0, 7); x.fill(); }
+  x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 88, 64, 8);
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  return t;
+}
+
+function makeBanners(scene) {
+  const french = new T.SpriteMaterial({ map: bannerTexture(['#1d2f6b', '#c9a33b']), fog: true });
+  const english = new T.SpriteMaterial({ map: bannerTexture(['#e9e2d0', '#a3221c'], true), fog: true });
+  const royal = new T.SpriteMaterial({ map: bannerTexture(['#a3221c', '#d8b247']), fog: true });
+  const pool = [];
+  const pole = new T.Mesh(new T.CylinderGeometry(.04, .05, 5, 5), new T.MeshLambertMaterial({ color: 0x3b2a1e }));
+  pole.position.y = 2.5;
+  const standard = new T.Group(); standard.add(pole);
+  const flag = new T.Sprite(royal); flag.scale.set(1.8, 2.6, 1); flag.position.y = 4.6; standard.add(flag);
+  scene.add(standard);
+  function get(i) {
+    if (!pool[i]) { pool[i] = new T.Sprite(french); scene.add(pool[i]); }
+    return pool[i];
+  }
+  return function update(b, cam) {
+    let k = 0;
+    const far = cam.position.y;
+    const size = max(2, far * .045);
+    for (const g of b.groups) {
+      if (g.alive <= 0 || g.broken) continue;
+      let x = 0, z = 0, n = 0;
+      for (const a of g.agents) if (isActive(a) && a.state !== 'rout') { x += a.x; z += a.z; n++; }
+      if (!n) continue;
+      const s = get(k++);
+      s.visible = true;
+      s.position.set(x / n, 4 + size * .9, z / n);
+      s.scale.set(size * .66, size, 1);
+    }
+    for (let i = k; i < pool.length; i++) pool[i].visible = false;
+    standard.position.set(b.standard.x, 0, b.standard.z);
+    standard.visible = b.standard.alive;
+    flag.scale.set(max(1.8, size * .6), max(2.6, size * .9), 1);
+    flag.position.y = 4.6 + max(0, size * .45 - 1.3);
+  };
+}
+
+// ---------------------------------------------------------------- the scene
+export async function makeBattlefield(canvas, b) {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  const scene = new T.Scene();
+  scene.fog = new T.Fog(0x855572, 90, 520);
+  const camera = new T.PerspectiveCamera(45, 1, .5, 1600);
+  scene.add(camera);
+  const hemi = new T.HemisphereLight(0xd3c9e7, 0x74515c, 1.53);
+  const corona = new T.DirectionalLight(0xffbf8f, 3.24); corona.position.set(-.25, .54, -1);
+  const fill = new T.DirectionalLight(0xeee6ff, 1.76); fill.position.set(.54, .52, 1);
+  const glow = new T.PointLight(0xffb66b, 0, 2.5, 1.6);
+  scene.add(hemi, corona, fill, glow);
+  const loader = new T.TextureLoader();
+  const [soil, bump] = await Promise.all([
+    loadAsset(() => loader.loadAsync(new URL('../assets/Soil.png', import.meta.url).href)),
+    loadAsset(() => loader.loadAsync(new URL('../assets/FallowBump.png', import.meta.url).href)),
+  ]);
+  soil.colorSpace = T.SRGBColorSpace;
+  for (const map of [soil, bump]) { map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = min(4, renderer.capabilities.getMaxAnisotropy()); }
+  const clock = { value: 0 }, noise = noiseMap();
+  sky(scene, clock, noise.tex);
+  const rain = storm(scene, glow, sampler(1326));
+  const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump);
+  makeWoods(scene, b.field, terrain.bank, sampler(1415));
+  const stakes = makeStakes(scene, 400);
+  const banners = makeBanners(scene);
+
+  // Men and horses.
+  const [archers, english, french, fallen, mounts] = await Promise.all([
+    loadCrowd('Longbow', true, 220),
+    loadCrowd('Bill', false, 60, { tint: new T.Color(0xf0e2cc) }),
+    loadCrowd('Bill', false, 420, { tint: new T.Color(0x8a9cc8) }),
+    loadCrowd('Bill', false, 500, { tint: new T.Color(0x9aa0b4) }),
+    loadMounts(),
+  ]);
+  for (const c of [archers, english, french, fallen]) scene.add(c.mesh);
+  const pool = new Map(), spare = [], MAXH = 80;
+  let made = 0;
+  function mountFor(id) {
+    let m = pool.get(id);
+    if (m) return m;
+    if (spare.length) m = spare.pop();
+    else if (made < MAXH) { m = mounts(made++); scene.add(m.root); }
+    else {
+      // Out of horses: recycle the oldest corpse.
+      for (const [k, v] of pool) if (v.dead) { pool.delete(k); m = v; break; }
+      if (!m) return null;
+    }
+    m.dist = 0; m.dead = 0; m.root.visible = true;
+    pool.set(id, m);
+    return m;
+  }
+  const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {});
+  const deadMen = [];       // [x, z, yaw, french]
+  const slots = [];
+  const tmpA = [], tmpB = [];
+  let lastWave = -1;
+
+  function readEvents(b) {
+    for (const e of b.events) {
+      if (e.type === 'loose') {
+        const f = e.flight, c = b.companies.find(k => k.id === f.from);
+        if (!c) continue;
+        companySlots(c, slots);
+        const n = min(f.n, 60, slots.length * 3);
+        tmpA.length = tmpB.length = 0;
+        const ux = (f.x - f.sx) / max(1, f.range), uz = (f.z - f.sz) / max(1, f.range);
+        for (let i = 0; i < n; i++) {
+          const s = slots[i % slots.length];
+          tmpA.push(new T.Vector3(s.x, 1.45, s.z));
+          // Pick a landing point inside the beaten zone.
+          const ang = Math.random() * PI * 2, rr = Math.sqrt(Math.random());
+          const al = cos(ang) * rr * f.a, ac = sin(ang) * rr * f.w;
+          tmpB.push(new T.Vector3(f.x + ux * al - uz * ac, 0, f.z + uz * al + ux * ac));
+        }
+        salvo.shower(tmpA, tmpB, f.t);
+      } else if (e.type === 'englishDown') {
+        const c = b.companies.find(k => k.id === e.company);
+        if (c) for (let i = 0; i < e.n; i++) deadMen.push([c.x + (Math.random() - .5) * c.front, c.z - Math.random() * 2, Math.random() * 6.3, 0]);
+      } else if (e.type === 'death') {
+        deadMen.push([e.x, e.z, Math.random() * 6.3, 1]);
+      } else if (e.type === 'wave' && e.wave !== lastWave) {
+        lastWave = e.wave;
+      }
+    }
+    if (deadMen.length > 480) deadMen.splice(0, deadMen.length - 480);
+  }
+
+  // Archers draw and loose in a ragged rhythm while their company shoots.
+  function drawEnglish(b, t) {
+    let ka = 0, ke = 0;
+    for (const c of b.companies) {
+      companySlots(c, slots);
+      const shooting = c.unit === 'archers' && c.state === 'line' && b.t - c.lastShot < 3;
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i], id = c.id * 100 + i;
+        const off = hash(id, 1);
+        if (c.unit === 'archers') {
+          if (ka >= archers.max) continue;
+          archers.place(ka, s.x, 0, s.z, c.face + PI + (off - .5) * .1, .96 + .08 * off);
+          if (shooting) {
+            const ph = frac(t / (c.order === 'rapid' ? 4 : 6) + off);
+            archers.animate(ka, floor(off * 5), t / 4 + off, 5 + floor(hash(id, 4) * 3), ph, 1);
+          } else archers.animate(ka, floor(off * 5), t / 5 + off, 5, 0, 0);
+          ka++;
+        } else {
+          if (ke >= english.max) continue;
+          english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, .98 + .06 * off);
+          const fighting = c.engaged > 0;
+          english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : 0, fighting ? 1 : 0);
+          ke++;
+        }
+      }
+    }
+    archers.commit(ka); english.commit(ke);
+  }
+
+  function drawFrench(b, t, dt) {
+    let kf = 0;
+    const seen = new Set();
+    for (const a of b.agents) {
+      if (!isActive(a)) continue;
+      if (a.mounted) {
+        const m = mountFor(a.id);
+        if (!m) continue;
+        seen.add(a.id);
+        m.dist += a.speed * dt;
+        m.root.position.set(a.x, 0, a.z);
+        m.root.rotation.y = a.heading;
+        m.pose(m.dist, t, a.speed, a.state === 'refuse' ? 1 : 0, 0);
+        continue;
+      }
+      if (kf >= french.max) continue;
+      const off = hash(a.id, 1);
+      const yaw = a.state === 'melee' ? 0 : a.heading;
+      french.place(kf, a.x, 0, a.z, yaw, .97 + .07 * off, a.state === 'down' ? .9 : 0);
+      if (a.state === 'melee') french.animate(kf, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
+      else if (a.speed > .3) french.animate(kf, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
+      else french.animate(kf, floor(off * 5), t / 4 + off, 5, 0, 0);
+      kf++;
+    }
+    french.commit(kf);
+    // Horses that fell stay where they fell.
+    for (const c of b.corpses) {
+      if (c.kind !== 'horse') continue;
+      const m = pool.get(c.id) || mountFor(c.id);
+      if (!m) continue;
+      seen.add(c.id);
+      if (!m.dead) { m.dead = .001; m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.heading; }
+      m.dead = min(1.3, m.dead + dt);
+      m.pose(m.dist, t, 0, 0, min(1, m.dead / 1.3));
+    }
+    for (const [id, m] of pool) if (!seen.has(id)) { m.root.visible = false; pool.delete(id); spare.push(m); }
+  }
+
+  function drawDead() {
+    let k = 0;
+    for (const [x, z, yaw, fr] of deadMen) {
+      if (k >= fallen.max) break;
+      fallen.place(k, x, .05, z, yaw, 1, 1);
+      fallen.colour(k, fr ? FR : EN);
+      fallen.animate(k, 0, 0, 5, 0, 0);
+      k++;
+    }
+    fallen.commit(k);
+  }
+  const FR = new T.Color(0x7f8fb8), EN = new T.Color(0xd8c8b0);
+
+  // ------------------------------------------------------------ camera
+  const view = { x: 0, z: -22, yaw: 0, pitch: .78, dist: 70 };
+  const goal = { ...view };
+  const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3(), ndc = new T.Vector2();
+  function clampView(v) {
+    v.x = max(-90, min(90, v.x)); v.z = max(-b.field.def.depth - 30, min(60, v.z));
+    v.dist = max(22, min(320, v.dist)); v.yaw = max(-.55, min(.55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
+  }
+  function placeCamera(dt) {
+    clampView(goal);
+    const k = 1 - exp(-dt * 10);
+    for (const key of ['x', 'z', 'yaw', 'pitch', 'dist']) view[key] += (goal[key] - view[key]) * k;
+    const h = sin(view.pitch) * view.dist, back = cos(view.pitch) * view.dist;
+    camera.position.set(view.x + sin(view.yaw) * back, h, view.z + cos(view.yaw) * back);
+    camera.lookAt(view.x, 0, view.z);
+    camera.updateMatrixWorld();
+  }
+  function ground(px, py) {
+    const r = canvas.getBoundingClientRect();
+    ndc.set((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null;
+  }
+  // The beaten zone preview, painted on the ground.
+  const ring = new T.Mesh(new T.RingGeometry(.92, 1, 48).rotateX(-PI / 2),
+    new T.MeshBasicMaterial({ color: 0xe8c58a, transparent: true, opacity: .75, depthWrite: false, fog: false }));
+  ring.visible = false; ring.renderOrder = 3; scene.add(ring);
+  function showZone(p, a, w, yaw) {
+    ring.visible = !!p;
+    if (!p) return;
+    ring.position.set(p.x, .15, p.z); ring.scale.set(w, 1, a); ring.rotation.y = yaw;
+  }
+
+  function size() {
+    const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
+    renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = w / h < .9 ? 55 : 42;
+    camera.updateProjectionMatrix();
+  }
+  size();
+  let mudT = 0;
+  function render(b, dt, t) {
+    clock.value = t;
+    readEvents(b);
+    salvo.tick(dt, []);
+    drawEnglish(b, t);
+    drawFrench(b, t, dt);
+    drawDead();
+    stakes(b.stakes);
+    placeCamera(dt);
+    banners(b, camera);
+    rain.tick(t, dt, camera);
+    mudT -= dt;
+    if (mudT <= 0) { terrain.upload(); mudT = .5; }
+    renderer.render(scene, camera);
+  }
+  return { renderer, scene, camera, render, size, view: goal, ground, showZone };
+}
