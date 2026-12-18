@@ -1,0 +1,22 @@
+# Wave Announcements
+
+- The French van advances across the mud.
+- Men-at-arms in plate press forward.
+- Crossbowmen take position on the flank.
+- A fresh company of knights rides up.
+- The second battle of the French moves.
+- Horsemen attempt the soft ground.
+- More foot soldiers emerge from the mist.
+- The French centre thickens.
+- Another wave of armoured men.
+- Crossbow bolts answer our shafts.
+- The rearguard begins to stir.
+- Knights dismount and advance on foot.
+- A dense body of men-at-arms.
+- The French press harder on the left.
+- Fresh troops fill the gaps.
+- They come again through the sodden field.
+- The van is reinforced.
+- More plate and more banners.
+- The assault renews.
+- The last of the French host gathers.
