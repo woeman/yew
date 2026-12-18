@@ -1,6 +1,10 @@
 # Yew · the title and campaign table
 
-**Claude, start with [Batch 03 · Production references](03-direction/).** It includes the phone layouts, clean paintings, archer views, tent interior, button positions and handover for the game menus.
+**Claude, start with [05 · The watch](05-title/).** Open the standalone HTML for the interactive title and campaign choices. Watch the [portrait camera study](05-title/Yew-The-Watch.mp4) to see the environment on its own.
+
+[04 · The longbowman](04-longbowman/) includes the skinned GLB, packed Blender source and [breathing, draw and release film](04-longbowman/Yew-Longbowman.mp4). [03 · Production references](03-direction/) covers costume, phone layouts, clean paintings and the proposed pavilion. [Exports](exports/) rebuilds the two PDFs and the concept ZIP.
+
+These studies are isolated from the game. The title uses real-time 3D. The campaign table still uses the painted composition with live controls.
 
 **Archer costume.** Keep every archer’s quilted linen unmarked on the chest, back, sleeves and hem. The cross of St George stays on English standards.
 
