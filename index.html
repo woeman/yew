@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120d18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Hold the English line against three cavalry charges in Yew, a playable 3D longbow defence game under a black sun.">
+<title>Yew • Arrowstorm</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23130e19'/%3E%3Ccircle cx='32' cy='32' r='21' fill='none' stroke='%23e3ae63' stroke-width='3'/%3E%3Cpath d='M14 12L32 33 50 12M32 33V57' fill='none' stroke='%23fff1cf' stroke-width='4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" class="defs" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="bow" viewBox="0 0 48 48"><path d="M6 5Q40 7 42 41L6 5M10 39L40 9m-9 1 10-2-2 10M10 33l-6 6h5v5l6-6" /></symbol>
+<symbol id="bill" viewBox="0 0 48 48"><path d="M15 44 33 6l3-3-1 7-4 6 6 9-8-3-2 6-5-3 3-6-8-3 10-1 4-8M11 36l9 4M13 43l4 2"/></symbol>
+<symbol id="stake" viewBox="0 0 48 48"><path d="M5 40h38M5 44l12-33 6-6v9L12 44m4 0 11-28 6-6-.4 9-10 25m4 0 10-23 6-6-.5 9L34 44"/></symbol>
+<symbol id="volley" viewBox="0 0 48 48"><path d="M24 41V7m-5 7 5-9 5 9M13 41 7 14m-3 6 3-8 7 5M35 41l6-27m-7 4 7-6 3 8M8 36l5 3 4-6m2 2 5 5 5-5m2-2 4 6 5-3"/></symbol>
+<symbol id="field" viewBox="0 0 48 48"><path d="m3 20 21-11 21 11-21 11zM4 28l20 11 20-11M14 15l21 11m0-11L14 26"/></symbol>
+<symbol id="lens" viewBox="0 0 48 48"><circle cx="24" cy="24" r="15"/><path d="M24 2v12m0 20v12M2 24h12m20 0h12"/><circle cx="24" cy="24" r="2"/></symbol>
+<symbol id="volume" viewBox="0 0 48 48"><path d="M7 19h8l9-9v28l-9-9H7zM31 17q7 7 0 14m4-20q14 13 0 26"/></symbol>
+<symbol id="mute" viewBox="0 0 48 48"><path d="M7 19h8l9-9v28l-9-9H7zM31 18l11 12m-11 0 11-12"/></symbol>
+<symbol id="pause" viewBox="0 0 48 48"><path d="M18 11v26m12-26v26" stroke-width="5"/></symbol>
+<symbol id="close" viewBox="0 0 48 48"><path d="M12 12l24 24m-24 0 24-24"/></symbol>
+<symbol id="arrow" viewBox="0 0 48 48"><path d="M3 24h40M33 17l11 7-11 7M5 19l7 5-7 5m6-10 7 5-7 5"/></symbol>
+</defs></svg>
+<main id="game">
+  <canvas id="view" aria-label="Agincourt battlefield. Hold to fire and drag to select a rider."></canvas>
+  <div class="shade"></div>
+  <section id="load" class="screen">
+    <div class="seal"></div><h1>Yew</h1><p id="loading" role="status">Drawing the longbow</p>
+    <button class="primary" id="reload" hidden>Try again</button>
+  </section>
+  <section id="title" class="screen" hidden>
+    <div class="title-body">
+      <div class="overline">Agincourt <i></i> 1415</div>
+      <h1>Yew</h1>
+      <div class="rule"><span></span></div>
+      <div class="subtitle">Arrowstorm</div>
+    </div>
+    <div class="title-actions">
+      <p id="best">Hold the line against three cavalry charges.</p>
+      <button id="start" class="primary">Muster the line<svg><use href="#arrow"/></svg></button>
+      <button id="help" class="plain">How to play</button>
+    </div>
+  </section>
+  <section id="orders" class="screen" hidden>
+    <header><div id="campaign" class="overline"></div><h2 id="battle"></h2><p id="threat"></p></header>
+    <article id="command" class="panel">
+      <div class="topline"><span id="remaining"></span><button id="undo">Undo</button></div>
+      <div id="choices"></div>
+      <button class="primary" id="fight">Sound the horn</button>
+      <small id="hint">Hold to fire. Release on violet for a perfect draw.</small>
+    </article>
+  </section>
+  <section id="combat" class="screen" hidden>
+    <div id="hud"><div class="left"><b id="wave"></b><span id="riders"></span></div>
+      <div class="middle"><b>Hold the line</b><div id="integrity"></div></div>
+      <div class="right"><span id="score"></span><button id="pause" aria-label="Pause"><svg><use href="#pause"/></svg></button></div>
+    </div>
+    <div id="alert"></div><div id="sight"><div></div><span></span></div>
+    <div id="note"></div>
+    <div id="controls"><button id="camera"><svg><use id="camicon" href="#field"/></svg><span>Field</span></button>
+      <div class="string"><div id="meter"><i></i><span></span></div><strong id="how">Hold to shoot</strong></div>
+      <button id="loose"><svg><use href="#volley"/></svg><span>Volley</span></button>
+    </div>
+  </section>
+  <section id="dialog" class="screen" hidden>
+    <article class="panel"><div class="overline">Yew <i></i> Arrowstorm</div><h2 id="heading"></h2><div id="message"></div>
+      <button class="primary" id="resume"></button>
+      <button class="plain" id="back">Main menu</button>
+    </article>
+  </section>
+  <button id="audio" aria-label="Toggle sound" hidden><svg><use href="#volume"/></svg></button>
+  <noscript>Enable JavaScript to play Yew in your browser.</noscript>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>
