@@ -237,8 +237,9 @@ function finish() {
      ${won ? '<p><i>On the real day the English lost a few hundred men at most. The French lost several thousand, among them the dukes of Alençon, Bar and Brabant.</i></p>' : ''}`,
     ['Fight again', restart], ['Title', quit]);
 }
-function restart() { location.search = '?play=1'; }
-function quit() { location.search = ''; }
+// A fresh battle is a reload; the hash skips the title.
+function restart() { location.hash = 'play'; location.reload(); }
+function quit() { history.replaceState(null, '', location.pathname + location.search); location.reload(); }
 function pause() {
   if (screen === 'menu' || screen === 'end' || !$('card').hidden) return;
   paused = true;
@@ -490,7 +491,7 @@ async function boot() {
   keysTick = bindPointer(canvas);
   window.Yew = { b, S, field, startDeploy, soundHorn, openCouncil, callEarly, finish };
   $('load').hidden = true;
-  if (params.get('play')) startDeploy(); else showMenu();
+  if (params.get('play') || location.hash === '#play') startDeploy(); else showMenu();
   requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); set('loading', 'Could not load the battlefield: ' + e.message); });
