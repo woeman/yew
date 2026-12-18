@@ -1,0 +1,33 @@
+# Yew · the title and campaign table
+
+**For Claude and the art team** · Open the two boards below to compare the eight original paintings. Each letter links to the full PNG. The game and review remain in their original directories. These are design references, with lettering baked into the paintings.
+
+## 01   Title screens
+
+[![Four title paintings](01-title/Yew-Title-Screens.jpg)](01-title/Yew-Title-Screens.jpg)
+
+| Painting | What to carry into motion |
+| --- | --- |
+| [A · The Longbowman](01-title/01-A-The-Longbowman.png) | Let a breath lift the wet shoulder. The distant line appears as the mist thins between the stave and the helmet. |
+| [B · The English Line](01-title/01-B-The-English-Line.png) | Stagger the release from one end of the formation to the other. The volley gives the distance scale. |
+| [C · The Eve of Battle](01-title/01-C-The-Eve-of-Battle.png) | One man quietly binds a feather. Pick up the fire in puddles and on a few steel edges. |
+| [D · The King’s Field](01-title/01-D-The-Kings-Field.png) | Shift the horse’s weight through the forelegs, then let a gust catch the standard. |
+
+## 02   Campaign war tables
+
+[![Four war table paintings](02-campaign/Yew-Campaign-War-Tables.jpg)](02-campaign/Yew-Campaign-War-Tables.jpg)
+
+| Painting | What to carry into motion |
+| --- | --- |
+| [A · The Cartographer’s Table](02-campaign/02-A-The-Cartographers-Table.png) | An overhead itinerary keeps the route and names easy to follow. |
+| [B · The King’s Pavilion](02-campaign/02-B-The-Kings-Pavilion.png) | The tent opening keeps the rain in sight. Candlelight catches the glove and helmet. |
+| [C · The Carved Kingdom](02-campaign/02-C-The-Carved-Kingdom.png) | Give the ports, wooded ridges and cast armies shallow relief. Let one ship rock in the Channel. |
+| [D · The March in the Rain](02-campaign/02-D-The-March-in-the-Rain.png) | Wagons follow the road. Let the damp at the edges creep into the paper. |
+
+## Working direction
+
+Start with **01A**. When the player chooses Campaign, carry the cold rain through the canvas opening of **02B** and settle on the modelled landscape of **02C**. The eye should go first to the archer’s cross, then to the small English standard between the woods. This is a proposed pairing for the next pass. Will has seen all eight options.
+
+These paintings predate the map layout check. The three names on the concept maps omit two playable choices. Keep **Agincourt, Crécy, Harfleur and The March** selectable. Calais is the destination. The 1415 itinerary bypasses Crécy. Keep Poitiers, The Long Afternoon, The French Advance and Sandbox under **More ways to play**. Retain the existing direct March shortcut when fitting the title.
+
+The [menu handlers](../../game/src/main.js), [mode data](../../game/data/modes.js) and [review](../REVIEW.md) are the starting points for engineering. Keep the game’s real controls and text separate from the painting. Preserve saved wins, selection, back navigation and the distinction between beginning a battle and beginning the march.
