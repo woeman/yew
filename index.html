@@ -29,7 +29,7 @@
   <div class="shade"></div>
   <section id="load" class="screen">
     <div class="seal"></div><h1>Yew</h1><p id="loading" role="status">Drawing the longbow</p>
-    <button class="primary" id="reload" hidden>Try again</button>
+    <button class="primary" id="reload" onclick="location.reload()" hidden>Try again</button>
   </section>
   <section id="title" class="screen" hidden>
     <div class="title-body">
@@ -74,5 +74,5 @@
   <button id="audio" aria-label="Toggle sound" hidden><svg><use href="#volume"/></svg></button>
   <noscript>Enable JavaScript to play Yew in your browser.</noscript>
 </main>
-<script type="module" src="./main.js"></script>
+<script type="module" src="./main.js?v=3" onerror="document.getElementById('loading').textContent='The game could not download. Please try again.';document.getElementById('reload').hidden=false"></script>
 </body></html>

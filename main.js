@@ -1,11 +1,11 @@
 // Yew · Arrowstorm. World units are metres. The English face down -Z.
 import * as T from './three.module.min.js';
-import {loadMounts} from './mount.js';
+import {loadMounts} from './mount.js?v=3';
 import {makeBow} from './bow.js';
-import {loadLine} from './line.js';
-import {makeWorld} from './world.js';
-import {Sound} from './audio.js';
-import {makeSalvo} from './salvo.js';
+import {loadLine} from './line.js?v=3';
+import {makeWorld} from './world.js?v=3';
+import {Sound} from './audio.js?v=3';
+import {makeSalvo} from './salvo.js?v=3';
 
 const $ = id => document.getElementById(id);
 const V = T.Vector3, clamp = T.MathUtils.clamp;
