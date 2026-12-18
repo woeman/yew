@@ -295,3 +295,68 @@ export async function loadLine() {
     dispose(){root.removeFromParent();bows.dispose();bills.dispose();}
   };
 }
+
+// A free crowd for the tower defence view: any number of men, each placed and
+// animated by the caller. Uses the distant level of detail and one palette row per man.
+export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false}={}) {
+  // palette: the distant mesh is painted one colour per triangle from a small swatch texture.
+  const [stream,lod,map,normalMap]=await Promise.all([loadAsset(()=>reader(file)),loadAsset(()=>reader(file+'Far')),
+    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+(palette&&!useNear?'FarPaint.png':'Paint.jpg'))),
+    normal?loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Normal.jpg')):null]);
+  const {near,count,clips,evaluate}=rig(stream,bow);
+  const far=geometry(lod,lod.short(),1);lod.end();
+  map.colorSpace=T.SRGBColorSpace;
+  if(palette&&!useNear){map.magFilter=map.minFilter=T.NearestFilter;map.generateMipmaps=false;}
+  const bones=new Float32Array(max*count*16);
+  const texture=new T.DataTexture(bones,count*4,max,T.RGBAFormat,T.FloatType);
+  texture.needsUpdate=true;
+  // Models from Meshy carry a baked normal map; the paint keeps the folds and rivets readable at a distance.
+  const extra=normalMap&&useNear?{normalMap,normalScale:new T.Vector2(.8,-.8)}:{};
+  const cloth=skin(new T.MeshStandardMaterial({map,metalness:.05,roughness:.78,...extra}),texture);
+  const steel=skin(new T.MeshStandardMaterial({map,metalness:normalMap?.6:.47,roughness:normalMap?.42:.38,color:normalMap?0xffffff:0xd9e2f1,...extra}),texture);
+  const depth=skin(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),texture);
+  // The simplified distant mesh has a few open seams; draw both faces so they never show as holes.
+  if(palette&&!useNear)cloth.side=T.DoubleSide;
+  const g=useNear?near:far;
+  const mesh=new T.InstancedMesh(g,useNear?[cloth,steel]:cloth,max);
+  mesh.customDepthMaterial=depth;
+  mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;
+  mesh.name=file+' • crowd';
+  const warrior=new Float32Array(max);
+  for(let i=0;i<max;i++)warrior[i]=i;
+  g.setAttribute('warrior',new T.InstancedBufferAttribute(warrior,1));
+  const white=new T.Color(1,1,1);
+  for(let i=0;i<max;i++)mesh.setColorAt(i,tint||white);
+  mesh.count=0;
+  const m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),up=new T.Vector3(0,1,0),side=new T.Vector3(1,0,0);
+  const lie=new T.Quaternion();
+  return {
+    mesh,clips,max,
+    // Place man i. yaw 0 faces +z. lying tips him over for the dead.
+    place(i,x,y,z,yaw,size=1,lying=0) {
+      q.setFromAxisAngle(up,yaw);
+      if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
+      m.compose(p.set(x,y,z),q,s.setScalar(size));
+      mesh.setMatrixAt(i,m);
+    },
+    colour(i,c){mesh.setColorAt(i,c);},
+    animate(i,idle,idlePhase,move,phase,blend){evaluate(bones,i,idle,frac(idlePhase),move,phase,blend);},
+    commit(n){
+      mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
+      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      texture.needsUpdate=true;
+    },
+  };
+}
+
+// A plain textured prop (no skeleton) in the same binary layout, such as the stake.
+export async function loadProp(file) {
+  const [stream,map,normalMap]=await Promise.all([loadAsset(()=>reader(file)),
+    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.jpg')),
+    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Normal.jpg'))]);
+  const g=geometry(stream,stream.short(),1);stream.end();
+  g.deleteAttribute('jointId');g.deleteAttribute('influence');
+  g.computeBoundingSphere();
+  map.colorSpace=T.SRGBColorSpace;
+  return {geometry:g,material:new T.MeshStandardMaterial({map,normalMap,roughness:.9,metalness:0})};
+}

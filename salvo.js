@@ -1,6 +1,6 @@
 // Arrowstorm • analytic ballistics, short tapered wakes and embedded shafts.
 import * as T from './three.module.min.js';
-import {delay} from './line.js?v=3';
+import {delay} from './line.js?v=4';
 
 const gravity=9.81, V=()=>new T.Vector3(), axis=new T.Vector3(0,0,1);
 const capacity=420, groundCount=220, lodgedCount=80;
@@ -212,5 +212,11 @@ export function makeSalvo(scene,line,impact){
     arrows.instanceMatrix.needsUpdate=trails.instanceMatrix.needsUpdate=true;
     if(trails.instanceColor)trails.instanceColor.needsUpdate=true;
   }
-  return {reset,tick,fire,volley};
+  // Tower defence view: a flight of arrows from given origins to given landing points.
+  function shower(origins,ends,t){
+    const n=min(origins.length,ends.length,capacity-active.length-12);
+    for(let i=0;i<n;i++)launch(origins[i],ends[i],t*(.94+random()*.12),random()*.35,false,false,1,null);
+    return n;
+  }
+  return {reset,tick,fire,volley,shower};
 }

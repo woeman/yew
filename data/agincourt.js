@@ -1,0 +1,153 @@
+// Yew • Agincourt, 25 October 1415. Every number the battle uses lives here.
+// Units are metres and seconds. The English line stands at z = 0 and the
+// French start at z = -depth. Positive x is the English right.
+
+export const ARROWHEADS = {
+  // Chance that one hit wounds, by what it strikes. Plate depends on range.
+  broadhead: { horseFlank: .85, horseFront: .30, plateFar: .01, plateNear: .03, mail: .25, jack: .50 },
+  bodkin:    { horseFlank: .60, horseFront: .40, plateFar: .03, plateNear: .10, mail: .45, jack: .45 },
+};
+
+export const ARCHERY = {
+  maxRange: 220, nearRange: 60, farRange: 120,
+  interval: { atWill: 6, rapid: 4 },          // seconds between shots, per man
+  stamina: { max: 30, cost: { atWill: 1, rapid: 2, volley: 3 }, tiredBelow: 10, tiredRate: .7, tiredSpread: 1.4, recoverPerSec: 1 / 3 },
+  volleyRecover: 8,
+  flightTime: r => .71 + .0214 * r,            // 2 s at 60 m, 5 s at 200 m
+  zoneDepth: r => 8 + .06 * r,                 // beaten zone, full length along the shot
+  zoneWidth: (front, r) => front + .03 * r,    // full width across it
+  aimedDepth: r => 3 + .045 * r,               // loosing at will: each man aims at a man
+  aimedWidth: r => 2 + .02 * r,
+  targetArea: { horse: 2.0, man: .5 },
+  riderShare: .3,                              // share of hits on a mounted man that strike the rider
+  suppressRadius: 2, suppressPerArrow: .02, suppressDecay: .08, // decay per second
+  drift: .35,                                  // sideways push, m/s per unit of suppression
+};
+
+export const SOIL = {
+  cell: 2,
+  mudAt: .4, deepAt: .8, softAt: .2,
+  churn: { horse: .03, plate: .008, light: .003 },  // wetness added per crossing of a cell
+  rainPerSec: { dry: 0, drizzle: .00005, heavy: .00015 },
+  speed: { horse: [1, .9, .75, .5], plate: [1, .9, .7, .45], light: [1, .95, .9, .75] },
+  stamina: [.18, .26, .38, .6],                    // stamina per metre for men in plate
+};
+
+export const CAVALRY = {
+  gaits: [2, 4, 8, 12], gaitTime: 3,               // seconds per step up on firm ground
+  cohesionLossPerRider: .06, cohesionLossPerSwerve: .03, breakAt: .5,
+  stumble: { gallop: .3, trot: .1 },
+  boltChance: .4, boltTime: 4, horseWounds: 2,
+  stakeSpeed: 8, stakeHits: 2, refuseTime: [2, 4],
+  contactKills: 1.5, contactShock: .05, contactPush: 4,
+  thrownStand: 3, thrownStamina: 25,
+};
+
+export const MELEE = {
+  interval: 1, crowdDensity: 1.2, crowdDrain: 1.4, chargeUnlock: 40,
+  staminaFloor: .33,
+};
+
+export const MORALE = {
+  routAt: .2, deathShock: .07, deathRadius: 6, hitShock: .012, impaleShock: .08, impaleRadius: 15,
+  bannerRally: .06, bannerRadius: 10, boggedPerSec: .02, divisionBroken: .1,
+  waverAt: .4, breakAt: .12, waverRate: .67, standardRally: .12, standardRadius: 30, restRally: .03,
+  casualtyToMorale: .9, armyBreakAt: .25,
+  surrender: { radius: 25, staminaBelow: 30, chance: .25 },
+};
+
+// French soldiers. armour: what an arrow meets. guard: how much melee damage armour stops.
+export const FRENCH = {
+  mountedMaa: { name: 'Mounted men-at-arms', mounted: true, armour: 'plate', barding: 'front', wounds: 3, skill: .2, guard: .7, weight: 'plate', ransom: 40, gallop: 12 },
+  varlet:     { name: 'Varlets and squires', mounted: true, armour: 'jack', barding: 'none', wounds: 2, skill: .12, guard: .2, weight: 'light', ransom: 5, gallop: 11 },
+  footMaa:    { name: 'Dismounted men-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.9, ransom: 30 },
+  banner:     { name: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 1.9, ransom: 150, rally: true },
+  crossbow:   { name: 'Crossbowmen', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .25, weight: 'light', walk: 1.8, ransom: 2,
+                shoot: { range: 125, reload: 6, killChance: .03, shots: 8 } },
+  archer:     { name: 'French archers', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
+                shoot: { range: 145, reload: 7, killChance: .03, shots: 8 } },
+  raider:     { name: 'Baggage raiders', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
+  thrown:     { name: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
+  coutilier:  { name: 'Coutiliers', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
+  pavisier:   { name: 'Pavise-bearers', mounted: false, armour: 'jack', pavise: .25, wounds: 2, skill: .12, guard: .35, weight: 'light', walk: 1.5, ransom: 6 },
+};
+
+// Ranks an archer company can buy between waves. Rank 3 is a choice of two.
+export const RANKS = {
+  archer:  { name: 'Archers', interval: 1, pen: 1, quiver: 48, skill: .2, range: 220 },
+  yeoman:  { name: 'Yeomen', cost: 60, from: 'archer', interval: .85, pen: 1.2, quiver: 60, skill: .25, range: 230,
+             blurb: 'Shoot faster and harder, carry more arrows.' },
+  warbow:  { name: 'Heavy bowmen', cost: 120, from: 'yeoman', interval: .95, pen: 1.9, quiver: 60, skill: .25, range: 250,
+             blurb: 'Heavy bows that can pierce plate at close range.' },
+  quick:   { name: 'Quick bowmen', cost: 120, from: 'yeoman', interval: .6, pen: 1.15, quiver: 72, skill: .25, range: 220,
+             blurb: 'Loose nearly twice as fast. Best against horses and light foot.' },
+};
+
+// Crowns: ransom and plunder pay for the army between waves.
+export const ECONOMY = {
+  start: 120, perKill: .08, perCapture: .2, waveBonus: 35, earlyBonus: 25, minKill: 1,
+  shop: {
+    arrows:    { name: 'Sheaves of arrows', cost: 40, arrows: 1000, blurb: '1,000 arrows into the carts.' },
+    stakes:    { name: 'Stakes', cost: 30, stakes: 30, blurb: '30 more stakes to plant.' },
+    archers:   { name: 'Archer company', cost: 150, blurb: 'A fresh company of 20 archers to place.' },
+    reinforce: { name: 'Fill the ranks', cost: 4, blurb: 'Replace fallen men, per man.' },
+  },
+};
+
+// English pieces. Men fight in two ranks, about 0.9 m a man along the front.
+export const ENGLISH = {
+  archers:   { name: 'Archer company', men: 20, cost: 60, skill: .2, guard: .15, arrows: 48, spacing: .9, ranks: 2, stakesPerMan: 1 },
+  menAtArms: { name: 'Men-at-arms', men: 12, cost: 90, skill: .25, guard: .7, spacing: .9, ranks: 2 },
+  cart:      { name: 'Arrow cart', arrows: 2000, pages: 4, cost: 50 },
+  page:      { speed: 5, bundle: 96, callBelow: .3, gather: .25 },
+  standard:  { wounds: 8, guard: .7, household: 10 },
+};
+
+export const AGINCOURT = {
+  id: 'agincourt', name: 'Agincourt', date: '25 October 1415',
+  field: { depth: 260, behind: 70, halfWidthNear: 62, halfWidthFar: 80, wetBase: .28, wetNoise: .18, centreWet: .12 },
+  weather: ['drizzle', 'drizzle', 'drizzle', 'heavy', 'heavy', 'heavy', 'heavy', 'heavy'],
+  // A good default deployment, also used by tests. x is the company centre.
+  army: [
+    { unit: 'archers', x: -54, z: -3, face: -.28 }, { unit: 'archers', x: -38, z: -1, face: -.18 }, { unit: 'archers', x: -21, z: 1, face: -.08 },
+    { unit: 'menAtArms', x: -9, z: 0 }, { unit: 'archers', x: 0, z: 2 }, { unit: 'menAtArms', x: 9, z: 0 },
+    { unit: 'archers', x: 21, z: 1, face: .08 }, { unit: 'archers', x: 38, z: -1, face: .18 }, { unit: 'archers', x: 54, z: -3, face: .28 },
+  ],
+  carts: [{ x: -30, z: 30 }, { x: 30, z: 30 }],
+  standard: { x: 0, z: 16 },
+  baggage: { x: 0, z: 55 },
+  stakeGap: 5,
+  deploy: { pool: { archers: 7, menAtArms: 2, cart: 2 }, zone: [-40, 60], stakeZone: [-60, 5], gap: 1.5, stakeSpacing: 1.1 },                       // stakes stand this far in front of each archer company
+  // The French come down three winding tracks of firmer ground. Either side the ploughland
+  // is flooded and deep; men pushed off a track by the arrows flounder in it.
+  routes: {
+    centre: { width: 16, points: [[0, -165], [-26, -149], [-36, -130], [-12, -112], [24, -100], [34, -84], [14, -68], [-4, -54], [0, -38]] },
+    left:   { width: 12, points: [[-52, -165], [-62, -144], [-40, -127], [-58, -105], [-46, -85], [-60, -67], [-50, -40]] },
+    right:  { width: 12, points: [[52, -165], [42, -146], [62, -126], [44, -105], [60, -86], [46, -68], [52, -40]] },
+  },
+  waves: [
+    { name: 'The provocation', herald: 'Crossbowmen and archers come down the middle track to shoot at us. Their arrows do little at long range, and neither do ours.',
+      groups: [{ type: 'crossbow', count: 40, route: 'centre', delay: 0 }, { type: 'archer', count: 30, route: 'centre', delay: 12 }] },
+    { name: 'The coutiliers', herald: 'Lightly armed men with long knives run down both side tracks. They are quick and unarmoured: broadheads cut them down.',
+      groups: [{ type: 'coutilier', count: 36, route: 'left', delay: 0 }, { type: 'coutilier', count: 36, route: 'right', delay: 6 }] },
+    { name: 'The wing charges', herald: 'Mounted men-at-arms on both wings. They mean to ride down the archers. Trust the stakes.',
+      groups: [{ type: 'mountedMaa', count: 28, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 28, route: 'right', delay: 4, aim: 'right' }] },
+    { name: 'Behind the pavises', herald: 'Pavise-bearers carry great shields down the centre with crossbowmen behind them. Shoot at the flanks, or wait until they are close.',
+      groups: [{ type: 'pavisier', count: 30, route: 'centre', delay: 0 }, { type: 'crossbow', count: 50, route: 'centre', delay: 6 },
+               { type: 'coutilier', count: 30, route: 'left', delay: 30 }] },
+    { name: 'The vanguard on foot', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
+      groups: [{ type: 'footMaa', count: 130, route: 'centre', delay: 0, aim: 'centre' }, { type: 'banner', count: 3, delay: 0, attach: 0 },
+               { type: 'coutilier', count: 30, route: 'right', delay: 20 }] },
+    { name: 'Riders behind the line', herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
+      groups: [{ type: 'mountedMaa', count: 24, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 80, route: 'centre', delay: 10, aim: 'centre' },
+               { type: 'banner', count: 2, delay: 10, attach: 0 }, { type: 'raider', count: 20, delay: 50, rear: true }] },
+    { name: 'The main battle', herald: 'The second division: men-at-arms on every track, crossbowmen behind them.',
+      groups: [{ type: 'footMaa', count: 100, route: 'centre', delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
+               { type: 'footMaa', count: 40, route: 'left', delay: 8 }, { type: 'footMaa', count: 40, route: 'right', delay: 8 },
+               { type: 'crossbow', count: 40, route: 'centre', delay: 40 }] },
+    { name: 'The rearguard', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
+      groups: [{ type: 'varlet', count: 36, route: 'left', delay: 0 }, { type: 'varlet', count: 36, route: 'right', delay: 2 },
+               { type: 'footMaa', count: 70, route: 'centre', delay: 12, aim: 'centre' }, { type: 'banner', count: 2, delay: 12, attach: 2 },
+               { type: 'coutilier', count: 40, route: 'centre', delay: 30 }] },
+  ],
+};

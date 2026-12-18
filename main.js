@@ -2,7 +2,7 @@
 import * as T from './three.module.min.js';
 import {loadMounts} from './mount.js?v=3';
 import {makeBow} from './bow.js';
-import {loadLine} from './line.js?v=3';
+import {loadLine} from './line.js?v=4';
 import {makeWorld} from './world.js?v=3';
 import {Sound} from './audio.js?v=3';
 import {makeSalvo} from './salvo.js?v=3';
