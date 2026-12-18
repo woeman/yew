@@ -45,14 +45,15 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
   geo.setIndex(ix);
   geo.computeVertexNormals();
   // The simulation's wetness grid, uploaded a few times a second.
-  const wetTex = new T.DataTexture(new Uint8Array(f.cols * f.rows), f.cols, f.rows, T.RedFormat);
+  // Red: wetness. Green: standing water in the flooded hollows off the tracks.
+  const wetTex = new T.DataTexture(new Uint8Array(f.cols * f.rows * 2), f.cols, f.rows, T.RGFormat);
   wetTex.magFilter = wetTex.minFilter = T.LinearFilter;
   let version = -1;
   function upload() {
     if (version === f.version) return;
     version = f.version;
     const d = wetTex.image.data;
-    for (let k = 0; k < d.length; k++) d[k] = f.wet[k] * 255;
+    for (let k = 0; k < f.wet.length; k++) { d[2 * k] = f.wet[k] * 255; d[2 * k + 1] = f.pool ? f.pool[k] * 255 : 0; }
     wetTex.needsUpdate = true;
   }
   upload();
@@ -71,10 +72,11 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
         vec3 top=texture2D(clay,coord).rgb;
         vec3 wash=texture2D(clay,mat2(.38,-.21,.19,.36)*coord).rgb;
         vec2 relief=texture2D(ruts,coord).rg-.5;
-        float field=texture2D(churn,mc).r;
+        vec2 fieldTex=texture2D(churn,mc).rg;
+        float field=fieldTex.r, flooded=smoothstep(.25,.75,fieldTex.g);
         float churned=smoothstep(.35,.95,field);
         float flood=pigment.g*.6+.12-1.68*top.r-.95*wash.r+.5*churned;
-        float pool=smoothstep(.72,.82,flood)*.6;
+        float pool=max(smoothstep(.72,.82,flood)*.6,flooded*.92);
         float wet=max(smoothstep(.30,.72,flood),churned);
         vec3 soil=mix(top,wash,.26)*vec3(.93,.98,1.15)*(.54+.78*pigment.r)*(1.-.38*wet);
         soil*=1.-.32*churned;
@@ -243,14 +245,19 @@ export async function makeBattlefield(canvas, b) {
   const [archers, english, french, frenchLight, fallen, fallenEnglish, mounts] = await Promise.all([
     loadCrowd('Longbow', true, 220),
     loadCrowd('Billman', false, 60, { palette: true, normal: true, tint: new T.Color(0xa89c8a) }),
-    loadCrowd('Knight', false, 360, { palette: true, normal: true }),
-    loadCrowd('Billman', false, 240, { palette: true, normal: true, tint: new T.Color(0x8290b8) }),
+    loadCrowd('Knight', false, 420, { palette: true, normal: true }),
+    loadCrowd('Billman', false, 320, { palette: true, normal: true, tint: new T.Color(0x8290b8) }),
     loadCrowd('Knight', false, 300, { palette: true, normal: true, tint: new T.Color(0xb8b8b8) }),
     loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0) }),
     loadMounts(),
   ]);
   for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
   const HEAVY = new Set(['footMaa', 'banner', 'thrown']);
+  // Stand-in pavises: a painted board carried before each pavise-bearer.
+  const paviseMat = new T.MeshLambertMaterial({ color: 0x3a4f86 });
+  const pavises = new T.InstancedMesh(new T.BoxGeometry(.75, 1.35, .07).translate(0, .78, 0), paviseMat, 200);
+  pavises.count = 0; pavises.frustumCulled = false; scene.add(pavises);
+  const pm = new T.Matrix4(), pq = new T.Quaternion(), pUp = new T.Vector3(0, 1, 0), pOne = new T.Vector3(1, 1, 1), pPos = new T.Vector3();
   const pool = new Map(), spare = [], MAXH = 80;
   let made = 0;
   function mountFor(id) {
@@ -333,7 +340,7 @@ export async function makeBattlefield(canvas, b) {
   }
 
   function drawFrench(b, t, dt) {
-    let kf = 0, kl = 0;
+    let kf = 0, kl = 0, kp = 0;
     const seen = new Set();
     for (const a of b.agents) {
       if (!isActive(a)) continue;
@@ -355,9 +362,14 @@ export async function makeBattlefield(canvas, b) {
       if (a.state === 'melee') crowd.animate(k, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
       else if (a.speed > .3) crowd.animate(k, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
       else crowd.animate(k, floor(off * 5), t / 4 + off, 5, 0, 0);
+      if (a.type === 'pavisier' && kp < 200 && a.state !== 'rout') {
+        const h = a.heading;
+        pavises.setMatrixAt(kp++, pm.compose(pPos.set(a.x + sin(h) * .55, 0, a.z + cos(h) * .55), pq.setFromAxisAngle(pUp, h), pOne));
+      }
       if (heavy) kf++; else kl++;
     }
     french.commit(kf); frenchLight.commit(kl);
+    pavises.count = kp; pavises.instanceMatrix.needsUpdate = true;
     // Horses that fell stay where they fell.
     for (const c of b.corpses) {
       if (c.kind !== 'horse') continue;
@@ -462,9 +474,27 @@ export async function makeBattlefield(canvas, b) {
     }
     for (const [id, m] of cartMeshes) if (!seen.has(id)) m.visible = false;
   }
-  const overlay = { zones: false, ghost: null, line: null, selected: null, arcs: false };
+  // The French tracks, drawn as chevrons pointing toward the English line during deployment and the council.
+  const chevrons = [];
+  for (const rt of Object.values(b.routes || {})) {
+    for (let s = 6; s < rt.total - 2; s += 7) {
+      const p = rt.at(s);
+      chevrons.push({ x: p.x, z: p.z, yaw: atan2(p.ux, p.uz) });
+    }
+  }
+  const chevGeo = new T.BufferGeometry();
+  chevGeo.setAttribute('position', new T.Float32BufferAttribute([-1.6, 0, -1, 0, 0, .9, 0, 0, -.1, 1.6, 0, -1, 0, 0, -.1, 0, 0, .9], 3));
+  const chevMesh = new T.InstancedMesh(chevGeo, ink(0xe8c58a, .45), chevrons.length);
+  chevMesh.renderOrder = 2; chevMesh.visible = false; chevMesh.frustumCulled = false;
+  {
+    const m = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(1, 1, 1);
+    chevrons.forEach((c, i) => chevMesh.setMatrixAt(i, m.compose(new T.Vector3(c.x, .2, c.z), q.setFromAxisAngle(up, c.yaw), one)));
+  }
+  scene.add(chevMesh);
+  const overlay = { zones: false, ghost: null, line: null, selected: null, arcs: false, routes: false };
   function drawOverlay() {
     zoneArmy.visible = zoneStakes.visible = overlay.zones;
+    chevMesh.visible = overlay.routes;
     const g = overlay.ghost;
     ghost.visible = !!g;
     if (g) {

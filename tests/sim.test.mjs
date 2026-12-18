@@ -1,18 +1,19 @@
 // Headless Agincourt runs. `node tests/sim.test.mjs`
-import { AGINCOURT } from '../data/agincourt.js';
+import { AGINCOURT, ECONOMY, RANKS } from '../data/agincourt.js';
 import * as S from '../sim/battle.js';
 
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) failed++; };
 
 // Bots play the whole battle. `brain` is called every simulated second.
-export function play({ seed = 7, brain = () => {}, army, maxT = 1800, setup } = {}) {
+// `shopper` is called in the council before each wave.
+export function play({ seed = 7, brain = () => {}, shopper = () => {}, army, maxT = 3000, setup } = {}) {
   const b = S.createBattle(AGINCOURT, { seed, army, deploy: !!setup });
   if (setup) setup(b);
   const dt = 1 / 20;
   let next = 0;
   while (b.phase !== 'over' && b.t < maxT) {
-    if (b.phase !== 'battle') S.startWave(b);
+    if (b.phase !== 'battle') { if (b.wave >= 0) shopper(b); S.startWave(b); }
     S.step(b, dt);
     if (b.t >= next) { brain(b); next = b.t + 1; }
     b.events.length = 0;
@@ -40,7 +41,18 @@ function smart(b) {
   for (const h of horse) if (h.z > -130 && h.z < -40) { S.volleyAt(b, h.x + h.vx * 2.5, h.z + h.vz * 2.5); break; }
   if (S.meleeAvailable(b)) S.meleeCharge(b);
 }
-const wise = [1, 2, 3, 4, 5].map(seed => play({ seed, brain: smart }).s);
+// Between waves: keep 4,000 arrows in hand, refill losses, then train heavy bows in the centre and quick bows on the wings.
+function shop(b) {
+  let arrows = S.summary(b).arrowsLeft, guard = 0;
+  while (arrows < 4000 && S.buy(b, 'arrows') && guard++ < 10) arrows += ECONOMY.shop.arrows.arrows;
+  for (const c of b.companies) if (S.reinforceCost(b, c)) S.buy(b, 'reinforce', c);
+  for (const c of [...b.companies].sort((p, q) => Math.abs(p.x) - Math.abs(q.x))) {
+    const ups = S.upgradesFor(b, c);
+    const pick = ups.length > 1 ? ups.find(u => u.id === (Math.abs(c.x) < 30 ? 'warbow' : 'quick')) : ups[0];
+    if (pick && b.gold >= pick.cost) S.upgrade(b, c, pick.id);
+  }
+}
+const wise = [1, 2, 3, 4, 5].map(seed => play({ seed, brain: smart, shopper: shop }).s);
 const avg = (rows, k) => rows.reduce((s, r) => s + (typeof r[k] === 'number' ? r[k] : (r[k] === 'victory' ? 1 : 0)), 0) / rows.length;
 for (const [name, rows] of [['naive', naive], ['smart', wise]]) {
   console.log(name.padEnd(6), 'wins', avg(rows, 'result').toFixed(2), 'eng lost', avg(rows, 'englishLost').toFixed(0),
@@ -49,12 +61,13 @@ for (const [name, rows] of [['naive', naive], ['smart', wise]]) {
     'left', avg(rows, 'arrowsLeft').toFixed(0), 'time', avg(rows, 't').toFixed(0));
   console.log('       per-run:', rows.map(r => `${r.result}@w${r.wave + 1} eng-${r.englishLost} fr${r.frenchLost} t${r.t.toFixed(0)}`).join(' | '));
 }
-check(avg(wise, 'result') >= avg(naive, 'result'), 'thinking beats holding the screen');
-check(avg(wise, 'englishLost') < avg(naive, 'englishLost') || avg(wise, 'result') > avg(naive, 'result'), 'thinking costs fewer English lives');
+check(avg(wise, 'result') >= .8, 'a thinking player who spends the ransoms usually wins');
+check(avg(naive, 'result') < avg(wise, 'result'), 'never shopping or giving orders loses more often');
+check(avg(wise, 't') > 900 && avg(wise, 't') < 1700, `a won battle runs about ${(avg(wise, 't') / 120).toFixed(0)} minutes at double speed`);
 
 // 4. Stakes stop horses: without stakes the wing charge should hurt more.
 {
-  const s1 = play({ seed: 9, maxT: 400 }).b;
+  const s1 = play({ seed: 9, maxT: 700, brain: smart, shopper: shop }).b;
   check(s1.stats.impaled > 0, 'horses are impaled on the stakes (' + s1.stats.impaled + ')');
 }
 
@@ -77,11 +90,28 @@ check(avg(wise, 'englishLost') < avg(naive, 'englishLost') || avg(wise, 'result'
   check(planted > 20 && S.stakesLeft(b) === b.stakeTotal - planted, `a drawn line plants stakes from the budget (${planted})`);
   S.removePiece(b, c);
   check(b.pool.archers === 7, 'removing a company returns it to the pool');
-  const hist = [1, 2, 3].map(seed => play({ seed, brain: smart, setup: S.historicalDeployment }).s);
-  const bare = [1, 2, 3].map(seed => play({ seed, brain: smart, setup: b => { S.historicalDeployment(b); S.removeStakes(b, [...b.stakes]); } }).s);
+  const hist = [1, 2, 3].map(seed => play({ seed, brain: smart, shopper: shop, setup: S.historicalDeployment }).s);
+  const bare = [1, 2, 3].map(seed => play({ seed, brain: smart, shopper: shop, setup: b => { S.historicalDeployment(b); S.removeStakes(b, [...b.stakes]); } }).s);
   console.log('       historical layout wins', avg(hist, 'result').toFixed(2), 'eng lost', avg(hist, 'englishLost').toFixed(0),
     '| no stakes wins', avg(bare, 'result').toFixed(2), 'eng lost', avg(bare, 'englishLost').toFixed(0));
   check(avg(hist, 'result') >= .66, 'the historical layout, placed by hand, usually wins');
   check(avg(bare, 'result') < avg(hist, 'result'), 'leaving out the stakes loses battles');
+}
+// 7. The council: ransoms pay for arrows and better bowmen, but never during a wave.
+{
+  const b = S.createBattle(AGINCOURT, { seed: 2 });
+  const c = b.companies.find(c => c.unit === 'archers');
+  const gold = b.gold, arrows = S.summary(b).arrowsLeft;
+  check(S.buy(b, 'arrows') && S.summary(b).arrowsLeft === arrows + ECONOMY.shop.arrows.arrows && b.gold === gold - ECONOMY.shop.arrows.cost, 'crowns buy a sheaf of arrows');
+  check(S.upgradesFor(b, c).map(u => u.id).join() === 'yeoman', 'archers train to yeomen first');
+  b.gold = 1000;
+  check(S.upgrade(b, c, 'yeoman') && S.upgrade(b, c, 'warbow') && c.rank === 'warbow', 'yeomen train on to heavy bows');
+  const pool = b.pool.archers, stakes = b.stakeTotal;
+  check(S.buy(b, 'archers') && b.pool.archers === pool + 1 && b.stakeTotal > stakes, 'a new company comes with its stakes');
+  S.startWave(b);
+  check(!S.buy(b, 'arrows') && !S.upgrade(b, b.companies.find(o => o.rank === 'archer'), 'yeoman'), 'nothing is bought while a wave is on the field');
+  let earned = b.earned;
+  for (let i = 0; i < 20 * 120 && b.phase === 'battle'; i++) { S.step(b, 1 / 20); b.events.length = 0; }
+  check(b.earned > earned, `killing and capturing the French earns crowns (${Math.floor(b.earned - earned)})`);
 }
 if (failed) { console.log(failed + ' failed'); process.exit(1); } else console.log('all passed');

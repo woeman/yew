@@ -1,7 +1,7 @@
 // Yew • battle simulation. Plain JavaScript with no drawing: the 3D renderer,
 // the first-person bow and the tests all read the same state object.
 // Units are metres and seconds. The English line stands near z = 0, facing -z.
-import { ARROWHEADS, ARCHERY, SOIL, CAVALRY, MELEE, MORALE, FRENCH, ENGLISH } from '../data/agincourt.js';
+import { ARROWHEADS, ARCHERY, SOIL, CAVALRY, MELEE, MORALE, FRENCH, ENGLISH, RANKS, ECONOMY } from '../data/agincourt.js';
 
 const { abs, sqrt, min, max, floor, ceil, hypot, atan2, sin, cos, exp, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -27,7 +27,36 @@ function poisson(r, lambda) {
 }
 
 // ---------------------------------------------------------------- the field
-function makeField(def, r) {
+// A route is a polyline of firm ground. Precompute lengths so men can follow it by distance.
+function makeRoute(def) {
+  const pts = def.points.map(([x, z]) => ({ x, z })), seg = [];
+  let total = 0;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], c = pts[i + 1], len = hypot(c.x - a.x, c.z - a.z);
+    seg.push({ a, c, len, s0: total, ux: (c.x - a.x) / len, uz: (c.z - a.z) / len });
+    total += len;
+  }
+  const at = s => {
+    s = clamp(s, 0, total);
+    let k = 0; while (k < seg.length - 1 && seg[k].s0 + seg[k].len < s) k++;
+    const g = seg[k], t = s - g.s0;
+    return { x: g.a.x + g.ux * t, z: g.a.z + g.uz * t, ux: g.ux, uz: g.uz };
+  };
+  // Distance along the route of the point nearest (x, z), searching near a hint.
+  const project = (x, z, hint = null) => {
+    let best = 1e9, bs = 0, bd = 0;
+    for (const g of seg) {
+      if (hint !== null && (g.s0 > hint + 40 || g.s0 + g.len < hint - 40)) continue;
+      const t = clamp((x - g.a.x) * g.ux + (z - g.a.z) * g.uz, 0, g.len);
+      const px = g.a.x + g.ux * t, pz = g.a.z + g.uz * t, d = hypot(x - px, z - pz);
+      if (d < best) { best = d; bs = g.s0 + t; bd = d; }
+    }
+    return { s: bs, d: bd };
+  };
+  return { ...def, pts, seg, total, at, project, half: def.width / 2, end: pts[pts.length - 1] };
+}
+
+function makeField(def, r, routes = []) {
   const cell = SOIL.cell, half = max(def.halfWidthNear, def.halfWidthFar) + 10;
   const cols = ceil(2 * half / cell), zMin = -def.depth - 20, zMax = def.behind;
   const rows = ceil((zMax - zMin) / cell);
@@ -41,8 +70,24 @@ function makeField(def, r) {
     const centre = 1 - clamp(abs(x) / 60, 0, 1);
     wet[j * cols + i] = clamp(def.wetBase + def.wetNoise * n + def.centreWet * centre, 0, 1);
   }
+  // Off the tracks the ploughland is flooded: deep mud, and standing water in the hollows.
+  const pool = new Uint8Array(cols * rows), track = new Float32Array(cols * rows).fill(99);
+  if (routes.length) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const x = -half + (i + .5) * cell, z = zMin + (j + .5) * cell, k = j * cols + i;
+    if (z > -32) continue;  // the ground in front of the English line is open
+    let d = 99;
+    for (const rt of routes) d = min(d, rt.project(x, z).d - rt.half);
+    track[k] = d;
+    if (d > 0) {
+      let n = 0;
+      for (const [p, a, b] of waves) n += sin(p * 2 + x * a * 3 + z * b * 3) / waves.length;
+      wet[k] = clamp(max(wet[k], .62 + .1 * d + .12 * n), 0, .97);
+      if (d > 7 && n > .12) pool[k] = 1;
+    } else wet[k] = min(wet[k], .3);
+  }
   const f = {
-    def, cell, half, cols, rows, zMin, zMax, wet, version: 0,
+    def, cell, half, cols, rows, zMin, zMax, wet, pool, track, version: 0,
+    inPool(x, z) { const k = f.index(x, z); return k >= 0 && pool[k] === 1; },
     halfWidth: z => def.halfWidthNear + (def.halfWidthFar - def.halfWidthNear) * clamp(-z / def.depth, 0, 1),
     index(x, z) {
       const i = floor((x + half) / cell), j = floor((z - zMin) / cell);
@@ -93,7 +138,8 @@ export function createBattle(data, { seed = 1415, army = data.army, deploy = fal
   const r = rng(seed);
   const b = {
     data, r, t: 0, wave: -1, phase: 'deploy', result: null, events: [], ids: 1,
-    field: makeField(data.field, r),
+    routes: Object.fromEntries(Object.entries(data.routes || {}).map(([k, v]) => [k, makeRoute(v)])),
+    gold: ECONOMY.start, earned: 0, stakeBought: 0,
     companies: [], stakes: [], carts: [], pages: [], agents: [], groups: [], flights: [], corpses: [],
     standard: { ...data.standard, wounds: ENGLISH.standard.wounds, alive: true },
     baggage: { ...data.baggage, raided: 0 },
@@ -102,6 +148,7 @@ export function createBattle(data, { seed = 1415, army = data.army, deploy = fal
     hash: makeHash(4), stakeHash: makeHash(3), obstacleHash: makeHash(4), _near: [], _near2: [],
     weather: data.weather[0], pending: [],
   };
+  b.field = makeField(data.field, r, Object.values(b.routes));
   for (const c of army) addCompany(b, c);
   // The king's household stands with the royal standard.
   const guard = addCompany(b, { unit: 'menAtArms', x: data.standard.x, z: data.standard.z - 2, men: ENGLISH.standard.household });
@@ -254,7 +301,7 @@ function addCompany(b, spec) {
     arrows: def.arrows ? def.arrows * men : 0, maxArrows: def.arrows ? def.arrows * men : 0,
     stamina: ARCHERY.stamina.max, carry: 0, volleyCooldown: 0, lastShot: -99, target: null,
     sector: spec.x < -12 ? 0 : spec.x > 12 ? 2 : 1, engaged: 0, swing: 0, paged: false,
-    meleeTarget: null, homeX: spec.x, homeZ: spec.z,
+    meleeTarget: null, homeX: spec.x, homeZ: spec.z, rank: 'archer',
   };
   c.front = ceil(men / def.ranks) * def.spacing;
   c.homeFace = c.face;
@@ -287,18 +334,24 @@ export function companySlots(c, out = []) {
 }
 
 // ---------------------------------------------------------------- waves
+// Calling the next wave while the last is still on the field is allowed once every man of it
+// has come on; it earns a few crowns for the nerve.
+export const canCallEarly = b => b.phase === 'battle' && !b.pending.length && !!b.data.waves[b.wave + 1];
 export function startWave(b) {
-  if (b.phase === 'over' || b.phase === 'battle') return false;
+  if (b.phase === 'over') return false;
+  if (b.phase === 'battle' && !canCallEarly(b)) return false;
+  const early = b.phase === 'battle';
   b.wave++;
   const w = b.data.waves[b.wave];
   if (!w) return false;
+  if (early) earn(b, ECONOMY.earlyBonus);
   b.phase = 'battle';
   rebuildStakes(b);
   for (const c of b.companies) c.sector = c.household ? 1 : c.x < -12 ? 0 : c.x > 12 ? 2 : 1;
   b.weather = b.data.weather[b.wave] || b.weather;
   b.waveStart = b.t;
   b.pending = w.groups.map((g, i) => ({ ...g, index: i, at: b.t + (g.delay || 0) }));
-  b.events.push({ type: 'wave', wave: b.wave, name: w.name });
+  b.events.push({ type: 'wave', wave: b.wave, name: w.name, early });
   return true;
 }
 
@@ -310,10 +363,14 @@ function spawnGroup(b, spec, attachTo) {
     rear: !!spec.rear, wave: b.wave, alive: 0,
   };
   const n = spec.count;
-  const cols = def.mounted ? min(n, 12) : min(n, ceil(sqrt(n * 2.2)));
+  let cols = def.mounted ? min(n, 12) : min(n, ceil(sqrt(n * 2.2)));
+  // On a track the column narrows to fit it.
+  if (spec.route && b.routes[spec.route]) cols = min(cols, floor((b.routes[spec.route].width - 2) / (def.mounted ? 2.1 : 1.05)));
   const dx = def.mounted ? 2.1 : 1.05, dz = def.mounted ? 4 : 1.25;
   const z0 = spec.rear ? b.data.baggage.z + 25 : -(spec.start ?? b.data.field.depth);
   g.z = z0;
+  g.route = !spec.rear && spec.route ? b.routes[spec.route] : null;
+  if (g.route) { g.x = g.route.pts[0].x; g.z = g.route.pts[0].z; g.targetX = g.route.end.x; }
   if (attachTo) { g.x = attachTo.x; g.z = attachTo.z; }
   for (let k = 0; k < n; k++) {
     const row = floor(k / cols), col = k % cols, inRow = min(cols, n - row * cols);
@@ -325,15 +382,21 @@ function spawnGroup(b, spec, attachTo) {
       id: b.ids++, group: g, def, type: spec.type, mounted: def.mounted, x: g.x + sx, z: g.z + sz, sx, sz,
       vx: 0, vz: 0, speed: 0, heading: spec.rear ? PI : 0, wounds: def.wounds, horseWounds: def.mounted ? CAVALRY.horseWounds : 0,
       stamina: 100, morale: 1, supp: 0, state: 'advance', t: 0, swing: r01(b) * MELEE.interval, reload: r01(b) * 5,
-      lastObstacle: 0, crowd: 0, hit: 0,
+      lastObstacle: 0, crowd: 0, hit: 0, rs: sz,
     };
+    if (g.route) {
+      // Stand in column on the track, the front rank at its start, the rest strung back behind it.
+      const p = g.route.at(0);
+      a.x = p.x + sx * -p.uz * -1 + sz * p.ux; a.z = p.z - sx * p.ux + sz * p.uz;
+      a.heading = atan2(p.ux, p.uz);
+    }
     g.agents.push(a); b.agents.push(a);
   }
   g.alive = n;
+  g.halfFront = max(1, ...g.agents.map(a => abs(a.sx)));
   b.frenchStart += n;
   b.groups.push(g);
-  if (g.aim === 'auto' || !g.mounted) chooseTarget(b, g);
-  else chooseTarget(b, g);
+  if (!g.route) chooseTarget(b, g);
   b.events.push({ type: 'group', id: g.id, kind: spec.type, count: n });
   return g;
 }
@@ -348,6 +411,8 @@ function chooseTarget(b, g) {
   if (g.mounted && (g.aim === 'left' || g.aim === 'right')) {
     const side = g.aim === 'left' ? -1 : 1;
     for (const c of live) if (c.unit === 'archers' && Math.sign(c.x) === side && (!pick || c.men > pick.men)) pick = c;
+  } else if (g.aim !== 'centre' && g.route) {
+    for (const c of live) if (!c.household && (!pick || abs(c.x - g.x) < abs(pick.x - g.x))) pick = c;
   } else {
     for (const c of live) if (c.unit === 'menAtArms' && (!pick || abs(c.x - g.x) < abs(pick.x - g.x))) pick = c;
     if (!pick) for (const c of live) if (!pick || abs(c.x - g.x) < abs(pick.x - g.x)) pick = c;
@@ -406,7 +471,9 @@ export function recall(b, which = 'all') {
 }
 
 // ---------------------------------------------------------------- archery
-const maxRange = c => ARCHERY.maxRange;
+const rankOf = c => RANKS[c.rank] || RANKS.archer;
+const quiverOf = c => (c.def.arrows ? (RANKS[c.rank] || RANKS.archer).quiver : 0);
+const maxRange = c => rankOf(c).range;
 
 function loose(b, c, x, z, n, mode) {
   const range = max(5, hypot(x - c.x, z - c.z));
@@ -414,7 +481,7 @@ function loose(b, c, x, z, n, mode) {
   const spread = tired ? ARCHERY.stamina.tiredSpread : 1;
   const t = ARCHERY.flightTime(range);
   const flight = {
-    id: b.ids++, from: c.id, sx: c.x, sz: c.z, x, z, range, n, head: c.arrowhead, mode,
+    id: b.ids++, from: c.id, sx: c.x, sz: c.z, x, z, range, n, head: c.arrowhead, mode, pen: rankOf(c).pen,
     a: (mode === 'volley' ? ARCHERY.zoneDepth(range) : ARCHERY.aimedDepth(range)) / 2 * spread,
     w: (mode === 'volley' ? ARCHERY.zoneWidth(min(c.front, 20), range) : ARCHERY.aimedWidth(range)) / 2 * spread,
     land: b.t + t, t,
@@ -444,7 +511,7 @@ function archery(b, c, dt) {
   if (c.order === 'hold' || c.order === 'volley' || c.arrows <= 0 || c.men <= 0) { c.carry = 0; return; }
   if (!c.target || !isActive(c.target) || c.target.state === 'rout' || b.r() < dt * .5) c.target = nearestTarget(b, c);
   if (!c.target) { c.carry = 0; return; }
-  let interval = ARCHERY.interval[c.order] || ARCHERY.interval.atWill;
+  let interval = (ARCHERY.interval[c.order] || ARCHERY.interval.atWill) * rankOf(c).interval;
   if (c.stamina < ARCHERY.stamina.tiredBelow) interval /= ARCHERY.stamina.tiredRate;
   if (c.morale < MORALE.waverAt) interval /= MORALE.waverRate;
   c.carry += c.men * dt / interval;
@@ -498,7 +565,13 @@ function land(b, f) {
     for (let i = 0; i < k && isActive(a); i++) {
       hits++;
       const onHorse = a.mounted && b.r() > ARCHERY.riderShare;
-      if (b.r() < penetration(f.head, a, f.range, f.sx, f.sz, onHorse)) {
+      let pen = min(.95, penetration(f.head, a, f.range, f.sx, f.sz, onHorse) * (f.pen || 1));
+      // A pavise turns arrows that come from in front of the man carrying it.
+      if (a.def.pavise && a.state !== 'rout') {
+        const hx = sin(a.heading), hz = cos(a.heading), sx = f.sx - a.x, sz = f.sz - a.z, sd = hypot(sx, sz) || 1;
+        if ((sx * hx + sz * hz) / sd > .5) pen *= a.def.pavise;
+      }
+      if (b.r() < pen) {
         wounds++;
         if (onHorse) woundHorse(b, a); else woundMan(b, a, 'arrow');
       }
@@ -551,6 +624,7 @@ function killMan(b, a, cause) {
   a.group.alive--;
   b.stats.frenchKilled++;
   b.frenchLost++;
+  earn(b, max(ECONOMY.minKill, a.def.ransom * ECONOMY.perKill));
   b.corpses.push({ id: -a.id, x: a.x, z: a.z, heading: a.heading, kind: 'man', cause });
   bodyHeap(b, a.x, a.z);
   b.events.push({ type: 'death', id: a.id, x: a.x, z: a.z, cause });
@@ -607,16 +681,34 @@ function moveAgent(b, a, dt) {
     // Keep station in the group's formation while it closes on its target.
     const lead = a.mounted ? 25 : 6;
     tx = g.x + a.sx; tz = a.z + (g.rear ? -lead : lead);
-    if (g.rear) { tx = b.baggage.x + a.sx * .5; tz = b.baggage.z; }
+    let onRoute = false;
+    if (g.route && !a.offRoute) {
+      // Follow the track: aim a little way ahead along it, keeping this man's place across it.
+      const rt = g.route, pr = rt.project(a.x, a.z, a.rs);
+      a.rs = pr.s;
+      if (pr.s >= rt.total - 1.5) { a.offRoute = true; if (!g.routeDone) { g.routeDone = true; g.x = rt.end.x; chooseTarget(b, g); } }
+      else {
+        // Offset across the track square to the chord from here to the aim point, so a sharp
+        // bend never puts a man's aim point beside or behind him.
+        const here = rt.at(pr.s), p = rt.at(pr.s + (a.mounted ? 12 : 5)), squeeze = min(1, (rt.half - .7) / g.halfFront);
+        const lat = clamp(a.sx * squeeze, -rt.half + .7, rt.half - .7);
+        let cx = p.x - here.x, cz = p.z - here.z;
+        const cl = hypot(cx, cz) || 1; cx /= cl; cz /= cl;
+        tx = p.x + lat * cz; tz = p.z - lat * cx; onRoute = true;
+      }
+    }
+    if (onRoute) { /* the track decides */ }
+    else if (g.rear) { tx = b.baggage.x + a.sx * .5; tz = b.baggage.z; }
     else if (a.z > -1 && b.standard.alive) { tx = b.standard.x; tz = b.standard.z; }
     else if (a.z > -1) { tx = b.baggage.x; tz = b.baggage.z; }
     top = a.mounted ? CAVALRY.gaits[g.gait] : a.def.walk;
-    if (a.def.shoot && a.z > -a.def.shoot.range + 5 - 10 * (a.id % 3)) top = 0;  // stand and shoot
+    if (a.def.shoot && a.z > -a.def.shoot.range * .85 - 8 * (a.id % 3)) top = 0;  // stand and shoot, inside their range of our line
     if (!a.mounted && a.def.weight === 'plate' && a.stamina < 15) top *= .6;
   }
   top *= soilSpeed(b, a);
   if (a.supp > .3 && !a.mounted) top *= .85;
   if (f.inWoods(a.x, a.z)) top *= a.mounted ? .2 : .5;
+  if (f.inPool(a.x, a.z)) top *= a.mounted ? .4 : .35;
   // Steering: seek, plus separation from neighbours.
   let dx = tx - a.x, dz = tz - a.z;
   const d = hypot(dx, dz);
@@ -654,6 +746,10 @@ function moveAgent(b, a, dt) {
     }
   }
   if (a.crowd > MELEE.crowdDensity) a.stamina = max(0, a.stamina - MELEE.crowdDrain * dt);
+  // A spent man whose company has melted away gives up and wades back.
+  if (a.state === 'advance' && a.stamina < 8 && (g.fighting ?? 99) < g.agents.length * .2 && b.r() < dt * .2) a.state = 'rout';
+  // Any man stuck spent in the mud far from the English line gives up sooner or later.
+  else if (a.state === 'advance' && !a.mounted && a.stamina < 4 && a.z < -35 && b.r() < dt * .08) a.state = 'rout';
   if (a.state === 'rout' && (a.z < -b.data.field.depth - 20 || a.z > b.data.field.behind + 20)) {
     a.state = 'gone'; g.alive--; b.stats.routed++; b.frenchLost++;
   }
@@ -732,7 +828,7 @@ function loseMen(b, c, n, cause) {
   n = min(n, c.men);
   if (n <= 0) return;
   c.men -= n;
-  c.arrows = min(c.arrows, c.def.arrows ? c.men * c.def.arrows : 0);
+  c.arrows = min(c.arrows, c.def.arrows ? c.men * quiverOf(c) : 0);
   c.morale -= MORALE.casualtyToMorale * n / c.start;
   b.stats.englishLost += n;
   b.events.push({ type: 'englishDown', company: c.id, n, cause });
@@ -805,6 +901,7 @@ function melee(b, dt) {
 
 function capture(b, a) {
   a.state = 'captured'; a.group.alive--; b.captured++; b.frenchLost++;
+  earn(b, a.def.ransom * ECONOMY.perCapture);
   b.events.push({ type: 'captured', id: a.id, x: a.x, z: a.z, ransom: a.def.ransom });
 }
 
@@ -887,7 +984,7 @@ function supply(b, dt) {
     const c = p.to, d = hypot(c.x - p.x, c.z - p.z + 2);
     const step = ENGLISH.page.speed * dt;
     if (d <= step) {
-      c.arrows = min(c.arrows + p.arrows, c.men * c.def.arrows); c.paged = false; p.alive = false;
+      c.arrows = min(c.arrows + p.arrows, c.men * quiverOf(c)); c.paged = false; p.alive = false;
       b.events.push({ type: 'resupply', company: c.id, arrows: p.arrows });
       continue;
     }
@@ -922,6 +1019,9 @@ function frenchShooting(b, dt) {
     for (const c of b.companies) if (c.men > 0 && c.state !== 'broken') { const d = hypot(c.x - a.x, c.z - a.z); if (d < bd) { bd = d; best = c; } }
     if (!best) continue;
     b.events.push({ type: 'bolt', from: a.id, x: best.x, z: best.z, t: .5 + bd / 60 });
+    // Each man carries a few bolts; when they are gone he falls back.
+    a.shots = (a.shots || 0) + 1;
+    if (a.shots >= (s.shots || 99)) { a.state = 'rout'; }
     if (b.r() < s.killChance * (bd < 80 ? 1.5 : 1)) loseMen(b, best, 1, 'shot');
   }
 }
@@ -941,11 +1041,13 @@ export function step(b, dt) {
     const p = b.pending[i];
     if (b.t < p.at) continue;
     b.pending.splice(i, 1);
-    const attach = p.attach !== undefined ? b.groups.find(g => g.wave === b.wave && g.def.mounted === false && g.type !== 'banner') : null;
+    const attach = p.attach !== undefined ? b.groups.find(g => g.wave === b.wave && g.def.mounted === false && g.type !== 'banner' && !g.rear) : null;
+    if (p.type === 'banner' && p.attach !== undefined && !attach) { b.pending.splice(i, 0, p); p.at = b.t + .5; continue; }
     if (attach && p.type === 'banner') {
       // Banner lords march inside the first foot division.
       const g = spawnGroup(b, { ...p, x: attach.x }, null);
-      for (const a of g.agents) { a.z = attach.z - 3; a.group = attach; attach.agents.push(a); a.sx = (a.sx || 0); attach.alive++; }
+      const lead = attach.agents.find(isActive) || attach.agents[0];
+      for (const a of g.agents) { a.x = lead.x + a.sx * .3; a.z = lead.z - 3; a.rs = lead.rs - 3; a.sx *= .3; a.heading = lead.heading; a.group = attach; attach.agents.push(a); attach.alive++; }
       g.agents = []; g.alive = 0; g.broken = true;
     } else spawnGroup(b, p);
   }
@@ -956,14 +1058,16 @@ export function step(b, dt) {
     if (g.alive <= 0) continue;
     let lead = -Infinity, cx = 0, n = 0;
     for (const a of g.agents) if (isActive(a) && a.state !== 'rout') { lead = max(lead, g.rear ? -a.z : a.z); cx += a.x; n++; }
+    g.fighting = n;
     if (!n) continue;
     if (g.mounted) {
       g.gaitT += dt;
       const step = CAVALRY.gaitTime * (b.field.soil(cx / n, g.rear ? -lead : lead) >= 2 ? 2 : 1);
       if (g.gaitT > step && g.gait < 3) { g.gait++; g.gaitT = 0; }
     }
-    // Ease the formation's centre toward the target, plus any drift from the arrows.
-    g.x += (g.targetX - g.x) * min(1, dt * (g.mounted ? .25 : .08)) + g.drift * dt;
+    // On a track the column's centre is wherever the men are. Off it, ease toward the target.
+    if (g.route && !g.routeDone) g.x = cx / n;
+    else g.x += (g.targetX - g.x) * min(1, dt * (g.mounted ? .25 : .08)) + g.drift * dt;
   }
   for (const a of b.agents) if (isActive(a)) moveAgent(b, a, dt);
   for (const a of b.agents) contact(b, a);
@@ -992,8 +1096,9 @@ function checkEnd(b) {
   const active = b.agents.some(a => isActive(a) && a.state !== 'rout');
   if (!active && !b.pending.length && b.t - b.waveStart > 3) {
     for (const a of b.agents) if (a.state === 'rout') { a.state = 'gone'; a.group.alive--; b.stats.routed++; }
-    if (b.wave >= b.data.waves.length - 1 || b.frenchMorale < MORALE.armyBreakAt) return finish(b, true);
+    if (b.wave >= b.data.waves.length - 1) return finish(b, true);
     b.phase = 'between';
+    earn(b, ECONOMY.waveBonus);
     recover(b);
     b.events.push({ type: 'waveOver', wave: b.wave });
   }
@@ -1015,7 +1120,7 @@ function recover(b) {
     c.morale = max(c.morale, .8); c.stamina = ARCHERY.stamina.max; c.volleyCooldown = 0;
     c.paged = false;
     if (c.unit !== 'archers') continue;
-    for (const k of b.carts) { const n = min(c.men * c.def.arrows - c.arrows, k.arrows); if (n > 0) { k.arrows -= n; c.arrows += n; } }
+    for (const k of b.carts) { const n = min(c.men * quiverOf(c) - c.arrows, k.arrows); if (n > 0) { k.arrows -= n; c.arrows += n; } }
   }
 }
 
@@ -1024,12 +1129,51 @@ function finish(b, won) {
   b.events.push({ type: 'over', won });
 }
 
+// ---------------------------------------------------------------- crowns and the council
+function earn(b, n) { b.gold += n; b.earned += n; }
+export const crowns = b => floor(b.gold);
+
+// Ranks this company can be raised to now, with their cost.
+export function upgradesFor(b, c) {
+  if (!c || c.unit !== 'archers' || c.men <= 0) return [];
+  return Object.entries(RANKS).filter(([, r]) => r.from === c.rank).map(([id, r]) => ({ id, ...r, afford: b.gold >= r.cost }));
+}
+export function upgrade(b, c, id) {
+  const r = RANKS[id];
+  if (!r || !c || r.from !== c.rank || b.gold < r.cost || b.phase === 'battle') return false;
+  b.gold -= r.cost; c.rank = id;
+  c.def = { ...c.def, skill: r.skill };
+  b.events.push({ type: 'upgrade', company: c.id, rank: id });
+  return true;
+}
+export function reinforceCost(b, c) { return c && c.men > 0 && !c.household ? (c.start - c.men) * ECONOMY.shop.reinforce.cost : 0; }
+export function buy(b, item, c = null) {
+  const shop = ECONOMY.shop, it = shop[item];
+  if (!it || b.phase === 'battle' || b.phase === 'over') return false;
+  const cost = item === 'reinforce' ? reinforceCost(b, c) : it.cost;
+  if (!cost || b.gold < cost) return false;
+  if (item === 'arrows') {
+    const cart = b.carts.find(k => k.alive);
+    if (!cart) return false;
+    cart.arrows += it.arrows;
+  } else if (item === 'stakes') {
+    b.stakeTotal += it.stakes;
+  } else if (item === 'archers') {
+    b.pool.archers++; b.stakeTotal += ENGLISH.archers.men * ENGLISH.archers.stakesPerMan;
+  } else if (item === 'reinforce') {
+    c.men = c.start; c.arrows = c.men * quiverOf(c); c.state = 'line';
+  }
+  b.gold -= cost;
+  b.events.push({ type: 'bought', item });
+  return true;
+}
+
 // A short summary for the HUD and the tests.
 export function summary(b) {
   const arrows = b.companies.reduce((s, c) => s + c.arrows, 0) + b.carts.reduce((s, k) => s + k.arrows, 0);
   const men = b.companies.reduce((s, c) => s + c.men, 0), start = b.companies.reduce((s, c) => s + c.start, 0);
   return {
-    wave: b.wave, phase: b.phase, result: b.result, t: b.t, arrowsLeft: floor(arrows), men, start,
+    wave: b.wave, phase: b.phase, result: b.result, t: b.t, arrowsLeft: floor(arrows), men, start, gold: floor(b.gold), earned: floor(b.earned),
     french: b.agents.filter(a => isActive(a) && a.state !== 'rout').length, frenchStart: b.frenchStart,
     frenchLost: b.frenchLost, captured: b.captured, frenchMorale: b.frenchMorale, ...b.stats, arrowsUsed: b.stats.arrows,
   };

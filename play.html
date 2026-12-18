@@ -16,17 +16,47 @@
   <section id="load" class="screen">
     <div class="seal"></div><h1>Yew</h1><p id="loading" role="status">Mustering the army</p>
   </section>
+
+  <section id="menu" class="screen" hidden>
+    <div class="menu-box">
+      <div class="overline">Agincourt · 25 October 1415</div>
+      <h1>Yew</h1>
+      <p class="subtitle">Field of Stakes</p>
+      <p class="blurb">Eight waves of the French army come down three muddy tracks. Place your archers and stakes, buy arrows and better bowmen with the ransoms, and hold the line until the day is won.</p>
+      <button class="primary" id="play">Fight the battle</button>
+      <button id="how-btn" class="plain">How to play</button>
+      <p class="small">About ten minutes at the default speed · development build</p>
+    </div>
+  </section>
+
   <section id="td" class="screen" hidden>
     <header id="top">
       <div><b id="wave-name"></b><span id="wave-count"></span></div>
       <div class="meters">
+        <label>Crowns <span id="gold"></span></label>
         <label>Arrows <span id="arrows"></span></label>
         <label>Men <span id="men"></span></label>
         <label>French <span id="french"></span></label>
       </div>
     </header>
+    <nav id="time" aria-label="Time">
+      <button id="pause-btn" title="Pause and menu">II</button>
+      <button data-speed="1">1×</button><button data-speed="2" class="on">2×</button><button data-speed="3">3×</button>
+    </nav>
     <div id="toast" hidden></div>
-    <nav id="deploy" aria-label="Deploy the army" hidden>
+
+    <aside id="council" hidden>
+      <div class="overline" id="council-over"></div>
+      <p id="council-text"></p>
+      <div class="row shop">
+        <button data-buy="arrows">Arrows <small>1,000</small> <em></em></button>
+        <button data-buy="stakes">Stakes <small>+30</small> <em></em></button>
+        <button data-buy="archers">Archers <small>new company</small> <em></em></button>
+      </div>
+      <div id="upgrades" class="row"></div>
+    </aside>
+
+    <nav id="deploy" aria-label="Place the army" hidden>
       <div id="deploy-hint"></div>
       <div class="row">
         <button data-tool="archers">Archers <span></span></button>
@@ -41,7 +71,9 @@
         <button id="ready" class="go">Ready</button>
       </div>
     </nav>
+
     <div id="who" hidden></div>
+    <button id="early" hidden>Call the next wave now <em id="early-bonus"></em></button>
     <nav id="cmd" aria-label="Orders to archer companies" hidden>
       <button data-order="hold">Hold</button>
       <button data-order="atWill" class="on">At will</button>
@@ -50,16 +82,18 @@
       <button id="charge" disabled>Charge</button>
       <button id="head" title="Arrowhead">Broadhead</button>
     </nav>
-    <nav id="time" aria-label="Time">
-      <button data-speed="0">Pause</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button>
-    </nav>
   </section>
+
   <section id="card" class="screen" hidden>
     <article class="panel">
       <div class="overline" id="card-over"></div>
       <h2 id="card-title"></h2>
       <div id="card-text"></div>
-      <button class="primary" id="card-go"></button>
+      <div class="buttons">
+        <button class="primary" id="card-go"></button>
+        <button class="plain" id="card-alt" hidden></button>
+        <button class="plain" id="card-alt2" hidden></button>
+      </div>
     </article>
   </section>
   <noscript>Enable JavaScript to play Yew in your browser.</noscript>
