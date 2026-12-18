@@ -411,6 +411,79 @@ export async function makeBattlefield(canvas, b) {
     ring.position.set(p.x, .15, p.z); ring.scale.set(w, 1, a); ring.rotation.y = yaw;
   }
 
+  // ------------------------------------------------------------ overlays for deployment and selection
+  const ink = (color, opacity) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, side: T.DoubleSide });
+  const flat = (mat, order = 2) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-PI / 2), mat); m.renderOrder = order; m.visible = false; scene.add(m); return m; };
+  function band(z0, z1, mat) {
+    // A strip of ground between the woods, from z0 to z1.
+    const g = new T.BufferGeometry(), p = [], ix = [];
+    const n = 24;
+    for (let i = 0; i <= n; i++) {
+      const z = z0 + (z1 - z0) * i / n, hw = b.field.halfWidth(z);
+      p.push(-hw, .08, z, hw, .08, z);
+      if (i < n) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+    }
+    g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+    const m = new T.Mesh(g, mat); m.renderOrder = 1; m.visible = false; scene.add(m); return m;
+  }
+  const D = b.data.deploy;
+  const zoneArmy = band(D.zone[0], D.zone[1], ink(0xe8c58a, .2));
+  const zoneStakes = band(D.stakeZone[0], D.zone[0], ink(0xc9763a, .18));
+  const ghost = flat(ink(0xe8c58a, .35), 3);
+  const stroke = flat(ink(0xe8c58a, .7), 3);
+  const select = flat(ink(0xf5d08d, .28), 3);
+  const arcs = [60, 120, 220].map((r, i) => {
+    const m = new T.Mesh(new T.RingGeometry(r - .4 - i * .3, r + .4 + i * .3, 64, 1, PI * .5 - .9, 1.8).rotateX(-PI / 2), ink(0xf5d08d, .5 - i * .12));
+    m.renderOrder = 2; m.visible = false; scene.add(m); return m;
+  });
+  const cartMeshes = new Map();
+  const wood = new T.MeshLambertMaterial({ color: 0x5a3d2a }), sheaf = new T.MeshLambertMaterial({ color: 0xb59a6b });
+  function cartMesh() {
+    const g = new T.Group();
+    const bed = new T.Mesh(new T.BoxGeometry(1.6, .35, 2.8), wood); bed.position.y = .9; g.add(bed);
+    for (const x of [-.9, .9]) { const w = new T.Mesh(new T.CylinderGeometry(.6, .6, .12, 12).rotateZ(PI / 2), wood); w.position.set(x, .6, .2); g.add(w); }
+    const load = new T.Mesh(new T.BoxGeometry(1.3, .5, 2.2), sheaf); load.position.y = 1.3; g.add(load);
+    const shaft = new T.Mesh(new T.BoxGeometry(.1, .1, 2.4), wood); shaft.position.set(0, .8, -2.4); g.add(shaft);
+    g.userData.load = load;
+    scene.add(g); return g;
+  }
+  function drawCarts(b) {
+    const seen = new Set();
+    for (const k of b.carts) {
+      let m = cartMeshes.get(k.id);
+      if (!m) { m = cartMesh(); cartMeshes.set(k.id, m); }
+      m.position.set(k.x, 0, k.z); m.visible = true; seen.add(k.id);
+      m.userData.load.scale.y = max(.05, min(1, k.arrows / 2000));
+    }
+    for (const [id, m] of cartMeshes) if (!seen.has(id)) m.visible = false;
+  }
+  const overlay = { zones: false, ghost: null, line: null, selected: null, arcs: false };
+  function drawOverlay() {
+    zoneArmy.visible = zoneStakes.visible = overlay.zones;
+    const g = overlay.ghost;
+    ghost.visible = !!g;
+    if (g) {
+      ghost.position.set(g.x, .12, g.z + g.d / 2 - .5); ghost.scale.set(g.w, 1, g.d); ghost.rotation.y = g.face || 0;
+      ghost.material.color.set(g.ok ? 0xe8c58a : 0xd0402a);
+    }
+    const l = overlay.line;
+    stroke.visible = !!l;
+    if (l) {
+      const len = max(.5, hypot(l.x2 - l.x1, l.z2 - l.z1));
+      stroke.position.set((l.x1 + l.x2) / 2, .13, (l.z1 + l.z2) / 2);
+      stroke.scale.set(len, 1, 2.2); stroke.rotation.y = -atan2(l.z2 - l.z1, l.x2 - l.x1);
+      stroke.material.color.set(l.ok ? 0xe8c58a : 0xd0402a);
+    }
+    const c = overlay.selected;
+    select.visible = !!c && (c.men > 0 || c.piece === 'cart');
+    if (select.visible) {
+      const w = c.front ? c.front + 2 : 4, d = c.front ? 4.2 : 4.5;
+      select.position.set(c.x, .12, c.z + (c.front ? 1 : 0)); select.scale.set(w, 1, d); select.rotation.y = c.face || 0;
+    }
+    const showArcs = overlay.arcs && c && c.unit === 'archers';
+    for (const a of arcs) { a.visible = !!showArcs; if (showArcs) { a.position.set(c.x, .1, c.z); a.rotation.y = c.face || 0; } }
+  }
+
   function size() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
     renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))));
@@ -429,6 +502,8 @@ export async function makeBattlefield(canvas, b) {
     drawFrench(b, t, dt);
     drawDead();
     stakes(b.stakes);
+    drawCarts(b);
+    drawOverlay();
     placeCamera(dt);
     banners(b, camera);
     rain.tick(t, dt, camera);
@@ -436,5 +511,5 @@ export async function makeBattlefield(canvas, b) {
     if (mudT <= 0) { terrain.upload(); mudT = .5; }
     renderer.render(scene, camera);
   }
-  return { renderer, scene, camera, render, size, view: goal, ground, showZone };
+  return { renderer, scene, camera, render, size, view: goal, ground, showZone, overlay };
 }

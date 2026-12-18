@@ -92,7 +92,8 @@ export const AGINCOURT = {
   carts: [{ x: -30, z: 30 }, { x: 30, z: 30 }],
   standard: { x: 0, z: 16 },
   baggage: { x: 0, z: 55 },
-  stakeGap: 5,                       // stakes stand this far in front of each archer company
+  stakeGap: 5,
+  deploy: { pool: { archers: 7, menAtArms: 2, cart: 2 }, zone: [-40, 60], stakeZone: [-60, 5], gap: 1.5, stakeSpacing: 1.1 },                       // stakes stand this far in front of each archer company
   waves: [
     { name: 'The provocation', herald: 'Crossbowmen and archers come forward to shoot. Their arrows cannot do much at long range, and neither can ours.',
       groups: [{ type: 'crossbow', count: 30, x: -10, delay: 0, start: 220 }, { type: 'archer', count: 20, x: 15, delay: 4, start: 230 }] },

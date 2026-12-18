@@ -21,3 +21,12 @@
 #card-text p{margin:0 0 10px}
 #card .primary{margin:0 auto}
 @media (min-aspect-ratio:1/1){#cmd{left:auto;right:12px;bottom:var(--bottom);width:auto}}
+#deploy{position:absolute;left:8px;right:8px;bottom:var(--bottom);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:auto}
+#deploy .row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#deploy button{background:#140d1bd0;border:1px solid #cc995569;font-size:13px;padding:0 10px;min-width:70px}
+#deploy button.on{background:linear-gradient(105deg,#51202c,#812f40 45%,#64212d);border-color:var(--gold)}
+#deploy button span{font:15px Fell;color:var(--gold);margin-left:4px}
+#deploy .go{border-color:var(--gold);min-width:96px}
+#deploy-hint,#who{font:italic 16px Fell;text-align:center;background:#140d1bb8;padding:5px 12px;border:1px solid #aa805244;max-width:min(94%,560px)}
+#who{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 108px);pointer-events:none}
+@media (min-aspect-ratio:1/1){#who{bottom:calc(var(--bottom) + 56px)}}

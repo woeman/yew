@@ -6,8 +6,9 @@ let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) failed++; };
 
 // Bots play the whole battle. `brain` is called every simulated second.
-export function play({ seed = 7, brain = () => {}, army, maxT = 1800 } = {}) {
-  const b = S.createBattle(AGINCOURT, { seed, army });
+export function play({ seed = 7, brain = () => {}, army, maxT = 1800, setup } = {}) {
+  const b = S.createBattle(AGINCOURT, { seed, army, deploy: !!setup });
+  if (setup) setup(b);
   const dt = 1 / 20;
   let next = 0;
   while (b.phase !== 'over' && b.t < maxT) {
@@ -64,5 +65,23 @@ check(avg(wise, 'englishLost') < avg(naive, 'englishLost') || avg(wise, 'result'
   let before = 0, after = 0;
   for (let i = 0; i < start.length; i++) { before += start[i]; after += b.field.wet[i]; }
   check(after > before * 1.05, `the field churns (${(before / start.length).toFixed(2)} -> ${(after / start.length).toFixed(2)})`);
+}
+// 6. Deployment: the player's own layout drives the battle.
+{
+  const b = S.createBattle(AGINCOURT, { seed: 1, deploy: true });
+  check(S.place(b, 'archers', 0, -50) === null, 'cannot deploy in front of the stake zone');
+  check(S.place(b, 'archers', 75, 0) === null, 'cannot deploy in the woods');
+  const c = S.place(b, 'archers', 0, 0);
+  check(!!c && S.place(b, 'archers', 3, 0) === null, 'companies cannot overlap');
+  const planted = S.stakeLine(b, -10, -6, 10, -6).length;
+  check(planted > 20 && S.stakesLeft(b) === b.stakeTotal - planted, `a drawn line plants stakes from the budget (${planted})`);
+  S.removePiece(b, c);
+  check(b.pool.archers === 7, 'removing a company returns it to the pool');
+  const hist = [1, 2, 3].map(seed => play({ seed, brain: smart, setup: S.historicalDeployment }).s);
+  const bare = [1, 2, 3].map(seed => play({ seed, brain: smart, setup: b => { S.historicalDeployment(b); S.removeStakes(b, [...b.stakes]); } }).s);
+  console.log('       historical layout wins', avg(hist, 'result').toFixed(2), 'eng lost', avg(hist, 'englishLost').toFixed(0),
+    '| no stakes wins', avg(bare, 'result').toFixed(2), 'eng lost', avg(bare, 'englishLost').toFixed(0));
+  check(avg(hist, 'result') >= .66, 'the historical layout, placed by hand, usually wins');
+  check(avg(bare, 'result') < avg(hist, 'result'), 'leaving out the stakes loses battles');
 }
 if (failed) { console.log(failed + ' failed'); process.exit(1); } else console.log('all passed');

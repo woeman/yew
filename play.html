@@ -26,7 +26,23 @@
       </div>
     </header>
     <div id="toast" hidden></div>
-    <nav id="cmd" aria-label="Orders to every archer company">
+    <nav id="deploy" aria-label="Deploy the army" hidden>
+      <div id="deploy-hint"></div>
+      <div class="row">
+        <button data-tool="archers">Archers <span></span></button>
+        <button data-tool="menAtArms">Men-at-arms <span></span></button>
+        <button data-tool="cart">Cart <span></span></button>
+        <button data-tool="stakes">Stakes <span></span></button>
+      </div>
+      <div class="row">
+        <button id="undo">Undo</button>
+        <button id="remove" disabled>Remove</button>
+        <button id="historical">Historical layout</button>
+        <button id="ready" class="go">Ready</button>
+      </div>
+    </nav>
+    <div id="who" hidden></div>
+    <nav id="cmd" aria-label="Orders to archer companies" hidden>
       <button data-order="hold">Hold</button>
       <button data-order="atWill" class="on">At will</button>
       <button data-order="rapid">Rapid</button>

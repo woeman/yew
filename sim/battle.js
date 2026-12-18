@@ -88,7 +88,8 @@ function makeHash(size) {
 }
 
 // ---------------------------------------------------------------- creation
-export function createBattle(data, { seed = 1415, army = data.army } = {}) {
+export function createBattle(data, { seed = 1415, army = data.army, deploy = false } = {}) {
+  if (deploy) army = [];
   const r = rng(seed);
   const b = {
     data, r, t: 0, wave: -1, phase: 'deploy', result: null, events: [], ids: 1,
@@ -105,9 +106,143 @@ export function createBattle(data, { seed = 1415, army = data.army } = {}) {
   // The king's household stands with the royal standard.
   const guard = addCompany(b, { unit: 'menAtArms', x: data.standard.x, z: data.standard.z - 2, men: ENGLISH.standard.household });
   guard.household = true; guard.sector = 1;
-  for (const c of data.carts) b.carts.push({ id: b.ids++, x: c.x, z: c.z, arrows: ENGLISH.cart.arrows, alive: true });
-  for (const s of b.stakes) b.stakeHash.add(s);
+  if (!deploy) for (const c of data.carts) b.carts.push({ id: b.ids++, x: c.x, z: c.z, arrows: ENGLISH.cart.arrows, alive: true });
+  b.pool = deploy ? { ...data.deploy.pool } : { archers: 0, menAtArms: 0, cart: 0 };
+  b.stakeTotal = (deploy ? data.deploy.pool.archers : army.filter(c => c.unit === 'archers').length) * ENGLISH.archers.men * ENGLISH.archers.stakesPerMan;
+  rebuildStakes(b);
   return b;
+}
+
+function rebuildStakes(b) {
+  b.stakeHash.clear();
+  for (const s of b.stakes) b.stakeHash.add(s);
+}
+
+// ---------------------------------------------------------------- deployment
+// The player places the army before the first wave. Everything here is undoable.
+const faceFor = x => clamp(x / 190, -.35, .35);
+export const stakesLeft = b => b.stakeTotal - b.stakes.length;
+
+export function canPlace(b, unit, x, z, ignore = null) {
+  const D = b.data.deploy, f = b.field;
+  if (unit === 'stakes') {
+    if (z < D.stakeZone[0] || z > D.stakeZone[1]) return 'Stakes go in front of the line, between 60 m out and the line itself.';
+    if (abs(x) > f.halfWidth(z)) return 'That is in the woods.';
+    return null;
+  }
+  if ((b.pool[unit] ?? 0) <= 0 && !ignore) return 'None left to place.';
+  if (z < D.zone[0] || z > D.zone[1]) return 'Keep the army within the English end of the field.';
+  const def = ENGLISH[unit], half = def && def.men ? ceil(def.men / def.ranks) * def.spacing / 2 : 2;
+  if (abs(x) + half > f.halfWidth(z) + 2) return 'That is in the woods.';
+  for (const c of b.companies) {
+    if (c === ignore || c.household) continue;
+    if (abs(c.x - x) < (c.front / 2 + half + D.gap) && abs(c.z - z) < 4) return 'Too close to another company.';
+  }
+  for (const k of b.carts) if (k !== ignore && hypot(k.x - x, k.z - z) < 4) return 'Too close to a cart.';
+  return null;
+}
+
+export function place(b, unit, x, z, face = faceFor(x)) {
+  if (canPlace(b, unit, x, z)) return null;
+  b.pool[unit]--;
+  if (unit === 'cart') {
+    const k = { id: b.ids++, x, z, arrows: ENGLISH.cart.arrows, alive: true, piece: 'cart' };
+    b.carts.push(k);
+    return k;
+  }
+  const c = addCompany(b, { unit, x, z, face, stakes: false });
+  c.homeFace = face;
+  return c;
+}
+
+export function movePiece(b, piece, x, z, face) {
+  const unit = piece.piece === 'cart' ? 'cart' : piece.unit;
+  if (canPlace(b, unit, x, z, piece)) return false;
+  piece.x = x; piece.z = z;
+  if (piece.piece !== 'cart') {
+    piece.homeX = x; piece.homeZ = z;
+    piece.face = piece.homeFace = face ?? faceFor(x);
+    piece.sector = x < -12 ? 0 : x > 12 ? 2 : 1;
+  }
+  return true;
+}
+
+export function removePiece(b, piece) {
+  if (piece.household) return false;
+  if (piece.piece === 'cart') { b.carts = b.carts.filter(k => k !== piece); b.pool.cart++; return true; }
+  b.companies = b.companies.filter(c => c !== piece);
+  b.pool[piece.unit]++;
+  return true;
+}
+
+// Plant a double row of stakes along a drawn line, as far as the stakes last.
+export function stakeLine(b, x1, z1, x2, z2, gap = b.data.deploy.stakeSpacing) {
+  const len = hypot(x2 - x1, z2 - z1);
+  const n = max(1, floor(len / gap) + 1);
+  const ux = len ? (x2 - x1) / len : 1, uz = len ? (z2 - z1) / len : 0;
+  // Rows sit one behind the other, offset by half a gap; the second row is towards the English.
+  let nx = -uz, nz = ux;
+  if (nz < 0) { nx = -nx; nz = -nz; }
+  const lean = atan2(nx, nz);
+  const placed = [];
+  for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) {
+    if (stakesLeft(b) <= 0) break;
+    const t = (i + row * .5) * gap;
+    if (t > len + gap * .5 + .01 && n > 1) continue;
+    const x = x1 + ux * t + nx * row * 1.1, z = z1 + uz * t + nz * row * 1.1;
+    if (canPlace(b, 'stakes', x, z)) continue;
+    if (b.stakes.some(o => abs(o.x - x) < .45 && abs(o.z - z) < .45)) continue;
+    const st = { id: b.ids++, x, z, hits: 0, alive: true, lean: clamp(lean, -.6, .6) };
+    b.stakes.push(st); placed.push(st);
+  }
+  rebuildStakes(b);
+  return placed;
+}
+
+export function removeStakes(b, list) {
+  const gone = new Set(list);
+  b.stakes = b.stakes.filter(s => !gone.has(s));
+  rebuildStakes(b);
+}
+
+export function removeStakesNear(b, x, z, r = 2) {
+  const before = b.stakes.length;
+  b.stakes = b.stakes.filter(s => hypot(s.x - x, s.z - z) > r);
+  rebuildStakes(b);
+  return before - b.stakes.length;
+}
+
+// The historical layout: archers on the wings and between the divisions, stakes in front.
+export function historicalDeployment(b) {
+  for (const c of [...b.companies]) if (!c.household) removePiece(b, c);
+  for (const k of [...b.carts]) removePiece(b, k);
+  b.stakes.length = 0;
+  for (const spec of b.data.army) {
+    const c = place(b, spec.unit, spec.x, spec.z, spec.face || 0);
+    if (c && spec.unit === 'archers') {
+      const w = c.front + 8, z = c.z - b.data.stakeGap;
+      const per = ceil(c.men * ENGLISH.archers.stakesPerMan / 2);
+      stakeLine(b, c.x - w / 2, z, c.x + w / 2, z, w / per);
+    }
+  }
+  for (const k of b.data.carts) place(b, 'cart', k.x, k.z);
+}
+
+export function deployReady(b) {
+  if (b.companies.filter(c => !c.household).length === 0) return 'Place at least one company.';
+  return null;
+}
+
+// Selecting a piece on the field.
+export function pieceAt(b, x, z) {
+  let best = null, bd = 6;
+  for (const c of b.companies) {
+    if (c.men <= 0) continue;
+    const d = hypot(c.x - x, (c.z + .7) - z) - c.front / 2 * .6;
+    if (d < bd) { bd = d; best = c; }
+  }
+  for (const k of b.carts) { const d = hypot(k.x - x, k.z - z); if (d < min(bd, 3)) { bd = d; best = k; } }
+  return best;
 }
 
 function addCompany(b, spec) {
@@ -122,8 +257,9 @@ function addCompany(b, spec) {
     meleeTarget: null, homeX: spec.x, homeZ: spec.z,
   };
   c.front = ceil(men / def.ranks) * def.spacing;
+  c.homeFace = c.face;
   b.companies.push(c);
-  if (spec.unit === 'archers') plantStakes(b, c, men * def.stakesPerMan);
+  if (spec.unit === 'archers' && spec.stakes !== false) plantStakes(b, c, men * def.stakesPerMan);
   return c;
 }
 
@@ -157,6 +293,8 @@ export function startWave(b) {
   const w = b.data.waves[b.wave];
   if (!w) return false;
   b.phase = 'battle';
+  rebuildStakes(b);
+  for (const c of b.companies) c.sector = c.household ? 1 : c.x < -12 ? 0 : c.x > 12 ? 2 : 1;
   b.weather = b.data.weather[b.wave] || b.weather;
   b.waveStart = b.t;
   b.pending = w.groups.map((g, i) => ({ ...g, index: i, at: b.t + (g.delay || 0) }));
