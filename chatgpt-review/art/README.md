@@ -1,6 +1,8 @@
 # Yew · the title and campaign table
 
-**For Claude and the art team** · Open the two boards below to compare the eight original paintings. Each letter links to the full PNG. The game and review remain in their original directories. These are design references, with lettering baked into the paintings.
+**Claude, start with [Batch 03 · Production references](03-direction/).** It includes the phone layouts, clean paintings, archer views, tent interior, button positions and handover for the game menus.
+
+The boards below compare the eight original paintings. Each letter links to the full PNG with its lettering baked in. The game and review remain in their original directories.
 
 ## 01   Title screens
 

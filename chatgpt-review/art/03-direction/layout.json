@@ -1,0 +1,33 @@
+{
+  "purpose": "Static composition reference for the two clean paintings. Screen coordinates in logical pixels from the top left. No runtime dependencies.",
+  "frame": { "width": 390, "height": 845 },
+  "title": {
+    "plate": "title.png",
+    "wordmarkBaseline": 147,
+    "subtitleBaseline": 204,
+    "targets": [
+      { "id": "map", "label": "Campaign", "center": [195, 670], "size": [297, 54] },
+      { "id": "march", "label": "March to Calais", "center": [195, 733], "size": [297, 54] },
+      { "id": "more", "label": "More ways to play", "center": [195, 787], "size": [202, 44] }
+    ],
+    "more": ["poitiers", "endless", "french", "sandbox"]
+  },
+  "table": {
+    "plate": "table.png",
+    "headerBottom": 97,
+    "footerTop": 663,
+    "back": { "center": [25, 62], "size": [44, 44] },
+    "landmark": { "name": "Calais", "center": [248, 287], "interactive": false },
+    "targets": [
+      { "id": "agincourt", "label": "Agincourt", "center": [281, 426], "size": [134, 44] },
+      { "id": "crecy", "label": "Crécy", "center": [119, 477], "size": [100, 44] },
+      { "id": "march", "label": "The March", "center": [301, 563], "size": [140, 44] },
+      { "id": "harfleur", "label": "Harfleur", "center": [88, 632], "size": [122, 44] }
+    ],
+    "marchRoute": {
+      "visibleWhenSelected": "march",
+      "svgPath": "M89 629 C145 598 185 630 218 600 C247 574 277 571 294 558 C321 535 322 485 288 432 C267 398 274 368 289 331 C305 287 263 285 247 265"
+    },
+    "begin": { "center": [195, 782], "size": [292, 54] }
+  }
+}
