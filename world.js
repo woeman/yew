@@ -33,10 +33,11 @@ export function noiseMap() {
   return { n, tex };
 }
 
-export function sky(scene, time, noise) {
+// eclipse 0 draws the same storm sky with only a low, cloud-hidden glow where the black sun would be.
+export function sky(scene, time, noise, { eclipse = 1 } = {}) {
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false,
-    uniforms:{ t:time, cloud:{value:noise} },
+    uniforms:{ t:time, cloud:{value:noise}, eclipse:{value:eclipse} },
     vertexShader:`
       varying vec3 dir;
       void main(){
@@ -45,7 +46,7 @@ export function sky(scene, time, noise) {
       }`,
     fragmentShader:`
       uniform sampler2D cloud;
-      uniform float t;
+      uniform float t,eclipse;
       varying vec3 dir;
       float n(vec2 p){
         vec2 f=fract(p);
@@ -60,7 +61,7 @@ export function sky(scene, time, noise) {
         float distanceToEdge=abs(r-.073);
         vec2 tangent=vec2(cos(a),sin(a));
         vec2 p=vec2(d.x*6.7+d.z*3.1-t*.021,elevation*14.5);
-        p.y+=.68*sin(19.*r)+.61*sin(a*3.+.3)+.43*n(p*1.14);
+        p.y+=(.68*sin(19.*r)+.61*sin(a*3.+.3))*(.25+.75*eclipse)+.43*n(p*1.14);
         p.x+=.54*sin(p.y*1.42-t*.022);
         float textureCloud=n(p)+.50*n(p*2.4)+.23*n(p*5.8)+.13*n(p*13.3);
         vec3 dusk=mix(vec3(.68,.204,.096),vec3(.081,.022,.112),smoothstep(-.05,.35,elevation));
@@ -69,12 +70,14 @@ export function sky(scene, time, noise) {
         float rays=n(12.*tangent+.045*t)*.69+.31*n(31.*tangent-.035*t);
         float flare=n(tangent*17.+r*62.+.13*t);
         float halo=exp(-distanceToEdge*(13.+44.*rays))*(1.45-.49*textureCloud);
-        dusk+=vec3(1.55,.32,.05)*halo+vec3(.13,.022,.017)*exp(-r*4.);
-        dusk+=vec3(2.8,1.47,.49)*exp(-distanceToEdge*(185.+180.*flare));
-        dusk+=vec3(1.6,.58,.11)*exp(-distanceToEdge*82.)*smoothstep(.51,.92,flare);
-        dusk+=vec3(3.5,1.17,.29)*exp(-abs(a+2.57)*5.1-distanceToEdge*119.);
+        vec3 ring=vec3(1.55,.32,.05)*halo;
+        ring+=vec3(2.8,1.47,.49)*exp(-distanceToEdge*(185.+180.*flare));
+        ring+=vec3(1.6,.58,.11)*exp(-distanceToEdge*82.)*smoothstep(.51,.92,flare);
+        ring+=vec3(3.5,1.17,.29)*exp(-abs(a+2.57)*5.1-distanceToEdge*119.);
+        dusk+=ring*eclipse+vec3(.13,.022,.017)*exp(-r*4.);
+        dusk+=(1.-eclipse)*vec3(.62,.2,.07)*exp(-r*5.5)*(1.25-.5*textureCloud);
         float edge=max(.00045,fwidth(r));
-        dusk=mix(vec3(.006,.002,.012)+.007*textureCloud*vec3(.75,.14,.6),dusk,smoothstep(.072-edge,.072+edge,r));
+        dusk=mix(dusk,mix(vec3(.006,.002,.012)+.007*textureCloud*vec3(.75,.14,.6),dusk,smoothstep(.072-edge,.072+edge,r)),eclipse);
         dusk=mix(vec3(.268,.122,.164),dusk,smoothstep(-.041,.056,elevation));
         gl_FragColor=vec4(dusk,1.);
         #include <tonemapping_fragment>

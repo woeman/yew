@@ -3,6 +3,7 @@
 import { AGINCOURT, ARCHERY, ENGLISH, ECONOMY, RANKS } from './data/agincourt.js';
 import * as S from './sim/battle.js';
 import { makeBattlefield } from './render/battle3d.js';
+import { makeStand } from './fps/stand.js';
 
 const $ = id => document.getElementById(id);
 const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
@@ -10,7 +11,7 @@ const all = sel => [...document.querySelectorAll(sel)];
 const params = new URLSearchParams(location.search);
 const b = S.createBattle(AGINCOURT, { seed: +params.get('seed') || (Date.now() % 100000), deploy: true });
 const WAVES = AGINCOURT.waves.length;
-let field, speed = 2, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
+let field, stand, speed = 2, fieldSpeed = 2, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
 let screen = 'menu', tool = null, selected = null, watching = false;
 // Timers on the game's own clock, so they stop while paused and can be stepped frame by frame.
 let tick = 0;
@@ -159,6 +160,7 @@ function ghostFor(p) {
 
 // ---------------------------------------------------------------- the council before each wave
 function openCouncil(summary = '') {
+  leaveBow();
   screen = 'council'; tool = null; undo.length = 0;
   volleyMode = false; $('volley').classList.remove('on'); field.showZone(null);
   const w = AGINCOURT.waves[b.wave + 1];
@@ -232,12 +234,14 @@ function callEarly() {
 
 // ---------------------------------------------------------------- end and pause
 function finish() {
+  leaveBow();
   screen = 'end';
   const s = S.summary(b), won = b.result === 'victory';
   card(won ? 'Victory · 25 October 1415' : 'Defeat', won ? 'The French army is broken' : 'The line is broken',
     `<p>${won ? `All ${WAVES} waves beaten.` : `You held through ${b.wave} of ${WAVES} waves.`}
      ${s.frenchLost} of ${s.frenchStart} French killed, routed or captured, ${s.captured} of them held for ransom.
      The English lost ${s.englishLost} men.</p>
+     ${stand.state.shots ? `<p>You loosed ${stand.state.shots} arrows from your own bow and hit with ${stand.state.hits}, bringing down ${stand.state.kills}.</p>` : ''}
      <p>${s.arrowsUsed.toLocaleString()} arrows loosed. ${s.impaled} horses impaled on the stakes. ${s.earned} crowns won in ransom and plunder.</p>
      ${won ? '<p><i>On the real day the English lost a few hundred men at most. The French lost several thousand, among them the dukes of Alençon, Bar and Brabant.</i></p>' : ''}`,
     ...(watching ? [['Play it yourself', restart], ['Watch again', () => { location.hash = 'watch'; location.reload(); }]] : [['Fight again', restart]]),
@@ -279,6 +283,7 @@ function hud() {
   set('french', b.phase === 'battle' ? String(s.french) : '–');
   if (screen === 'council' && $('gold').dataset.last !== String(s.gold)) { $('gold').dataset.last = String(s.gold); refreshCouncil(); }
   if (screen !== 'battle') return;
+  $('bow-btn').disabled = !archerCompanies().length;
   $('charge').disabled = !S.meleeAvailable(b);
   if (!$('charge').disabled) toast('The French are spent in the mud. Order the archers to charge.', 4, 'charge');
   const early = S.canCallEarly(b);
@@ -337,6 +342,84 @@ function zoneAt(p) {
   return { a: ARCHERY.zoneDepth(range) / 2, w: ARCHERY.zoneWidth(18, range) / 2, yaw: Math.atan2(p.x, p.z) };
 }
 
+// ---------------------------------------------------------------- your own bow
+// Step into the front rank of an archer company and shoot. The battle runs on at its own pace
+// (1×) and the companies keep their orders; you are one archer among them.
+const archerCompanies = () => b.companies.filter(c => c.unit === 'archers' && c.men > 0 && c.state === 'line');
+function bowCompany() {
+  const live = archerCompanies();
+  if (selected && live.includes(selected)) return selected;
+  // Otherwise the company with the nearest Frenchman in front of it.
+  let best = null, bd = Infinity;
+  for (const c of live) for (const a of b.agents) {
+    if (!S.isActive(a) || a.state === 'rout') continue;
+    const d = Math.hypot(a.x - c.x, a.z - c.z);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best || live.find(c => Math.abs(c.x) < 25) || live[0];
+}
+function takeBow() {
+  if (screen !== 'battle' || stand.state.active) return;
+  const c = bowCompany();
+  if (!c) return toast('No archer company is standing to take a bow in.', 2.5, null);
+  volleyMode = false; $('volley').classList.remove('on'); field.showZone(null);
+  select(null);
+  stand.enter(b, c);
+  fieldSpeed = speed; speed = 1;
+  document.body.classList.add('fp');
+  $('fp').hidden = false; $('fp-hint').style.opacity = 1;
+  fpHud();
+  if (!said.has('fp-intro')) {
+    said.add('fp-intro');
+    toast('Longbows raised from the Mary Rose, sunk in 1545, draw 100 lb and more. Archers trained at the butts from boyhood.', 5, null);
+  }
+}
+function leaveBow() {
+  if (!stand || !stand.state.active) return;
+  stand.exit();
+  speed = fieldSpeed;
+  document.body.classList.remove('fp');
+  $('fp').hidden = true;
+  Object.assign(field.view, { x: 0, z: -40, dist: 110, pitch: .8, yaw: 0 });
+}
+const HIT = {
+  kill: 'Down', wound: 'Hit, but he comes on', glance: 'Glanced off', horse: 'Horse down', bolt: 'The horse bolts',
+  tired: 'Your arm gives out', empty: 'The company\'s arrows are spent', letdown: '',
+};
+function bowHit(e) {
+  if (e.result === 'ground') return;
+  let text = HIT[e.result];
+  if (e.result === 'glance' && e.agent) text = e.agent.def.pavise ? 'Turned by the pavise' : e.agent.def.armour === 'plate' ? 'Glanced off his plate' : 'Glanced off';
+  if (e.result === 'kill' && e.agent) text = `${e.agent.def.name.replace(/s$/, '')} down · ${Math.round(e.range)} m`;
+  if (!text) return;
+  const el = $('fp-hit');
+  el.textContent = text; el.className = 'on' + (e.result === 'kill' || e.result === 'horse' ? ' kill' : '');
+  hitT = 1.6;
+  if (e.result === 'glance' && e.agent && e.agent.def.armour === 'plate') toast('Broadheads skate off plate. Switch to bodkins, or wait until he is close.', 4, 'fp-plate');
+  if (e.result === 'tired') toast('No one can hold a war bow at full draw for long. Draw, aim, and loose.', 4, 'fp-tired');
+}
+function fpHud() {
+  const st = stand.state;
+  if (!st.active) return;
+  const c = st.company;
+  set('fp-quiver', `Arrows ${c.men > 0 ? c.arrows : 0}`);
+  set('fp-head', c.arrowhead === 'bodkin' ? 'Bodkin' : 'Broadhead');
+  const meter = $('fp-meter');
+  meter.querySelector('i').style.transform = `scaleX(${st.draw})`;
+  meter.classList.toggle('full', st.draw >= .85 && st.sway === 0);
+  meter.classList.toggle('shake', st.sway > 0);
+  if (st.shots >= 2) $('fp-hint').style.opacity = 0;
+  if (c.men <= 0 || c.state !== 'line') { leaveBow(); toast(c.state === 'melee' ? 'Your company has gone in with mallets and swords.' : 'Your company is broken.', 3, null); }
+}
+function bindBow() {
+  $('bow-btn').onclick = takeBow;
+  $('fp-out').onclick = leaveBow;
+  $('fp-head').onclick = () => {
+    const c = stand.state.company;
+    if (c) S.setArrowhead(b, c.id, c.arrowhead === 'bodkin' ? 'broadhead' : 'bodkin');
+  };
+}
+
 // ---------------------------------------------------------------- pointer
 // One finger: place, draw stakes, drag a piece, select, or pan when nothing else applies.
 // Two fingers: pan, pinch to zoom, twist to turn.
@@ -350,8 +433,17 @@ function bindPointer(canvas) {
     const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
     v.x -= (dx * cy + dy * sy) * k; v.z -= (dy * cy - dx * sy) * k;
   }
+  // First person: one finger draws, aims and looses; a second finger is ignored.
+  let fpPointer = null;
   canvas.addEventListener('pointerdown', e => {
     if (screen === 'menu') return;
+    if (stand.state.active) {
+      if (fpPointer !== null || paused || !$('card').hidden) return;
+      canvas.setPointerCapture(e.pointerId);
+      fpPointer = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      stand.press();
+      return;
+    }
     canvas.setPointerCapture(e.pointerId);
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moved = 0;
@@ -376,6 +468,12 @@ function bindPointer(canvas) {
     }
   });
   canvas.addEventListener('pointermove', e => {
+    if (stand.state.active) {
+      if (!fpPointer || fpPointer.id !== e.pointerId) return;
+      stand.look(e.clientX - fpPointer.x, e.clientY - fpPointer.y, canvas.clientHeight);
+      fpPointer.x = e.clientX; fpPointer.y = e.clientY;
+      return;
+    }
     const hover = field.ground(e.clientX, e.clientY);
     if (volleyMode && e.pointerType === 'mouse' && hover) { const z = zoneAt(hover); field.showZone(hover, z.a, z.w, z.yaw); }
     if (placing() && tool && tool !== 'stakes' && e.pointerType === 'mouse' && !pts.size) field.overlay.ghost = ghostFor(hover);
@@ -406,6 +504,12 @@ function bindPointer(canvas) {
     }
   });
   const up = e => {
+    if (fpPointer && fpPointer.id === e.pointerId) {
+      fpPointer = null;
+      const r = stand.release(b);
+      if (r === 'empty') bowHit({ result: 'empty' });
+      return;
+    }
     if (!pts.has(e.pointerId)) return;
     const single = pts.size === 1, p = field.ground(e.clientX, e.clientY), tap = moved < 10;
     pts.delete(e.pointerId);
@@ -448,16 +552,19 @@ function bindPointer(canvas) {
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', e => { e.preventDefault(); field.view.dist = Math.max(25, Math.min(220, field.view.dist * Math.exp(e.deltaY * .0012))); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (stand.state.active) return; field.view.dist = Math.max(25, Math.min(220, field.view.dist * Math.exp(e.deltaY * .0012))); }, { passive: false });
   const keys = new Set();
   addEventListener('keydown', e => {
     keys.add(e.code);
     if (e.code === 'Space' && screen === 'battle') { e.preventDefault(); if (!paused) pause(); }
     if (e.code === 'KeyV' && screen === 'battle') $('volley').click();
+    if (e.code === 'KeyB' && screen === 'battle') stand.state.active ? leaveBow() : takeBow();
+    if (e.code === 'Escape' && stand.state.active) return leaveBow();
     if (e.code === 'Escape') { tool = null; field.overlay.ghost = null; select(null); }
   });
   addEventListener('keyup', e => keys.delete(e.code));
   return dt => {
+    if (stand.state.active) return;
     const v = field.view, k = v.dist * dt;
     const cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
     let fx = 0, fz = 0;
@@ -592,10 +699,13 @@ function frame(now) {
   }
   const rate = live ? (b.phase === 'battle' ? speed : 1) : 0;
   clock += dt * rate;
+  stand.tick(b, dt * rate, bowHit);
   field.render(b, dt * rate, clock);
   events();
   hud();
   toastT -= dt; if (toastT <= 0) $('toast').hidden = true;
+  fpHud();
+  hitT -= dt; if (hitT <= 0) $('fp-hit').classList.remove('on');
   if (!paused) {
     tick += dt;
     for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= tick) { const t = timers.splice(i, 1)[0]; t.fn(); }
@@ -608,10 +718,12 @@ function frame(now) {
 async function boot() {
   const canvas = $('view');
   field = await makeBattlefield(canvas, b);
+  stand = makeStand(field);
+  field.beforeCamera = () => stand.pose(b);
   addEventListener('resize', field.size);
-  bindOrders(); bindDeploy(); bindCouncil();
+  bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   keysTick = bindPointer(canvas);
-  window.Yew = { b, S, field, startDeploy, soundHorn, openCouncil, callEarly, finish };
+  window.Yew = { b, S, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish };
   $('load').hidden = true;
   if (params.get('play') || location.hash === '#play') startDeploy();
   else if (params.get('watch') || location.hash === '#watch') startWatch();

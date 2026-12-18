@@ -583,6 +583,58 @@ function land(b, f) {
   b.events.push({ type: 'land', flight: f, hits, wounds });
 }
 
+// ---------------------------------------------------------------- the player's own bow
+// The player stands in one company's front rank and shoots one arrow at a time. The flight is
+// flown by the caller (fps/ballistics.js); these two functions take the arrow from the company's
+// quiver and apply a hit. One aimed arrow from a full draw does what several random volley
+// arrows do: two wounds, three at close range with a bodkin or a heavy bow, so a knight in
+// plate falls to one or two good shots. A short draw wounds once, and broadheads glance off
+// plate at range.
+export function playerLoose(b, c) {
+  if (!c || c.unit !== 'archers' || c.men <= 0 || c.arrows <= 0 || c.state === 'broken') return false;
+  c.arrows--;
+  b.stats.arrows++;
+  b.stats.ownArrows = (b.stats.ownArrows || 0) + 1;
+  return true;
+}
+export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2 } = {}) {
+  if (!isActive(a)) return 'miss';
+  b.stats.hits++;
+  const head = c ? c.arrowhead : 'bodkin', pen = c ? rankOf(c).pen : 1;
+  const onHorse = a.mounted && height < 1.75;
+  const full = draw >= .85, close = range < ARCHERY.nearRange;
+  let result;
+  if (onHorse) {
+    // Barding turns a glancing shot from the front, never a full draw.
+    if (a.def.barding === 'front' && !full && b.r() > ARROWHEADS[head].horseFront * 1.6) result = 'glance';
+    else {
+      a.horseWounds -= full ? 2 : 1; a.hit = b.t;
+      if (a.horseWounds <= 0) { a.horseWounds = 1; woundHorse(b, a); result = a.state === 'bolt' ? 'bolt' : 'horse'; }
+      else result = 'wound';
+    }
+  } else {
+    const plate = a.def.armour === 'plate';
+    let n = full ? 2 : 1;
+    if (close && full && (head === 'bodkin' || pen >= 1.5)) n++;
+    if (plate && head === 'broadhead' && !close && b.r() < .5) n = 0;
+    if (plate && range > ARCHERY.farRange && b.r() < .5) n = 0;
+    if (a.def.pavise && a.state !== 'rout') {
+      const hx = sin(a.heading), hz = cos(a.heading), sx = c ? c.x - a.x : 0, sz = c ? c.z - a.z : 1, sd = hypot(sx, sz) || 1;
+      if ((sx * hx + sz * hz) / sd > .5 && b.r() > .3) n = 0;
+    }
+    if (!n) result = 'glance';
+    else {
+      for (let i = 0; i < n && isActive(a) && a.state !== 'dead'; i++) woundMan(b, a, 'arrow');
+      result = a.state === 'dead' ? 'kill' : 'wound';
+      a.morale -= MORALE.hitShock * 8;
+    }
+  }
+  if (result !== 'glance') { b.stats.wounds++; b.stats.ownHits = (b.stats.ownHits || 0) + 1; }
+  if (result === 'kill' || result === 'horse') b.stats.ownKills = (b.stats.ownKills || 0) + 1;
+  b.events.push({ type: 'playerHit', id: a.id, result, x: a.x, z: a.z });
+  return result;
+}
+
 function woundHorse(b, a) {
   a.horseWounds--;
   a.hit = b.t;

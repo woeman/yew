@@ -67,3 +67,22 @@
   opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
 #caption.on{opacity:1;transform:translate(-50%,0)}
 body.watching #deploy,body.watching #council,body.watching #cmd,body.watching #who,body.watching #early,body.watching #toast{display:none!important}
+/* first person: your own bow */
+#bow-btn{border-color:var(--gold)!important}
+body.fp #cmd,body.fp #who,body.fp #early,body.fp #time [data-speed]{display:none!important}
+#fp{position:absolute;inset:0;pointer-events:none}
+#fp-sight{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:1.5px solid #f5d08daa;box-shadow:0 0 0 1px #0006}
+#fp-sight:after{content:'';position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px 0 0 -1.5px;background:#f5d08d;border-radius:50%}
+#fp-hit{position:absolute;left:50%;top:calc(50% - 64px);transform:translateX(-50%);font:600 clamp(18px,5vw,24px)/1.2 var(--display);letter-spacing:.04em;color:var(--paper);
+  text-shadow:0 1px 3px #000,0 0 12px #0008;white-space:nowrap;opacity:0;transition:opacity .25s}
+#fp-hit.on{opacity:1}
+#fp-hit.kill{color:#ffd59a}
+#fp-meter{position:absolute;left:50%;top:calc(50% + 28px);width:84px;height:4px;margin-left:-42px;background:#0008;border:1px solid #aa805288}
+#fp-meter i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#9a6a3a,#f5d08d);transform-origin:0 50%;transform:scaleX(0)}
+#fp-meter.full i{background:#ffe6b0;box-shadow:0 0 8px #f5d08d}
+#fp-meter.shake i{background:#e0805a}
+#fp-hint{position:absolute;left:50%;bottom:calc(var(--bottom) + 64px);transform:translateX(-50%);margin:0;width:max-content;max-width:90%;text-align:center;
+  font:italic 16px Fell;background:#140d1bb8;padding:5px 12px;border:1px solid #aa805244;transition:opacity .6s}
+#fp-bar{position:absolute;left:10px;right:10px;bottom:var(--bottom);display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:auto}
+#fp-bar button{background:#140d1bd0;border:1px solid #cc995569;font-size:12px;padding:0 10px;min-width:0;flex:0 1 auto}
+#fp-quiver{font:15px Fell;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;color:var(--paper);background:#140d1bb8;padding:6px 10px;border:1px solid #aa805244;white-space:nowrap}

@@ -83,7 +83,20 @@
       <button id="volley">Volley</button>
       <button id="charge" disabled>Charge</button>
       <button id="head" title="Arrowhead">Broadhead</button>
+      <button id="bow-btn" title="Stand in the line and shoot your own bow">Take a bow</button>
     </nav>
+
+    <section id="fp" hidden aria-label="Your own bow">
+      <div id="fp-sight"></div>
+      <div id="fp-hit" aria-live="polite"></div>
+      <div id="fp-meter"><i></i></div>
+      <p id="fp-hint">Touch and hold to draw. Drag to aim. Let go to loose.</p>
+      <div id="fp-bar">
+        <button id="fp-out">Back to the field</button>
+        <span id="fp-quiver"></span>
+        <button id="fp-head">Broadhead</button>
+      </div>
+    </section>
   </section>
 
   <section id="card" class="screen" hidden>
