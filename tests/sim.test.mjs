@@ -128,6 +128,24 @@ check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fightin
   let hit = null;
   for (let i = 0; i < 600 && !hit && s.y > 0; i++) { const prev = { ...s }; fly(s, 1 / 120); hit = strike(prev, s, [man]); }
   check(!!hit && hit.height > 0 && hit.height < 1.8, 'a flat aimed shot strikes the man it was aimed at');
+  // The thumb assist: with the landing ring a few metres off a walking man at 80-150 m, the shot is led onto him.
+  {
+    const { assist } = await import('../fps/ballistics.js');
+    let hits = 0, tries = 0;
+    for (const dist of [80, 110, 150]) for (const off of [-3, 0, 3]) {
+      const m = { x: off * 2, z: -dist, vx: .4, vz: 2.2, mounted: false, state: 'advance' };
+      // Aim roughly: the pitch whose ring lands near him, a few metres wide.
+      let p0 = -.2; while (predict(0, BOW.nock, 0, 0, p0, 1).range < dist && p0 < .7) p0 += .005;
+      const a = assist([m], 0, 0, Math.atan2(-off, dist), p0, 1);
+      tries++;
+      if (!a) continue;
+      const s2 = launch(0, BOW.nock, 0, a.yaw, a.pitch, 1);
+      let h = null;
+      for (let i = 0; i < 2400 && !h && s2.y > 0; i++) { const prev = { ...s2 }; fly(s2, 1 / 120); m.x += m.vx / 120; m.z += m.vz / 120; h = strike(prev, s2, [m]); }
+      if (h) hits++;
+    }
+    check(hits >= tries - 1, `with the ring near a walking man the assisted shot hits him (${hits}/${tries})`);
+  }
 
   const b = S.createBattle(AGINCOURT, { seed: 5 });
   const c = b.companies.find(c => c.unit === 'archers');
