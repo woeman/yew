@@ -34,12 +34,12 @@
 - The bow feels alive.
 - Better fletching.
 - This will hold.
-- Upgraded and ready.
+- The yew draws keener now.
 
 ## Under Pressure
 - They come thick!
-- Hold the line!
-- No quarter!
+- Stand firm!
+- Spare them not!
 - Stand fast!
 - The mud slows them.
 - Keep shooting!
