@@ -1,5 +1,7 @@
 # Yew · the title, campaign table and field
 
+**Batch 14 · [The Battle of Agincourt](14-agincourt/)** puts the cavalry, infantry and longbowmen on one field. [Download the offline battle](14-agincourt/Yew-Agincourt.html), then choose **Take command** for the six-volley defence or **Watch the battle** for the 24-second replay.
+
 **Batch 13 · [The Shield Wall](13-shield-wall/)** brings three French companies up to the stakes. [Watch the infantry](13-shield-wall/Yew-The-Shield-Wall.mp4), [see the phone run](13-shield-wall/Yew-Break-the-Line.mp4) or [play the four-volley drill](13-shield-wall/Yew-The-Shield-Wall.html). The [man-at-arms](13-shield-wall/Yew-Man-at-Arms.glb) ships with March, Brace, Stumble and Kneel clips.
 
 **Batch 12 · [The First Charge](12-charge/)** is a separate 3D Agincourt encounter. [Watch the charge](12-charge/Yew-The-First-Charge.mp4), [see the phone controls](12-charge/Yew-Hold-the-Line.mp4) or [download the drill](12-charge/Yew-The-First-Charge.html). The [horse and rider](12-charge/Yew-Destrier.glb) include gallop and rear clips.
