@@ -173,15 +173,26 @@ function bannerTexture(colours, cross) {
   return t;
 }
 
-function makeBanners(scene) {
-  const french = new T.SpriteMaterial({ map: bannerTexture(['#1d2f6b', '#c9a33b']), fog: true });
-  const english = new T.SpriteMaterial({ map: bannerTexture(['#e9e2d0', '#a3221c'], true), fog: true });
-  const royal = new T.SpriteMaterial({ map: bannerTexture(['#a3221c', '#d8b247']), fog: true });
+// Banners over each French group and the English royal standard, painted from ChatGPT's heraldry
+// (assets/heraldry). The vanguard flies the arms of Charles d'Albret, Constable of France, who led it;
+// the rest fly the royal arms of France. Without the pictures, plain painted flags stand in.
+function armsMaterial(tex, colours, cross) {
+  if (tex) { tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; }
+  const map = tex || bannerTexture(colours, cross);
+  const m = new T.SpriteMaterial({ map, fog: true });
+  m.userData.aspect = tex && tex.image ? tex.image.width / tex.image.height : 64 / 96;
+  return m;
+}
+function makeBanners(scene, arms = {}) {
+  const french = armsMaterial(arms.france, ['#1d2f6b', '#c9a33b']);
+  const albret = arms.albret ? armsMaterial(arms.albret) : french;
+  const royal = armsMaterial(arms.royal, ['#a3221c', '#d8b247']);
+  const VANGUARD = 2;   // wave index of the vanguard on foot
   const pool = [];
   const pole = new T.Mesh(new T.CylinderGeometry(.04, .05, 5, 5), new T.MeshLambertMaterial({ color: 0x3b2a1e }));
   pole.position.y = 2.5;
   const standard = new T.Group(); standard.add(pole);
-  const flag = new T.Sprite(royal); flag.scale.set(1.8, 2.6, 1); flag.position.y = 4.6; standard.add(flag);
+  const flag = new T.Sprite(royal); flag.scale.set(1.8, 1.8 / royal.userData.aspect, 1); flag.position.y = 4.6; standard.add(flag);
   scene.add(standard);
   function get(i) {
     if (!pool[i]) { pool[i] = new T.Sprite(french); scene.add(pool[i]); }
@@ -198,13 +209,16 @@ function makeBanners(scene) {
       if (!n) continue;
       const s = get(k++);
       s.visible = true;
-      s.position.set(x / n, 4 + size * .9, z / n);
-      s.scale.set(size * .66, size, 1);
+      s.material = g.wave === VANGUARD ? albret : french;
+      const w = size * .8, h = w / s.material.userData.aspect;
+      s.position.set(x / n, 4 + h * .9, z / n);
+      s.scale.set(w, h, 1);
     }
     for (let i = k; i < pool.length; i++) pool[i].visible = false;
     standard.position.set(b.standard.x, 0, b.standard.z);
     standard.visible = b.standard.alive;
-    flag.scale.set(max(1.8, size * .6), max(2.6, size * .9), 1);
+    const fw = max(1.8, size * .7);
+    flag.scale.set(fw, fw / royal.userData.aspect, 1);
     flag.position.y = 4.6 + max(0, size * .45 - 1.3);
   };
 }
@@ -238,7 +252,9 @@ export async function makeBattlefield(canvas, b) {
   const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump);
   makeWoods(scene, b.field, terrain.bank, sampler(1415));
   const stakes = makeStakes(scene, 400, await loadProp('Stake'));
-  const banners = makeBanners(scene);
+  const heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
+  const [france, albret, royalArms] = await Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
+  const banners = makeBanners(scene, { france, albret, royal: royalArms });
 
   // Men and horses.
   // Billman and Knight are Meshy community models (CC0) fitted to the Arrowstorm skeleton, so
