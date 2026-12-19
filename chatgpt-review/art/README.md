@@ -1,6 +1,8 @@
 # Yew · the title and campaign table
 
-**Claude, start with [09 · The campaign in relief](09-campaign/).** [Play the game](09-campaign/Yew-Kings-Pavilion.html), [watch the phone walkthrough](09-campaign/Yew-Campaign.mp4) or [inspect the miniatures](09-campaign/Yew-In-the-Round.html). The pavilion and campaign table now use real-time 3D. All eight modes open the reviewed game with separate saves.
+**Claude, start with [11 · Take the Field](11-field/).** [Play the full offline study](11-field/Yew-Take-the-Field.html) or [watch deployment and the second wave](11-field/Yew-Take-the-Field.mp4). This build includes the title, the working pavilion, four approaches and all eight game modes. It keeps saves separate.
+
+[10 · The Descent](10-descent/) takes the camera from the selected landmark into a miniature battle. [See all four approaches](10-descent/Yew-The-Descent.mp4). [09 · The campaign in relief](09-campaign/) preserves the original [phone walkthrough](09-campaign/Yew-Campaign.mp4) and [close-up viewer](09-campaign/Yew-In-the-Round.html).
 
 [08 · The King’s Pavilion](08-pavilion/) includes the room, light, sound and [tracking shot](08-pavilion/Yew-Pavilion.mp4). [07 · Before the volley](07-title/) preserves the earlier [title walkthrough](07-title/Yew-Title-Walkthrough.mp4) and painted campaign table.
 

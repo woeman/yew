@@ -1,0 +1,7 @@
+#safe{position:absolute;visibility:hidden;pointer-events:none;padding:var(--safe-top) 0 var(--safe-bottom)}
+#ui .engraved{opacity:0;pointer-events:none;border:0;box-shadow:none;display:block;padding:0}
+#ui .engraved .bar,#ui .engraved .command,#ui .engraved .float{display:contents}
+#ui .engraved button{appearance:none;box-sizing:border-box;position:absolute;pointer-events:auto;display:block;min-height:0;min-width:0;max-width:none;overflow:hidden;margin:0;padding:0;border:none;border-radius:0;transform:none}
+#ui:has(.engraved) .toast{top:calc(var(--safe-top) + 100px)}
+#ui:has(.engraved):has(.advice) .toast{top:calc(var(--safe-top) + 223px)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
