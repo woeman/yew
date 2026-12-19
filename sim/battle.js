@@ -939,7 +939,9 @@ function melee(b, dt) {
     c.swing += dt;
     if (c.swing < MELEE.interval) continue;
     c.swing -= MELEE.interval;
-    const strikers = c.state === 'melee' ? c.men : min(c.men, ceil(c.men / c.def.ranks), foes.length * 2);
+    // Unhorsed men floundering at the stakes are set upon by both ranks, not just the front.
+    const down = foes.filter(a => a.type === 'thrown').length;
+    const strikers = c.state === 'melee' ? c.men : min(c.men, ceil(c.men / c.def.ranks) + (down ? ceil(c.men / c.def.ranks) : 0), foes.length * 2);
     const skill = c.unit === 'archers' && c.state === 'line' ? c.def.skill * .6 : c.def.skill;
     for (let i = 0; i < strikers; i++) {
       const a = foes[floor(b.r() * foes.length)];
@@ -949,7 +951,9 @@ function melee(b, dt) {
         if (b.r() < (a.speed < 2 ? .3 : .12)) { woundHorse(b, a); if (a.horseWounds <= 0 && a.mounted) horseFalls(b, a, 'melee'); }
         continue;
       }
-      if (b.r() < strike(skill, sf(c.unit === 'archers' ? c.stamina / ARCHERY.stamina.max * 100 : 100), a.def.guard, sf(a.stamina))) {
+      // A man thrown from his horse into the mud is set upon by the whole rank with mallets and daggers.
+      const k = a.type === 'thrown' ? c.def.skill : skill;
+      if (b.r() < strike(k, sf(c.unit === 'archers' ? c.stamina / ARCHERY.stamina.max * 100 : 100), a.def.guard, sf(a.stamina))) {
         // A beaten man in plate may yield for ransom instead of dying.
         if (a.def.ransom >= 30 && a.stamina < MORALE.surrender.staminaBelow && b.r() < MORALE.surrender.chance) capture(b, a);
         else woundMan(b, a, 'melee');
