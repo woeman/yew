@@ -88,12 +88,12 @@ export const RANKS = {
 
 // Crowns: ransom and plunder pay for the army between waves.
 export const ECONOMY = {
-  start: 120, perKill: .08, perCapture: .2, waveBonus: 35, earlyBonus: 25, minKill: 1,
+  start: 120, perKill: .08, perCapture: .12, waveBonus: 35, earlyBonus: 25, minKill: 1,
   shop: {
     arrows:    { name: 'Sheaves of arrows', cost: 40, arrows: 1000, blurb: '1,000 arrows into the carts.' },
     stakes:    { name: 'Stakes', cost: 30, stakes: 30, blurb: '30 more stakes to plant.' },
     archers:   { name: 'Archer company', cost: 150, blurb: 'A fresh company of 20 archers to place.' },
-    reinforce: { name: 'Fill the ranks', cost: 4, blurb: 'Replace fallen men, per man.' },
+    reinforce: { name: 'Fill the ranks', cost: 5, blurb: 'Replace fallen men, per man.' },
   },
 };
 
@@ -134,24 +134,24 @@ export const AGINCOURT = {
   // about 100 m from our line or more, beyond the range at which plate is worth shooting, and
   // men in plate who enter further down have already spent stamina getting there (SOIL.slog).
   waves: [
-    { name: 'The provocation', herald: 'Crossbowmen and archers come down the middle track to shoot at us, and lightly armed coutiliers with long knives run down both side tracks. Their arrows do little at long range, and neither do ours. Broadheads cut down men without armour.',
+    { name: 'The provocation', history: 'From the chronicles: for hours that morning neither army moved. Then Henry ordered the line forward into bowshot to provoke the French. The archers pulled up their stakes, walked forward, and drove them in again.', herald: 'Crossbowmen and archers come down the middle track to shoot at us, and lightly armed coutiliers with long knives run down both side tracks. Their arrows do little at long range, and neither do ours. Broadheads cut down men without armour.',
       groups: [{ type: 'crossbow', count: 26, route: 'centre', from: 52, delay: 0 }, { type: 'archer', count: 20, route: 'centre', from: 52, delay: 5 },
                { type: 'coutilier', count: 22, route: 'left', from: 40, delay: 6 }, { type: 'coutilier', count: 22, route: 'right', from: 40, delay: 9 }] },
-    { name: 'The wing charges', herald: 'Mounted men-at-arms on both wings. They mean to ride down the archers. Trust the stakes.',
+    { name: 'The wing charges', history: 'From the chronicles: on the march from Harfleur, Henry heard that the French meant to ride down his archers with horsemen. He ordered every archer to cut a stake about six feet long, sharpened at both ends.', herald: 'Mounted men-at-arms on both wings. They mean to ride down the archers. Trust the stakes.',
       groups: [{ type: 'mountedMaa', count: 22, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 22, route: 'right', delay: 3, aim: 'right' }] },
-    { name: 'The vanguard on foot', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
+    { name: 'The vanguard on foot', history: 'From the chronicles: rain had fallen all night on newly sown ploughland. The French men-at-arms walked to the English line through mud their own horses had churned, and arrived exhausted.', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
       groups: [{ type: 'footMaa', count: 80, route: 'centre', from: 95, delay: 0, aim: 'centre' }, { type: 'banner', count: 3, delay: 0, attach: 0 },
                { type: 'coutilier', count: 22, route: 'right', from: 30, delay: 8 }] },
-    { name: 'Riders behind the line', herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
-      groups: [{ type: 'mountedMaa', count: 18, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 50, route: 'centre', from: 124, delay: 5, aim: 'centre' },
+    { name: 'Riders behind the line', history: "From the chronicles: local lords, among them Isambard d'Azincourt, led a raid on the English baggage during the battle and carried off royal treasures.", herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
+      groups: [{ type: 'mountedMaa', count: 18, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 62, route: 'centre', from: 124, delay: 5, aim: 'centre' },
                { type: 'banner', count: 2, delay: 5, attach: 0 }, { type: 'raider', count: 14, delay: 20, rear: true }] },
-    { name: 'The main battle', herald: 'The second division: men-at-arms on every track, then pavise-bearers carrying great shields with crossbowmen sheltering behind them. Shoot at the flanks of the pavises, or wait until they are close.',
-      groups: [{ type: 'footMaa', count: 56, route: 'centre', from: 124, delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
-               { type: 'footMaa', count: 20, route: 'left', from: 95, delay: 4 }, { type: 'footMaa', count: 20, route: 'right', from: 95, delay: 4 },
+    { name: 'The main battle', history: 'From the chronicles: the field narrowed between the woods of Agincourt and Tramecourt. The French pressed in so tightly that many men in the press could hardly raise their weapons.', herald: 'The second division: men-at-arms on every track, then pavise-bearers carrying great shields with crossbowmen sheltering behind them. Shoot at the flanks of the pavises, or wait until they are close.',
+      groups: [{ type: 'footMaa', count: 70, route: 'centre', from: 124, delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
+               { type: 'footMaa', count: 25, route: 'left', from: 95, delay: 4 }, { type: 'footMaa', count: 25, route: 'right', from: 95, delay: 4 },
                { type: 'pavisier', count: 22, route: 'centre', from: 82, delay: 6 }, { type: 'crossbow', count: 28, route: 'centre', from: 82, delay: 10 }] },
-    { name: 'The rearguard', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
+    { name: 'The rearguard', history: 'From the chronicles: late in the day, fearing a fresh French attack while many prisoners were still on the field, Henry ordered the prisoners killed. Chroniclers on both sides recorded it.', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
       groups: [{ type: 'varlet', count: 28, route: 'left', delay: 0 }, { type: 'varlet', count: 28, route: 'right', delay: 2 },
-               { type: 'footMaa', count: 44, route: 'centre', from: 124, delay: 4, aim: 'centre' }, { type: 'banner', count: 2, delay: 4, attach: 2 },
+               { type: 'footMaa', count: 55, route: 'centre', from: 124, delay: 4, aim: 'centre' }, { type: 'banner', count: 2, delay: 4, attach: 2 },
                { type: 'coutilier', count: 28, route: 'centre', from: 52, delay: 10 }] },
   ],
 };

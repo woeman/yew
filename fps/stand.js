@@ -3,7 +3,7 @@
 // are in ballistics.js; the sim decides what a hit does (playerLoose and playerHit).
 import * as T from '../three.module.min.js';
 import { makeBow } from '../bow.js';
-import { BOW, fly, launch, predict, strike } from './ballistics.js';
+import { BOW, assist, fly, launch, predict, strike } from './ballistics.js';
 import { companySlots, isActive, playerLoose, playerHit } from '../sim/battle.js';
 
 const { sin, cos, max, min, abs, hypot, atan2, PI } = Math;
@@ -126,7 +126,12 @@ export function makeStand(field) {
     if (!playerLoose(b, st.company)) return 'empty';
     // A little natural scatter, more for a short draw and a shaking arm.
     const err = .004 + (1 - d) * .01 + st.sway * .5;
-    const yaw = st.yaw + swayYaw() + (Math.random() - .5) * err * 2, pitch = st.pitch + swayPitch() + (Math.random() - .5) * err * 2;
+    let yaw = st.yaw + swayYaw(), pitch = st.pitch + swayPitch();
+    // With the ring on a man, the shot goes to him (led for his movement); scatter still applies.
+    const men = b.agents.filter(a => isActive(a) && a.state !== 'rout' && a.state !== 'captured');
+    const help = assist(men, st.x, st.z, yaw, pitch, d);
+    if (help) { yaw = help.yaw; pitch = help.pitch; }
+    yaw += (Math.random() - .5) * err * 2; pitch += (Math.random() - .5) * err * 2;
     // The arrow leaves the bow a hand's width left of the eye.
     const s = launch(st.x - cos(yaw) * .12, BOW.nock, st.z + sin(yaw) * .12, yaw, pitch, d);
     s.draw = d; s.ox = st.x; s.oz = st.z;

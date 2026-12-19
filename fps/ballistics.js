@@ -53,3 +53,42 @@ export function strike(prev, s, nearby) {
   }
   return best;
 }
+
+// Help for a thumb on a phone: if the sight's landing ring is on or near a man, bend the shot
+// onto him, leading him by the arrow's flight time. `men` are { x, z, vx, vz }. The ring is
+// generous at long range, as a real archer reads a crowd rather than one man. Returns
+// { yaw, pitch, man } or null when no one is near enough to help with.
+export function assist(men, x, z, yaw, pitch, draw) {
+  const land = predict(x, BOW.nock, z, yaw, pitch, draw);
+  const reach = 2.5 + land.range * .025;
+  let best = null, bestD = reach;
+  for (const m of men) {
+    const d = Math.hypot(m.x - land.x, m.z - land.z);
+    if (d < bestD) { bestD = d; best = m; }
+  }
+  if (!best) return null;
+  // Lead him: where he will be when the arrow arrives. Two passes settle the flight time.
+  let tx = best.x, tz = best.z, aim = null;
+  for (let pass = 0; pass < 2; pass++) {
+    const dist = Math.hypot(tx - x, tz - z);
+    const ny = Math.atan2(-(tx - x), -(tz - z));
+    // The low arc that carries this far: bisect the pitch, range rises with pitch below 40 degrees.
+    let lo = -.2, hi = .7, t = 0;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2, r = flight(x, z, ny, mid, draw);
+      if (r.range < dist) lo = mid; else hi = mid;
+      t = r.t;
+    }
+    if (flight(x, z, ny, hi, draw).range < dist - 1) return null;   // out of reach at this draw
+    aim = { yaw: ny, pitch: (lo + hi) / 2, man: best };
+    tx = best.x + (best.vx || 0) * t; tz = best.z + (best.vz || 0) * t;
+  }
+  return aim;
+}
+// Range and time of flight to a point at chest height, for the assist.
+function flight(x, z, yaw, pitch, draw) {
+  const s = launch(x, BOW.nock, z, yaw, pitch, draw);
+  let t = 0;
+  while (s.y > 1.1 || s.vy > 0) { fly(s, 1 / 60); t += 1 / 60; if (t > 12) break; }
+  return { range: Math.hypot(s.x - x, s.z - z), t };
+}
