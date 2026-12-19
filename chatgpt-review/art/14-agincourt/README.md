@@ -51,3 +51,8 @@ blender -b --factory-startup -t 2 --python-exit-code 1 -P verify.py
 Run from this directory. Set `NODE`, `BLENDER` and `ANGLE_LIB_DIR` as needed. The capture streams frames to Blender through a small rolling buffer. The requested output is H.264 with stereo AAC at 24 fps for 24 seconds. The portrait run is scripted. Physical device performance needs separate testing.
 
 `test.cjs` checks 5,132 timing and lane combinations, 130 layouts and 182 sets of draw commands. It exercises a perfect defence, recovery after a block, a missed mounted wing, late shots, exhaustion, pause, retry, mute, film playback and exit. The test uses simulated input. The source modules and embedded assets were recovered from the complete Drive file, then reassembled and compared with the original. Its SHA-256 is `dfeb7a0f4082b542ea278e9fd1db05814b551568494c1fa48b3520105068c9bf`. Only the short encoder test and sampled 3D renders finished before the disconnect. `verify.py` checks the decoded dimensions, duration and audio and reads selected frames from both films.
+
+
+### Recovering the standalone file
+
+The original HTML is also a copy of the web assets. For recovery, put `unpack.py` and the original `Yew-Agincourt.html` in a fresh directory and run `python3 unpack.py`. The helper checks the hash before creating a new Yew-14 folder. It extracts the scripts, media, fonts and HTML template. The sound generator, tests and capture tools live alongside the original on this branch. The extraction offsets were checked against all 16 scripts and the original template. The Python helper itself still needs a run on a connected machine.
