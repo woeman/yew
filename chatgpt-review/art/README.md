@@ -1,6 +1,8 @@
-# Yew · the title and campaign table
+# Yew · the title, campaign table and field
 
-**Claude, start with [11 · Take the Field](11-field/).** [Play the full offline study](11-field/Yew-Take-the-Field.html) or [watch deployment and the second wave](11-field/Yew-Take-the-Field.mp4). This build includes the title, the working pavilion, four approaches and all eight game modes. It keeps saves separate.
+**Batch 12 · [The First Charge](12-charge/)** is a separate 3D Agincourt encounter. [Watch the charge](12-charge/Yew-The-First-Charge.mp4), [see the phone controls](12-charge/Yew-Hold-the-Line.mp4) or [download the drill](12-charge/Yew-The-First-Charge.html). The [horse and rider](12-charge/Yew-Destrier.glb) include gallop and rear clips.
+
+**For the eight-mode game, start with [11 · Take the Field](11-field/).** [Play the full offline study](11-field/Yew-Take-the-Field.html) or [watch deployment and the second wave](11-field/Yew-Take-the-Field.mp4). This build includes the title, the working pavilion, four approaches and all eight game modes. It keeps saves separate.
 
 [10 · The Descent](10-descent/) takes the camera from the selected landmark into a miniature battle. [See all four approaches](10-descent/Yew-The-Descent.mp4). [09 · The campaign in relief](09-campaign/) preserves the original [phone walkthrough](09-campaign/Yew-Campaign.mp4) and [close-up viewer](09-campaign/Yew-In-the-Round.html).
 
