@@ -20,6 +20,7 @@ const later = (sec, fn) => timers.push({ at: tick + sec, fn });
 const wait = sec => new Promise(r => later(sec, r));
 const undo = [];
 const said = new Set();
+const EARLY_AT = 12;   // French still fighting when the next wave may be called early
 const NAMES = { archers: 'Archer company', menAtArms: 'Men-at-arms', cart: 'Arrow cart' };
 
 function toast(text, t = 3, key = text) {
@@ -174,6 +175,7 @@ function openCouncil(summary = '') {
   $('council-text').textContent = '';
   if (summary) { const s = document.createElement('span'); s.className = 'sum'; s.textContent = summary + ' '; $('council-text').append(s); }
   $('council-text').append(w.herald);
+  if (w.history) { const h = document.createElement('span'); h.className = 'lore'; h.textContent = w.history; $('council-text').append(h); }
   const arrows = S.summary(b).arrowsLeft;
   if (arrows < 5000) { const s = document.createElement('span'); s.className = 'warn'; s.textContent = ` Only ${arrows.toLocaleString()} arrows are left: a big wave can spend 4,000.`; $('council-text').append(s); }
   Object.assign(field.view, { x: 0, z: -24, dist: 112, pitch: .95, yaw: 0 });
@@ -181,6 +183,13 @@ function openCouncil(summary = '') {
 }
 function refreshCouncil() {
   for (const btn of all('[data-buy]')) {
+    if (btn.dataset.buy === 'refill') {
+      const need = refillCost();
+      btn.hidden = !need;
+      btn.querySelector('em').textContent = need;
+      btn.disabled = !need || b.gold < Math.min(...b.companies.map(c => S.reinforceCost(b, c)).filter(Boolean));
+      continue;
+    }
     const it = ECONOMY.shop[btn.dataset.buy];
     btn.querySelector('em').textContent = it.cost;
     btn.disabled = b.gold < it.cost;
@@ -204,9 +213,21 @@ function refreshCouncil() {
   if (cost) add(`Fill the ranks <em>${cost}</em><small>${c.start - c.men} fresh men from the baggage guard.</small>`, b.gold >= cost,
     () => { if (S.buy(b, 'reinforce', c)) refreshDeploy(); });
 }
+// What it costs to bring every company back to full strength.
+const refillCost = () => b.companies.reduce((n, c) => n + (S.reinforceCost(b, c) || 0), 0);
+function refillAll() {
+  let men = 0;
+  for (const c of b.companies) {
+    const before = c.men;
+    if (S.reinforceCost(b, c) && S.buy(b, 'reinforce', c)) men += c.men - before;
+  }
+  toast(men ? `${men} fresh men from the baggage guard fill the ranks.` : 'Not enough crowns.', 2.5, null);
+  refreshDeploy();
+}
 function bindCouncil() {
   for (const btn of all('[data-buy]')) btn.onclick = () => {
     const item = btn.dataset.buy;
+    if (item === 'refill') return refillAll();
     if (!S.buy(b, item)) return toast(item === 'arrows' ? 'Every arrow cart is lost.' : 'Not enough crowns.', 2, null);
     select(null);
     if (item === 'archers') { tool = 'archers'; toast('Tap the ground to place the new company. Its stakes are in the carts.', 3, null); }
@@ -286,7 +307,8 @@ function hud() {
   $('bow-btn').disabled = !archerCompanies().length;
   $('charge').disabled = !S.meleeAvailable(b);
   if (!$('charge').disabled) toast('The French are spent in the mud. Order the archers to charge.', 4, 'charge');
-  const early = S.canCallEarly(b);
+  // Only offer the next wave once this one is nearly beaten, not while the field is still full.
+  const early = S.canCallEarly(b) && s.french <= EARLY_AT;
   $('early').hidden = !early;
   if (early) set('early-bonus', `+${ECONOMY.earlyBonus}`);
   refreshOrders();
@@ -387,8 +409,8 @@ const HIT = {
   tired: 'Your arm gives out', empty: 'The company\'s arrows are spent', letdown: '',
 };
 function bowHit(e) {
-  if (e.result === 'ground') return;
   let text = HIT[e.result];
+  if (e.result === 'ground') text = `Missed · fell at ${Math.round(e.range)} m`;
   if (e.result === 'glance' && e.agent) text = e.agent.def.pavise ? 'Turned by the pavise' : e.agent.def.armour === 'plate' ? 'Glanced off his plate' : 'Glanced off';
   if (e.result === 'kill' && e.agent) text = `${e.agent.def.name.replace(/s$/, '')} down · ${Math.round(e.range)} m`;
   if (!text) return;
@@ -445,6 +467,7 @@ function bindPointer(canvas) {
       return;
     }
     canvas.setPointerCapture(e.pointerId);
+    camTouched = tick;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moved = 0;
     if (pts.size === 2) {
@@ -474,6 +497,7 @@ function bindPointer(canvas) {
       fpPointer.x = e.clientX; fpPointer.y = e.clientY;
       return;
     }
+    if (pts.size) camTouched = tick;
     const hover = field.ground(e.clientX, e.clientY);
     if (volleyMode && e.pointerType === 'mouse' && hover) { const z = zoneAt(hover); field.showZone(hover, z.a, z.w, z.yaw); }
     if (placing() && tool && tool !== 'stakes' && e.pointerType === 'mouse' && !pts.size) field.overlay.ghost = ghostFor(hover);
@@ -552,7 +576,7 @@ function bindPointer(canvas) {
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', e => { e.preventDefault(); if (stand.state.active) return; field.view.dist = Math.max(25, Math.min(220, field.view.dist * Math.exp(e.deltaY * .0012))); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); camTouched = tick; if (stand.state.active) return; field.view.dist = Math.max(25, Math.min(220, field.view.dist * Math.exp(e.deltaY * .0012))); }, { passive: false });
   const keys = new Set();
   addEventListener('keydown', e => {
     keys.add(e.code);
@@ -651,19 +675,22 @@ function watchEvent(e) {
   else if (e.type === 'companyBroken') caption('A company breaks', 2.2);
   else if (e.type === 'standardFell') caption('The standard is down!', 3);
 }
+// The camera follows the nearest French, keeping them and the English line on screen.
+// On a phone held upright it comes in closer, so the fight is not lost in a strip of mud.
+const portrait = () => innerWidth / innerHeight < .9;
+function follow(dt, act) {
+  if (!act.length) return;
+  const near = act.reduce((m, a) => a.z > m.z ? a : m, act[0]);
+  const v = field.view, k = Math.min(1, dt * .8), tall = portrait();
+  v.z += (Math.max(-80, Math.min(tall ? -26 : -22, near.z * (tall ? .42 : .5))) - v.z) * k;
+  v.dist += (Math.max(tall ? 70 : 85, Math.min(tall ? 160 : 185, -near.z * (tall ? .8 : .95) + (tall ? 42 : 45))) - v.dist) * k;
+  v.x += (Math.max(-45, Math.min(45, near.x * (tall ? .9 : .75))) - v.x) * k;
+}
 // The bot: the same play the tests use. It thinks once a simulated second.
 function watchFrame(dt, live) {
   if (screen !== 'battle' || b.phase !== 'battle' || !live) return;
   const act = b.agents.filter(a => S.isActive(a) && a.state !== 'rout');
-  // Follow the nearest French.
-  if (act.length) {
-    const near = act.reduce((m, a) => a.z > m.z ? a : m, act[0]);
-    // Keep both the English line and the nearest French on screen.
-    const v = field.view, k = Math.min(1, dt * .8);
-    v.z += (Math.max(-80, Math.min(-22, near.z * .5)) - v.z) * k;
-    v.dist += (Math.max(85, Math.min(185, -near.z * .95 + 45)) - v.dist) * k;
-    v.x += (Math.max(-45, Math.min(45, near.x * .75)) - v.x) * k;
-  }
+  follow(dt, act);
   if (b.t < brainAt) return;
   brainAt = b.t + 1;
   const foot = act.some(a => !a.mounted && a.def.armour === 'plate');
@@ -684,6 +711,8 @@ function watchFrame(dt, live) {
 
 // ---------------------------------------------------------------- loop
 let keysTick = () => {};
+let camTouched = -99;           // when the player last moved the camera; it follows the fight once they leave it alone
+const CAM_IDLE = 4;
 function frame(now) {
   const dt = last ? Math.min(.1, (now - last) / 1000) : 1 / 60;
   last = now;
@@ -711,6 +740,8 @@ function frame(now) {
     for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= tick) { const t = timers.splice(i, 1)[0]; t.fn(); }
   }
   if (watching) watchFrame(dt, live);
+  else if (live && screen === 'battle' && b.phase === 'battle' && !stand.state.active && tick - camTouched > CAM_IDLE)
+    follow(dt, b.agents.filter(a => S.isActive(a) && a.state !== 'rout'));
   capT -= dt; if (capT <= 0) $('caption').classList.remove('on');
   requestAnimationFrame(frame);
 }
