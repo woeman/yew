@@ -4,6 +4,7 @@ import { AGINCOURT, ARCHERY, ENGLISH, ECONOMY, RANKS } from './data/agincourt.js
 import * as S from './sim/battle.js';
 import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
+import { LOADING_FACTS, pick } from './data/history.js';
 
 const $ = id => document.getElementById(id);
 const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
@@ -275,7 +276,7 @@ function pause() {
   if (screen === 'menu' || screen === 'end' || !$('card').hidden) return;
   paused = true;
   const w = AGINCOURT.waves[Math.max(0, b.wave)];
-  card('Paused', screen === 'battle' ? w.name : 'Agincourt, 25 October 1415', '<p>The battle waits for you.</p>',
+  card('Paused', screen === 'battle' ? w.name : 'Agincourt, 25 October 1415', `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
     ['Resume', () => { paused = false; }], ['Start again', restart], ['Title', quit]);
 }
 
@@ -745,6 +746,8 @@ function frame(now) {
   capT -= dt; if (capT <= 0) $('caption').classList.remove('on');
   requestAnimationFrame(frame);
 }
+
+const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 async function boot() {
   const canvas = $('view');

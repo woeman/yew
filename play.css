@@ -87,3 +87,14 @@ body.fp #cmd,body.fp #who,body.fp #early,body.fp #time [data-speed]{display:none
 #fp-bar{position:absolute;left:10px;right:10px;bottom:var(--bottom);display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:auto}
 #fp-bar button{background:#140d1bd0;border:1px solid #cc995569;font-size:12px;padding:0 10px;min-width:0;flex:0 1 auto}
 #fp-quiver{font:15px Fell;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;color:var(--paper);background:#140d1bb8;padding:6px 10px;border:1px solid #aa805244;white-space:nowrap}
+
+/* Loading screen: a painting from the art batches with one checked history fact (data/history.js). */
+#load.painted{background:#0e0a13;justify-content:flex-end;padding-bottom:max(7vh,env(safe-area-inset-bottom))}
+#load-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .8s}
+#load-art.on{opacity:.9}
+#load.painted:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0e0a13f2 0,#0e0a13c0 38%,#0e0a1300 72%),radial-gradient(ellipse at 50% 30%,transparent 40%,#0e0a1399)}
+.load-box{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;width:min(92%,520px)}
+#fact{margin:6px 0 0;text-align:center}
+#fact blockquote{margin:6px 0 4px;font:italic clamp(16px,2vw,20px)/1.4 Fell,serif;color:#f3e2c4}
+#fact cite{font-size:13px;color:#cdb38a;font-style:normal;letter-spacing:.04em}
+.fact-note{font-style:italic;color:#e9d6b4}.fact-note small{display:block;margin-top:4px;font-style:normal;color:#cdb38a}
