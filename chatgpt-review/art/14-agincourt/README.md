@@ -1,8 +1,10 @@
 # 14 · The Battle of Agincourt
 
-[Download the playable battle](Yew-Agincourt.html)
+[Download the playable battle](Yew-Agincourt.html) · [Watch the cinematic](Yew-Agincourt.mp4) · [Watch the portrait run](Yew-Six-Volleys.mp4)
 
-Choose **Watch the battle** on the title screen for the full 24-second cinematic. The film runs in the game engine. The offline MP4 exports were interrupted when the rendering Mac disconnected.
+![The army advancing through the rain](The-French-Host.jpg)
+
+Choose **Watch the battle** on the title screen for the full 24-second cinematic. The film runs in the game engine. The portrait film shows exactly when the player fires and what happens when the centre raises its shields. The source archive includes the rebuild tools. The films and stills are separate downloads.
 
 ## Six volleys
 
@@ -12,7 +14,11 @@ Two wings of cavalry come first. Tap **Left** or **Right** to fire when the bowm
 
 Break all five companies to hold. You can waste one volley and still recover. A wing that has already reached the stakes counts as a breach even if you drive off all the infantry. Tap the eye to change the camera. Use **1** and **2** for the two wings, then **1**, **2** and **3** for the infantry. **V** switches the camera. **Esc** pauses, resumes or exits the film.
 
-## How the replay plays out
+## Inside the replay
+
+| The left wing | English volley |
+| --- | --- |
+| ![Mounted charge](The-Left-Wing.jpg) | ![The view behind the unmarked longbowmen](English-Volley.jpg) |
 
 The camera moves between the infantry ranks, the mounted wings and the English line, then pulls back above the stakes. The capture scripts support the landscape camera sequence with a closing Yew title and a portrait run showing the same six releases with phone controls.
 
@@ -48,11 +54,11 @@ bash capture.sh phone
 blender -b --factory-startup -t 2 --python-exit-code 1 -P verify.py
 ```
 
-Run from this directory. Set `NODE`, `BLENDER` and `ANGLE_LIB_DIR` as needed. The capture streams frames to Blender through a small rolling buffer. The requested output is H.264 with stereo AAC at 24 fps for 24 seconds. The portrait run is scripted. Physical device performance needs separate testing.
+Run from this directory. Set `NODE`, `BLENDER` and `ANGLE_LIB_DIR` as needed. The capture streams frames to Blender through a small rolling buffer. The two movies use H.264 with stereo AAC at 24 fps for 24 seconds. The portrait run is scripted. Physical device performance needs separate testing.
 
-`test.cjs` checks 5,132 timing and lane combinations, 130 layouts and 182 sets of draw commands. It exercises a perfect defence, recovery after a block, a missed mounted wing, late shots, exhaustion, pause, retry, mute, film playback and exit. The test uses simulated input. The source modules and embedded assets were recovered from the complete Drive file, then reassembled and compared with the original. Its SHA-256 is `dfeb7a0f4082b542ea278e9fd1db05814b551568494c1fa48b3520105068c9bf`. Only the short encoder test and sampled 3D renders finished before the disconnect. `verify.py` checks the decoded dimensions, duration and audio and reads selected frames from both films.
+`test.cjs` checks 5,132 timing and lane combinations, 130 layouts and 182 sets of draw commands. It exercises a perfect defence, recovery after a block, a missed mounted wing, late shots, exhaustion, pause, retry, mute, film playback and exit. The test uses simulated input. The source modules and embedded assets were recovered from the complete Drive file, then reassembled and compared with the original. Its SHA-256 is `dfeb7a0f4082b542ea278e9fd1db05814b551568494c1fa48b3520105068c9bf`. `verify.py` checks the decoded dimensions, duration and audio and reads selected frames from both films.
 
 
 ### Recovering the standalone file
 
-The original HTML is also a copy of the web assets. For recovery, put `unpack.py` and the original `Yew-Agincourt.html` in a fresh directory and run `python3 unpack.py`. The helper checks the hash before creating a new Yew-14 folder. It extracts the scripts, media, fonts and HTML template. The sound generator, tests and capture tools live alongside the original on this branch. The extraction offsets were checked against all 16 scripts and the original template. The Python helper itself still needs a run on a connected machine.
+The original HTML is also a copy of the web assets. For recovery, put `unpack.py` and the original `Yew-Agincourt.html` in a fresh directory and run `python3 unpack.py`. The helper checks the hash before creating a new Yew-14 folder. It extracts the scripts, media, fonts and HTML template. The sound generator, tests and capture tools live alongside the original on this branch. The extraction offsets were checked against all 16 scripts and the original template. We extracted the source with the helper and reran the packer. The output was byte-identical to the original game. Regenerating the sound reproduced all nine WAV files.
