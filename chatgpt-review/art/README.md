@@ -1,5 +1,7 @@
 # Yew · the title, campaign table and field
 
+**Batch 16 · [The Bend at Crécy](16-bend/)** brings 3D troops, terrain and fortifications into the eight-mode tower defence study. [Watch the charge](16-bend/Yew-The-Bend.mp4) or [download the playable game](16-bend/Yew-The-Bend.html). The original painted view remains available in the pause menu.
+
 **Batch 15 · [From Table to Field](15-table-to-field/)** connects the 3D Agincourt encounter to the campaign table. [Watch the portrait walkthrough](15-table-to-field/Yew-From-Table-to-Field.mp4) or [download the combined game](15-table-to-field/Yew-From-Table-to-Field.html). Select **Agincourt** and choose **Tower defence** or **Six volleys**. The two modes record results separately.
 
 **Batch 14 · [The Battle of Agincourt](14-agincourt/)** puts the cavalry, infantry and longbowmen on one field. [Watch the cinematic](14-agincourt/Yew-Agincourt.mp4) or [see the six releases on a phone layout](14-agincourt/Yew-Six-Volleys.mp4). [Download the offline battle](14-agincourt/Yew-Agincourt.html), then choose **Take command** for the six-volley defence or **Watch the battle** for the 24-second replay.
