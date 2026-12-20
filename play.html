@@ -13,8 +13,12 @@
 <main id="game">
   <canvas id="view" aria-label="The field at Agincourt seen from above. Drag to look around, pinch or scroll to zoom."></canvas>
   <div class="shade"></div>
-  <section id="load" class="screen">
-    <div class="seal"></div><h1>Yew</h1><p id="loading" role="status">Mustering the army</p>
+  <section id="load" class="screen painted">
+    <img id="load-art" alt="" decoding="async">
+    <div class="load-box">
+      <div class="seal"></div><h1>Yew</h1><p id="loading" role="status">Mustering the army</p>
+      <figure id="fact" hidden><figcaption class="overline">From the history</figcaption><blockquote id="fact-text"></blockquote><cite id="fact-source"></cite></figure>
+    </div>
   </section>
 
   <section id="menu" class="screen" hidden>
@@ -114,5 +118,6 @@
   </section>
   <noscript>Enable JavaScript to play Yew in your browser.</noscript>
 </main>
+<script type="module" src="./loading.js"></script>
 <script type="module" src="./play.js"></script>
 </body></html>

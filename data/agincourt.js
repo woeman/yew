@@ -81,7 +81,7 @@ export const RANKS = {
   yeoman:  { name: 'Yeomen', cost: 60, from: 'archer', interval: .85, pen: 1.2, quiver: 60, skill: .25, range: 230,
              blurb: 'Shoot faster and harder, carry more arrows.' },
   warbow:  { name: 'Heavy bowmen', cost: 120, from: 'yeoman', interval: .95, pen: 1.9, quiver: 60, skill: .25, range: 250,
-             blurb: 'Heavy bows that can pierce plate at close range.' },
+             blurb: 'Heavy bows that punch through mail and poorer plate at close range.' },
   quick:   { name: 'Quick bowmen', cost: 120, from: 'yeoman', interval: .6, pen: 1.15, quiver: 72, skill: .25, range: 220,
              blurb: 'Loose nearly twice as fast. Best against horses and light foot.' },
 };
