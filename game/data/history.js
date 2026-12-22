@@ -341,4 +341,156 @@ export const HISTORY = {
     body: 'English losses were mostly archers. Monstrelet says about 1,800 English dead and a hundred or so prisoners. Other chronicles give 2,000 to 3,000 dead. Dunois later said more than 4,000 were killed or taken. The figures do not agree.',
     source: 'Enguerrand de Monstrelet; Jean de Wavrin; testimony of Dunois in Quicherat',
   },
+
+  // ---------- Job 3: people, weapons, food, pay, weather, aftermath (not battle-wave cards) ----------
+  'hotspur': {
+    date: '1364-1403', title: 'Harry Hotspur', image: 'card-chronicle.jpg',
+    body: 'Henry Percy, called Hotspur, was born in 1364, eldest son of the Earl of Northumberland. He made his name on the Scottish border and in Wales. In 1402 he helped stop Douglas at Homildon. The next year he rebelled against Henry IV and was killed at Shrewsbury. Chronicles disagree on who struck him down.',
+    source: 'Simon Walker, Oxford DNB; English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'george-dunbar': {
+    date: '1402', title: 'George Dunbar, Earl of March', image: 'card-chronicle.jpg',
+    body: 'George Dunbar, Earl of March, had left Scottish allegiance and served Henry IV. Walter Bower says that at Homildon March held Percy back from a rash charge and urged him to send archers instead. Walsingham’s English account of the same fight does not give March that speech. The advice is Bower’s story, not a recorded quotation we can check.',
+    source: 'Walter Bower, Scotichronicon; English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'douglas-1402': {
+    date: '1402', title: 'Archibald, Earl of Douglas', image: 'card-charge.jpg',
+    body: 'Archibald Douglas led the Scottish raid of 1402 and was captured at Homildon Hill. Bower gives the Scottish army as 10,000 men; other figures run higher, and Harding’s 40,000 is not credible. Douglas later fought for France and was killed at Verneuil in 1424, twenty-two years after his capture in Northumberland.',
+    source: 'Walter Bower, Scotichronicon; English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'henry-iv': {
+    date: '1403', title: 'Henry IV at Shrewsbury', image: 'card-chronicle.jpg',
+    body: 'Henry IV had taken the throne from Richard II in 1399, with Percy help. In July 1403 he marched to Shrewsbury to stop Hotspur before the rebels could join Owain Glyn Dŵr. The Abbot of Shrewsbury tried to broker peace. The talks failed, and the armies fought late in the day.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'worcester': {
+    date: '1403', title: 'Thomas Percy, Earl of Worcester', image: 'card-chronicle.jpg',
+    body: 'Thomas Percy, Earl of Worcester, was Hotspur’s uncle. The Annales Henrici Quarti say he carried messages between the king and the rebels, then reported the king’s answers falsely and pushed his nephew toward battle. That is one chronicle’s charge. Other writers give the Percies’ grievances as unpaid wages and the keeping of Douglas.',
+    source: 'Annales Henrici Quarti, cited in English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'bedford': {
+    date: '1422-1424', title: 'John, Duke of Bedford', image: 'card-chronicle.jpg',
+    body: 'John, Duke of Bedford, became regent in France for the infant Henry VI after Henry V died in 1422. In August 1424 he led the army that fought at Verneuil. Afterward he wrote that heralds counted 7,262 allied dead, and he claimed very light English losses. Wavrin, who fought there, gives a much higher English figure.',
+    source: 'Letter of John, Duke of Bedford; Jean de Wavrin, Chronicles',
+  },
+  'talbot': {
+    date: '1429', title: 'John Talbot', image: 'card-charge.jpg',
+    body: 'John Talbot was an English captain in France. At Patay he tried to hold a passage while the army formed. The French vanguard came on before that was done, and he was captured. He was later released. The Dictionary of National Biography says he was taken by the archers of Poton de Xaintrailles.',
+    source: 'Dictionary of National Biography, 1885-1900, “Talbot, John”; Enguerrand de Monstrelet',
+  },
+  'fastolf': {
+    date: '1429', title: 'John Fastolf', image: 'card-chronicle.jpg',
+    body: 'Sir John Fastolf served Bedford in France and fought at Verneuil. At Patay he stayed mounted and left the field. Monstrelet calls that flight. The older Dictionary of National Biography says he withdrew only when the day was already lost. Later accusations, and Fastolf’s defence, kept the quarrel alive for years.',
+    source: 'Enguerrand de Monstrelet; Dictionary of National Biography, 1885-1900, “Fastolf, John”',
+  },
+  'la-hire': {
+    date: '1429', title: 'La Hire', image: 'card-charge.jpg',
+    body: 'Étienne de Vignolles, called La Hire, was a French captain. With Poton de Xaintrailles he led the vanguard that caught the English near Patay. Joan of Arc marched with the main body. The speed of that vanguard, more than any set speech, decided the fight before the English stakes were in.',
+    source: 'Enguerrand de Monstrelet, Chronicles; Dictionary of National Biography, “Talbot, John”',
+  },
+  'buchan': {
+    date: '1424', title: 'John Stewart, Earl of Buchan', image: 'card-chronicle.jpg',
+    body: 'John Stewart, Earl of Buchan, commanded Scottish troops in French service. He was killed at Verneuil with the Earl of Douglas. After that battle the Scottish contingent in France was shattered, though individual Scots stayed in French pay. How nearly the contingent was wiped out is told differently by different writers.',
+    source: 'Jean de Wavrin, Chronicles; Tom Shippey, LRB, reviewing Jonathan Sumption',
+  },
+  'scottish-spear': {
+    date: '1402', title: 'The Scottish spear formation', image: 'card-stakes.jpg',
+    body: 'Scottish armies often fought on foot in a close body of spearmen, which English writers called a schiltron. At Homildon that packed mass gave the archers a clear target across the dale. Spears could hold horse if the men stood firm. They could not easily answer longbows at a distance.',
+    source: 'Thomas Walsingham, Historia Anglicana; English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'cheshire-bows': {
+    date: '1390s-1403', title: 'Cheshire archers', image: 'card-archer.jpg',
+    body: 'Richard II kept a bodyguard of Cheshire archers, paid sixpence a day. After he was deposed, some of those men and their captains were accused of supporting Hotspur. Inquisitions after Shrewsbury do not always say on which side a man died. Anne Curry warns that presence at the battle is inferred, not proved, for several names.',
+    source: 'Anne Curry, The Medieval Soldier, “Archers at the Battle of Shrewsbury”',
+  },
+  'lombard-harness': {
+    date: '1424', title: 'Lombard heavy horse', image: 'card-charge.jpg',
+    body: 'The Franco-Scottish army at Verneuil hired heavily armoured cavalry from Lombardy. Those riders were meant to break the English archers on open ground. They did break in, then went for the baggage. Whether the English stakes failed from hard ground, haste, or the weight of the charge is still argued.',
+    source: 'Jean de Wavrin; Michael K. Jones, War in History, 2002',
+  },
+  'bowstring-weather': {
+    date: '1400s', title: 'Bowstrings and wet weather', image: 'card-archer.jpg',
+    body: 'A linen bowstring that drinks rain loses its cast, and a crossbow cord suffers the same. English crews carried spare strings. At Crécy, chroniclers blamed wet strings for the Genoese. For Homildon, Shrewsbury, Verneuil and Patay, the main chronicles used here do not record a deciding shower. Weather on those days is poorly noted.',
+    source: 'Jean Froissart on Crécy; English Heritage reports for Homildon and Shrewsbury',
+  },
+  'plunder-homildon': {
+    date: 'August-September 1402', title: 'A raid laden with plunder', image: 'chronicle-march.webp',
+    body: 'English Heritage’s report says Douglas led a raid through Northumberland as far as Newcastle, and that on the way home the Scots were laden with plunder. That slowed them and made it easier for the Percies to bar the road to the Tweed. What they ate on that return march is not set down in the chronicles used here.',
+    source: 'English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'lenten-herrings': {
+    date: 'February 1429', title: 'Herrings for the siege', image: 'card-stakes.jpg',
+    body: 'In Lent 1429 Fastolf escorted food, including herrings, from Paris toward the English at Orléans. At Rouvray the convoy was attacked and the wagons were drawn up for defence. The fight is remembered as the Battle of the Herrings. It shows how tightly an army’s food and its fighting order were tied together.',
+    source: 'Dictionary of National Biography, 1885-1900, “Fastolf, John”',
+  },
+  'cheshire-inquests': {
+    date: '1403', title: 'What a dead archer left', image: 'card-field.jpg',
+    body: 'After Shrewsbury, Cheshire inquisitions listed goods of men thought to have died there. Hugh de Bickerton left a messuage, livestock and grain worth a few pounds. William Eddesley left little more than two cows. Anne Curry notes the inquests do not themselves say the men died in the battle, or for whom they fought.',
+    source: 'Anne Curry, The Medieval Soldier, “Archers at the Battle of Shrewsbury”',
+  },
+  'archer-sixpence': {
+    date: 'early 1400s', title: 'Sixpence a day', image: 'card-archer.jpg',
+    body: 'Anne Curry and the Medieval Soldier project give an archer’s wage as sixpence a day, a mounted man-at-arms a shilling, and a foot man-at-arms eightpence in Lancastrian service. Richard II’s Cheshire bodyguard had the same sixpence. Pay bought skill that took years to train. It did not make the work safe.',
+    source: 'Anne Curry, The Medieval Soldier; Anne Curry, “Guns and Goddams”',
+  },
+  'march-warden-fee': {
+    date: '1380s-1403', title: 'Paying the border wardens', image: 'card-chronicle.jpg',
+    body: 'The Oxford DNB says Hotspur’s wardenship of the East March carried a large fee: £12,000 a year in war and £3,000 in peace. English Heritage notes that by 1403 the Percies said they had not been paid for border defence, and that they kept Douglas’s ransom. Those money quarrels sat behind the rising.',
+    source: 'Simon Walker, Oxford DNB, “Percy, Sir Henry”; English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'verneuil-wages': {
+    date: 'Autumn 1424', title: 'Wages still owed', image: 'card-chronicle.jpg',
+    body: 'After Verneuil, Bedford still had to pay soldiers. A later sourcebook, citing the Norman estates and royal letters, says he sought money for wages owed from earlier sieges and from the battle itself. Victory did not settle the accounts. The same source puts Bedford’s army at about 8,000 men; other estimates differ.',
+    source: 'King Henry VI: A Chronological Sourcebook, 1424, citing Letters and Papers and Beaurepaire',
+  },
+  'july-evening': {
+    date: '21 July 1403', title: 'Late on a July day', image: 'card-field.jpg',
+    body: 'English Heritage says the fighting at Shrewsbury began only some two hours before dusk, after a long day of waiting and negotiation. Chroniclers speak of heat and of night coming on while wounded men still lay in the field. None of the reports used here give a measured temperature or a rainfall.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'august-plain': {
+    date: '17 August 1424', title: 'August on the open plain', image: 'card-birdseye.jpg',
+    body: 'Verneuil was fought in mid-August on open ground north of the town. Modern accounts say both armies stood for hours in heat before they closed. The chronicles used here do not record rain. Some later writers blame baked earth for stakes that would not hold. That explanation is not universal.',
+    source: 'Jean de Wavrin; Michael K. Jones, War in History, 2002',
+  },
+  'september-wooler': {
+    date: '14 September 1402', title: 'A September fight by Wooler', image: 'card-field.jpg',
+    body: 'Homildon Hill was fought on 14 September 1402, west of Wooler in Northumberland. The English Heritage report describes the hill, the dale and the road toward Coldstream. It does not record the day’s weather. Any claim that rain or heat decided the archery should be treated as later guesswork.',
+    source: 'English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'june-patay': {
+    date: '18 June 1429', title: 'A June afternoon', image: 'card-field.jpg',
+    body: 'Monstrelet says the fighting at Patay was over about two in the afternoon. The English had been marching from the Loire towns, and the French were in pursuit. The chronicle does not describe rain or heat as a cause of the defeat. The cause it stresses is speed: the English were caught before they were formed.',
+    source: 'Enguerrand de Monstrelet, Chronicles',
+  },
+  'homildon-drowned': {
+    date: '14 September 1402', title: 'The Tweed after the battle', image: 'chronicle-march.webp',
+    body: 'After Homildon, fugitives made for the Tweed. Walsingham says about 500 drowned. Another chronicle gives nearly 1,500. English Heritage notes both figures and the habit of chroniclers to magnify a victory. The drowned were men in flight, not a score to celebrate. The true number is not recoverable.',
+    source: 'Thomas Walsingham; English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'battlefield-church': {
+    date: '1406-1410', title: 'A church on the field', image: 'card-chronicle.jpg',
+    body: 'In 1406 Roger Ive, rector of Albright Hussey, got leave to take two acres in Hateley Field for a chapel. A college followed, to pray for those killed at Shrewsbury. A large common grave lay in the church site. English Heritage treats that burial as evidence that heavy fighting happened close by.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'cheshire-pardon': {
+    date: '27 September 1403', title: 'Pardon, with exceptions', image: 'card-chronicle.jpg',
+    body: 'On 27 September 1403 Henry IV pardoned the men of Cheshire for supporting Percy, but he excluded several former captains of Richard II’s archer watches. They were told to make terms with the Prince of Wales. Anne Curry notes that exclusion from the pardon does not prove a man fought at Shrewsbury.',
+    source: 'Anne Curry, The Medieval Soldier, “Archers at the Battle of Shrewsbury”',
+  },
+  'verneuil-maine': {
+    date: 'Autumn 1424', title: 'After Verneuil, Maine', image: 'chronicle-march.webp',
+    body: 'Verneuil broke the allied field army and the Scottish contingent, but it did not end the war. Bedford still needed taxes and garrisons. Fastolf was sent toward Maine that autumn. Towns and castles remained to be taken or held. The dead on the plain were only the start of the cost.',
+    source: 'King Henry VI: A Chronological Sourcebook, 1424; National Archives blog on Fastolf',
+  },
+  'patay-aftermath': {
+    date: 'June-July 1429', title: 'The road to Reims', image: 'chronicle-march.webp',
+    body: 'Patay opened the way for the French march that led to the crowning of Charles VII at Reims in July 1429. English captains were dead or captive, and archer losses were heavy. Monstrelet’s figure of about 1,800 dead is lower than several other chronicles. The political shock was clearer than the exact count.',
+    source: 'Enguerrand de Monstrelet, Chronicles; testimony of Dunois in Quicherat',
+  },
+  'douglas-twice': {
+    date: '1402-1424', title: 'Douglas at two battles', image: 'card-charge.jpg',
+    body: 'Archibald Douglas was taken at Homildon Hill in 1402 and killed at Verneuil in 1424. Between those dates he was a prisoner, a political pawn in the Percy quarrel, and later a commander in France. His life ties a Northumberland archery battle to a Norman field twenty-two years on.',
+    source: 'English Heritage Battlefield Report: Homildon Hill 1402; Jean de Wavrin',
+  },
 };
