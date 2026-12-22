@@ -135,7 +135,7 @@ export const ADVICE = [
 
   // ---------------------------------------------------------------- Verneuil
   { id: 'verneuil-stakes', priority: 90, once: true, phase: 'build',
-    when: (g, h) => (g.modeId === 'verneuil' && h.count('stakes') < 3 ? { text: 'Plant stakes on the winding grass, not only on the marsh. Heavy horse will try the firmer ground, and some of them will ride for the baggage.', focus: h.frontOf('archers') } : null) },
+    when: (g, h) => (g.modeId === 'verneuil' && h.count('stakes') < 3 ? { text: 'Plant stakes on the winding road, not out in the marsh. Heavy horse will keep to the firmer ground, and some of them will ride for the baggage.', focus: h.frontOf('archers') } : null) },
   { id: 'verneuil-baggage', priority: 74, phase: 'build', cooldown: 55,
     when: (g, h) => (g.modeId === 'verneuil' && (h.nextHas('lombardHorse') || h.nextHas('raider')) ? { text: 'Riders may go round for the carts. Leave billmen near the rear, or the pages will be cut down.', focus: h.weakWing() } : null) },
   { id: 'verneuil-scot-bows', priority: 70, phase: 'wave', cooldown: 32,
