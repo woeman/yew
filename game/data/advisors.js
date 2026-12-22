@@ -37,6 +37,8 @@ export const ADVISORS = {
 export const MODE_ADVISOR = {
   agincourt: 'centenar', march: 'centenar', endless: 'centenar', sandbox: 'centenar',
   crecy: 'masterBowman', poitiers: 'masterBowman',
+  homildon: 'masterBowman', shrewsbury: 'masterBowman',
+  verneuil: 'centenar', patay: 'centenar',
   harfleur: 'sergeant', french: 'squire',
 };
 
@@ -114,4 +116,36 @@ export const ADVICE = [
   // ---------------------------------------------------------------- the march
   { id: 'pack', priority: 90, phase: 'pack', once: true,
     when: (g, h) => ({ text: 'Time to march. Each archer carries his own stake. Wagons carry the carts. Food is short, so do not linger.' }) },
+
+  // ---------------------------------------------------------------- Homildon Hill
+  { id: 'homildon-height', priority: 92, once: true, phase: 'build',
+    when: (g, h) => (g.modeId === 'homildon' && h.count('archers') === 0 ? { text: 'Put the bows on the slope, sir. Height shoots further down this dale. The Scots will come down the winding floor, not the ridges.', focus: h.goalPoint() } : null) },
+  { id: 'homildon-no-stakes', priority: 78, once: true, phase: 'build',
+    when: (g, h) => (g.modeId === 'homildon' ? { text: 'No stakes on this field. When their horse come down the hill, the bows must break them on the slope. Keep billmen beside the companies.' } : null) },
+  { id: 'homildon-scot-bows', priority: 72, phase: 'wave', cooldown: 35,
+    when: (g, h) => { if (g.modeId !== 'homildon') return null; const e = h.nearestEnemy((e) => e.def.ranged); return e ? { text: 'Scottish archers are shooting back. Their bows are shorter work than ours. Kill them before the spearmen close.', focus: e } : null; } },
+
+  // ---------------------------------------------------------------- Shrewsbury
+  { id: 'shrewsbury-both-bows', priority: 92, once: true, phase: 'build',
+    when: (g, h) => (g.modeId === 'shrewsbury' && h.count('archers') === 0 ? { text: 'They have Cheshire bows, and so do we. Place our companies where they can answer shot for shot, not in a heap on the open peas.', focus: h.goalPoint() } : null) },
+  { id: 'shrewsbury-answer', priority: 76, phase: 'wave', cooldown: 28,
+    when: (g, h) => { if (g.modeId !== 'shrewsbury') return null; const e = h.nearestEnemy((e) => e.type === 'cheshireArcher' || e.def.ranged); return e && h.bowsInRange(e) ? { text: 'Their archers are loosing at our companies. Shoot them first. An arrow storm from both sides is how this field was lost and won.', focus: e } : null; } },
+  { id: 'shrewsbury-dusk', priority: 64, phase: 'build', cooldown: 80,
+    when: (g, h) => (g.modeId === 'shrewsbury' && h.nextLight() < 0.7 ? { text: 'The light is going. Bring the bows closer to the path. We will not see as far across the peas.' } : null) },
+
+  // ---------------------------------------------------------------- Verneuil
+  { id: 'verneuil-stakes', priority: 90, once: true, phase: 'build',
+    when: (g, h) => (g.modeId === 'verneuil' && h.count('stakes') < 3 ? { text: 'Plant stakes on the winding grass, not only on the marsh. Heavy horse will try the firmer ground, and some of them will ride for the baggage.', focus: h.frontOf('archers') } : null) },
+  { id: 'verneuil-baggage', priority: 74, phase: 'build', cooldown: 55,
+    when: (g, h) => (g.modeId === 'verneuil' && (h.nextHas('lombardHorse') || h.nextHas('raider')) ? { text: 'Riders may go round for the carts. Leave billmen near the rear, or the pages will be cut down.', focus: h.weakWing() } : null) },
+  { id: 'verneuil-scot-bows', priority: 70, phase: 'wave', cooldown: 32,
+    when: (g, h) => { if (g.modeId !== 'verneuil') return null; const e = h.nearestEnemy((e) => e.type === 'scotArcher'); return e ? { text: 'Scottish archers are in range. Answer them before the foot come on.', focus: e } : null; } },
+
+  // ---------------------------------------------------------------- Patay
+  { id: 'patay-no-stakes', priority: 95, once: true, phase: 'build',
+    when: (g, h) => (g.modeId === 'patay' ? { text: 'No time for stakes. The horse are already close. Put billmen on the bends of the hedge, and bows where they can shoot the lane.', focus: h.goalPoint() } : null) },
+  { id: 'patay-horse', priority: 80, phase: 'wave', cooldown: 25,
+    when: (g, h) => { if (g.modeId !== 'patay') return null; const e = h.nearestEnemy((e) => e.def.move === 'horse'); return e ? { text: 'Horse on the road! Loose now. If they reach the companies before the bills, this line will not hold.', focus: e } : null; } },
+  { id: 'patay-rear', priority: 77, phase: 'wave', cooldown: 30,
+    when: (g, h) => (g.modeId === 'patay' && h.live.some((e) => e.behaviour === 'hunt') ? { text: 'Riders behind us. The hedges do not cover the rear. Turn a company or send billmen back.' } : null) },
 ];
