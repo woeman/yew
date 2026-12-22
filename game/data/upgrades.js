@@ -17,6 +17,18 @@ export const UPGRADES = {
     blurb: 'Geared winders to span the crossbow faster.' },
   pavise: { name: 'Pavises', max: 1, cost: [40], effects: { armour: ['+', 0.25], hp: ['*', 1.3] },
     blurb: 'Tall shields to shoot from behind.' },
+  daleVolley: { name: 'Shooting the dale', max: 1, cost: [40], effects: { 'attack.range': ['+', 0.5], 'attack.spread': ['*', 0.85] },
+    blurb: 'Loose together across a slope, as the archers did below Homildon.' },
+  longMark: { name: 'Mark the ridge', max: 1, cost: [45], effects: { 'attack.range': ['+', 0.7] },
+    blurb: 'Pick the far lip of the field. Useful when the other side also has bows.' },
+  bracedBills: { name: 'Braced bills', max: 1, cost: [40], effects: { armour: ['+', 0.15], hp: ['*', 1.25] },
+    blurb: 'Set the bills to receive horse when there has been no time for stakes.' },
+  spareStrings: { name: 'Spare bowstrings', max: 1, cost: [30], effects: { 'attack.reload': ['*', 0.9] },
+    blurb: 'A wet or snapped string ends a company’s shooting. Carry a spare under the cap.' },
+  visoredHelm: { name: 'Visored helms', max: 1, cost: [45], effects: { armour: ['+', 0.18], hp: ['*', 1.15] },
+    blurb: 'A closed helm for men who must walk into another English arrow storm.' },
+  stakeMallets: { name: 'Stake mallets', max: 1, cost: [35], effects: { 'attack.reload': ['*', 0.92], men: ['+', 1] },
+    blurb: 'Drive stakes faster, then take up the bow. One more man to the company.' },
 };
 
 // Doctrine: army-wide changes bought at the Council of War between waves.

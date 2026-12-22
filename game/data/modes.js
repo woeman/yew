@@ -216,22 +216,22 @@ export const MODES = {
     start: { silver: 300, arrows: 1100, lives: 16 }, arrowsPerWave: 480,
     waves: [
       W('homildon-hill', 'The Scottish host stands on the hill.', [
-        ['footman', 12, 0.9, 0], ['engArcher', 6, 1.2, 3],
+        ['scotSpear', 12, 0.9, 0], ['scotArcher', 6, 1.2, 3],
       ]),
       W('homildon-dale', 'They come down into the dale.', [
-        ['footman', 14, 0.8, 0], ['manAtArms', 6, 1.2, 4], ['engArcher', 6, 1.1, 2],
+        ['scotSpear', 14, 0.8, 0], ['scotsFoot', 6, 1.2, 4], ['scotArcher', 6, 1.1, 2],
       ]),
       W('homildon-scot-bows', 'Scottish archers shoot back across the slope.', [
-        ['engArcher', 10, 0.9, 0], ['footman', 12, 0.8, 3],
+        ['scotArcher', 10, 0.9, 0], ['scotSpear', 12, 0.8, 3],
       ]),
       W('homildon-charge', 'Horse come down the hill at the archers!', [
-        ['knight', 8, 1.0, 0], ['footman', 10, 0.8, 4], ['manAtArms', 8, 1.0, 6],
+        ['knight', 8, 1.0, 0], ['scotSpear', 10, 0.8, 4], ['scotsFoot', 8, 1.0, 6],
       ]),
       W('homildon-douglas', 'Douglas’s men press the descent.', [
-        ['manAtArms', 16, 0.75, 0], ['banner', 1, 0, 6], ['knight', 6, 1.1, 8],
+        ['scotsFoot', 16, 0.75, 0], ['banner', 1, 0, 6], ['knight', 6, 1.1, 8],
       ]),
       W('homildon-end', 'The last of them try the dale.', [
-        ['manAtArms', 18, 0.7, 0], ['footman', 16, 0.55, 4], ['banner', 2, 5, 3],
+        ['scotsFoot', 18, 0.7, 0], ['scotSpear', 16, 0.55, 4], ['banner', 2, 5, 3],
       ], { bonus: 0 }),
     ],
     outro: 'homildon-end',
@@ -245,22 +245,22 @@ export const MODES = {
     start: { silver: 310, arrows: 1000, lives: 15 }, arrowsPerWave: 420,
     waves: [
       W('shrewsbury-field', 'The rebel host holds the higher ground.', [
-        ['engArcher', 8, 1.0, 0], ['footman', 8, 1.0, 4],
+        ['cheshireArcher', 8, 1.0, 0], ['engBillman', 8, 1.0, 4],
       ], { light: 0.95 }),
       W('shrewsbury-peas', 'Men come on through the tangled peas.', [
-        ['footman', 14, 0.8, 0], ['engArcher', 8, 1.0, 2], ['engBillman', 6, 1.1, 5],
+        ['engBillman', 14, 0.8, 0], ['cheshireArcher', 8, 1.0, 2], ['engBillman', 6, 1.1, 5],
       ], { light: 0.9 }),
       W('shrewsbury-archery', 'Arrows come from both sides.', [
-        ['engArcher', 14, 0.75, 0], ['engManAtArms', 8, 1.1, 5],
+        ['cheshireArcher', 14, 0.75, 0], ['engManAtArms', 8, 1.1, 5],
       ], { light: 0.82 }),
       W('shrewsbury-prince', 'The press closes. Hold the companies.', [
-        ['engManAtArms', 14, 0.8, 0], ['engArcher', 10, 0.85, 3], ['engBillman', 8, 0.9, 6],
+        ['engManAtArms', 14, 0.8, 0], ['cheshireArcher', 10, 0.85, 3], ['engBillman', 8, 0.9, 6],
       ], { light: 0.72 }),
       W('shrewsbury-hotspur', 'Hotspur’s household rides for the banners!', [
-        ['knight', 7, 0.9, 0], ['engManAtArms', 12, 0.75, 3], ['engArcher', 8, 0.9, 6],
+        ['knight', 7, 0.9, 0], ['engManAtArms', 12, 0.75, 3], ['cheshireArcher', 8, 0.9, 6],
       ], { light: 0.62 }),
       W('shrewsbury-end', 'The last rebel companies come down the field.', [
-        ['engManAtArms', 16, 0.7, 0], ['engArcher', 12, 0.7, 2], ['banner', 1, 0, 5],
+        ['engManAtArms', 16, 0.7, 0], ['cheshireArcher', 12, 0.7, 2], ['banner', 1, 0, 5],
       ], { light: 0.55, bonus: 0 }),
     ],
     outro: 'shrewsbury-end',
@@ -274,22 +274,22 @@ export const MODES = {
     start: { silver: 330, arrows: 1200, lives: 16 }, arrowsPerWave: 520,
     waves: [
       W('verneuil-plain', 'The allied host forms on the plain.', [
-        ['footman', 10, 1.0, 0], ['crossbowman', 4, 1.3, 4],
+        ['scotSpear', 10, 1.0, 0], ['crossbowman', 4, 1.3, 4],
       ]),
       W('verneuil-archery', 'Scottish archers shoot against ours.', [
-        ['engArcher', 10, 0.9, 0], ['footman', 10, 0.85, 3],
+        ['scotArcher', 10, 0.9, 0], ['scotSpear', 10, 0.85, 3],
       ]),
       W('verneuil-stakes', 'Heavy horse come at the stakes!', [
-        ['knight', 10, 0.85, 0], ['manAtArms', 8, 1.0, 5],
+        ['lombardHorse', 8, 0.85, 0], ['manAtArms', 8, 1.0, 5],
       ]),
       W('verneuil-lombards', 'Riders break for the baggage!', [
-        ['knight', 8, 0.8, 0], ['flankRider', 5, 1.1, 2, 'flank'], ['raider', 6, 0.8, 6, 'rear'],
+        ['lombardHorse', 8, 0.8, 0], ['flankRider', 4, 1.1, 2, 'rear'], ['raider', 6, 0.8, 6, 'rear'],
       ]),
       W('verneuil-scots', 'The Scottish foot come on in a mass.', [
-        ['manAtArms', 18, 0.7, 0], ['footman', 14, 0.6, 3], ['banner', 1, 0, 6],
+        ['scotsFoot', 18, 0.7, 0], ['scotSpear', 14, 0.6, 3], ['banner', 1, 0, 6],
       ]),
       W('verneuil-end', 'The last allied ranks close.', [
-        ['manAtArms', 22, 0.6, 0], ['banner', 2, 5, 3], ['knight', 6, 1.0, 8],
+        ['manAtArms', 16, 0.6, 0], ['scotsFoot', 10, 0.7, 2], ['banner', 2, 5, 3], ['lombardHorse', 4, 1.0, 8],
       ], { bonus: 0 }),
     ],
     outro: 'verneuil-end',
@@ -303,22 +303,22 @@ export const MODES = {
     start: { silver: 240, arrows: 800, lives: 12 }, arrowsPerWave: 360,
     waves: [
       W('patay-march', 'Riders are already on the road.', [
-        ['knight', 6, 0.9, 0], ['footman', 8, 0.8, 3],
+        ['frenchVanguard', 6, 0.9, 0], ['footman', 8, 0.8, 3],
       ]),
       W('patay-stag', 'The shout has given the position away.', [
-        ['knight', 8, 0.75, 0], ['flankRider', 3, 1.2, 2, 'rear'], ['footman', 8, 0.8, 4],
+        ['frenchVanguard', 8, 0.75, 0], ['flankRider', 3, 1.2, 2, 'rear'], ['footman', 8, 0.8, 4],
       ]),
       W('patay-stakes', 'They charge before any stakes are in!', [
-        ['knight', 10, 0.7, 0], ['manAtArms', 8, 0.9, 4],
+        ['frenchVanguard', 10, 0.7, 0], ['manAtArms', 8, 0.9, 4],
       ]),
       W('patay-charge', 'The vanguard does not wait.', [
-        ['knight', 12, 0.6, 0], ['flankRider', 4, 1.0, 2, 'rear'], ['crossbowman', 6, 1.1, 5],
+        ['frenchVanguard', 12, 0.6, 0], ['flankRider', 4, 1.0, 2, 'rear'], ['crossbowman', 6, 1.1, 5],
       ]),
       W('patay-talbot', 'More horse, and men-at-arms behind them.', [
-        ['knight', 10, 0.65, 0], ['manAtArms', 12, 0.75, 3], ['banner', 1, 0, 6],
+        ['frenchVanguard', 10, 0.65, 0], ['manAtArms', 12, 0.75, 3], ['banner', 1, 0, 6],
       ]),
       W('patay-end', 'Hold what is left of the line.', [
-        ['knight', 12, 0.55, 0], ['manAtArms', 14, 0.65, 3], ['banner', 2, 4, 5],
+        ['frenchVanguard', 12, 0.55, 0], ['manAtArms', 14, 0.65, 3], ['banner', 2, 4, 5],
       ], { bonus: 0 }),
     ],
     outro: 'patay-end',

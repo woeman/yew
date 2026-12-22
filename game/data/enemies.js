@@ -78,4 +78,42 @@ export const ENEMIES = {
     mudSens: 0.8, weight: 1, leak: 1, bounty: 10, size: 0.24, tags: ['unarmoured'],
     melee: { damage: 22, reload: 1, vs: { wall: 2.5 } }, sprite: 'billman-front', tint: '#4b3a2a', scale: 0.85,
   },
+  // ---- new types for Homildon, Shrewsbury, Verneuil and Patay ----
+  scotArcher: {
+    name: 'Scottish archer', side: 'scots', hp: 28, armour: 0.1, speed: 0.95, move: 'foot',
+    mudSens: 0.7, weight: 1, leak: 1, bounty: 6, size: 0.24, tags: ['unarmoured'], morale: 0.7,
+    ranged: { range: 4.6, reload: 2.6, arrow: 'broadhead', damageMul: 0.5 },
+    melee: { damage: 5, reload: 1 }, sprite: 'archer-front', tint: '#3d5a3a', scale: 0.85,
+    card: 'homildon-scot-bows',
+  },
+  scotSpear: {
+    name: 'Scottish spearman', side: 'scots', hp: 48, armour: 0.22, speed: 0.82, move: 'foot',
+    mudSens: 0.85, weight: 1.4, leak: 1, bounty: 7, size: 0.25, tags: [], morale: 0.95,
+    melee: { damage: 11, reload: 1 }, sprite: 'billman-front', tint: '#3a4a62',
+  },
+  cheshireArcher: {
+    name: 'Cheshire archer', side: 'english', hp: 36, armour: 0.14, speed: 0.95, move: 'foot',
+    mudSens: 0.7, weight: 1, leak: 1, bounty: 8, size: 0.24, tags: ['unarmoured'], morale: 0.9,
+    ranged: { range: 5.6, reload: 2.1, arrow: 'broadhead', damageMul: 0.7 },
+    melee: { damage: 6, reload: 1 }, sprite: 'archer-front', tint: '#6b4a22',
+    card: 'shrewsbury-archery',
+  },
+  lombardHorse: {
+    name: 'Lombard heavy horse', side: 'french', hp: 170, armour: 0.55, speed: 1.75, move: 'horse',
+    mudSens: 1.6, weight: 6, heavy: true, leak: 2, bounty: 20, size: 0.38, tags: ['horse', 'armoured'], ransom: 40, morale: 1.15,
+    charge: { damage: 62 }, melee: { damage: 18, reload: 1.1 },
+    sprite: 'knight-mounted-front', scale: 1.2, card: 'verneuil-lombards',
+  },
+  scotsFoot: {
+    name: 'Scottish man-at-arms', side: 'scots', hp: 125, armour: 0.5, speed: 0.68, move: 'foot',
+    mudSens: 1.3, weight: 3, heavy: true, leak: 2, bounty: 14, size: 0.27, tags: ['armoured'], ransom: 18, morale: 1.25,
+    melee: { damage: 19, reload: 1.15 }, sprite: 'knight-foot-front', tint: '#2f4a6e',
+    card: 'verneuil-scots',
+  },
+  frenchVanguard: {
+    name: 'French vanguard rider', side: 'french', hp: 120, armour: 0.4, speed: 2.25, move: 'horse',
+    mudSens: 1.4, weight: 4, leak: 2, bounty: 16, size: 0.35, tags: ['horse', 'armoured'], ransom: 30, morale: 1.15,
+    charge: { damage: 58 }, melee: { damage: 16, reload: 1 },
+    sprite: 'knight-mounted-front', tint: '#1d2f5c', scale: 1.08, card: 'patay-charge',
+  },
 };
