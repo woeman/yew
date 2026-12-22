@@ -213,4 +213,132 @@ export const HISTORY = {
     body: 'A French battle plan survives from before Agincourt. It foresaw mounted troops striking the English archers from the flanks while the main body advanced on foot. On the day, the narrow muddy field and late arrivals undid much of it.',
     source: 'Anne Curry, Agincourt: A New History',
   },
+
+  // ---------- Homildon Hill, 14 September 1402 ----------
+  'homildon-hill': {
+    date: '14 September 1402', title: 'Homildon Hill', image: 'card-field.jpg',
+    body: 'A Scottish army under the Earl of Douglas was returning from a raid into Northumberland when an English force under Henry Percy, called Hotspur, and the Earl of March blocked the road home. The Scots took position on Homildon Hill, near Wooler.',
+    source: 'English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'homildon-dale': {
+    date: '14 September 1402', title: 'Archers across the dale', image: 'card-birdseye.jpg',
+    body: 'Thomas Walsingham says English archers climbed a hill facing the Scots and shot across the dale at the packed Scottish formation. Walter Bower, writing from the Scottish side, describes a rain of arrows without naming that manoeuvre. The two chronicles do not tell the same story.',
+    source: 'Thomas Walsingham, Historia Anglicana; Walter Bower, Scotichronicon',
+  },
+  'homildon-scot-bows': {
+    date: '14 September 1402', title: 'Scottish bows answer', image: 'card-archer.jpg',
+    body: 'Walsingham says Scottish archers shot back, then broke under the heavier English shooting. Bower does not mention a Scottish archery duel. Later writers have argued that Scottish bows were drawn to the chest, and English bows to the ear; that explanation is not in the chronicles themselves.',
+    source: 'Thomas Walsingham, Historia Anglicana; English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+  'homildon-charge': {
+    date: '14 September 1402', title: 'Douglas rides down', image: 'card-charge.jpg',
+    body: 'Walsingham says Douglas led horsemen down the hill at the archers, trusting in armour improved over three years, and that the archers gave ground while still shooting. Bower says about a hundred Scottish knights charged and were killed, but not without great slaughter of the English. English losses are disputed.',
+    source: 'Thomas Walsingham; Walter Bower, Scotichronicon',
+  },
+  'homildon-douglas': {
+    date: '14 September 1402', title: 'A captive earl', image: 'card-chronicle.jpg',
+    body: 'Douglas was captured, along with several other Scottish lords. Prisoners of that rank belonged, by custom, to the king, yet the Percies kept Douglas and later quarrelled with Henry IV over ransoms and unpaid border wages. That quarrel fed the rising that ended at Shrewsbury.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'homildon-end': {
+    date: '14 September 1402', title: 'Flight to the Tweed', image: 'card-field.jpg',
+    body: 'Many Scots fled toward the Tweed. Walsingham says about 500 drowned in the river; another chronicle gives nearly 1,500. Neither figure can be checked. Chroniclers also disagree on how many Scots were killed, and English writers had reason to magnify the victory.',
+    source: 'Thomas Walsingham; English Heritage Battlefield Report: Homildon Hill 1402',
+  },
+
+  // ---------- Shrewsbury, 21 July 1403 ----------
+  'shrewsbury-field': {
+    date: '21 July 1403', title: 'North of Shrewsbury', image: 'card-field.jpg',
+    body: 'Henry IV and the rebel army of Henry Percy, Hotspur, met north of Shrewsbury. Hotspur held the higher ground. Army sizes are uncertain: the Annales Henrici Quarti give the king about 14,000 men, and John Capgrave gives Percy the same number. Jean de Wavrin’s much larger totals are not trusted.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'shrewsbury-peas': {
+    date: '21 July 1403', title: 'The field of peas', image: 'card-birdseye.jpg',
+    body: 'The Annales Henrici Quarti say the king’s men had to cross a broad field thick with peas, which the rebels had twisted and looped together to hamper an attack. How much the plants actually slowed armoured men is not recorded in detail.',
+    source: 'Annales Henrici Quarti, cited in English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'shrewsbury-archery': {
+    date: '21 July 1403', title: 'Bows on both sides', image: 'card-archer.jpg',
+    body: 'This was a battle of English armies, and both sides had archers. Walsingham says Percy’s archers opened the fight, and that men on the king’s side fell as fast as leaves after a frost, while the king’s archers shot back. Cheshire bowmen, some of them from Richard II’s old guard, fought for Percy.',
+    source: 'Thomas Walsingham; English Heritage Battlefield Report: Shrewsbury 1403; The Medieval Soldier',
+  },
+  'shrewsbury-prince': {
+    date: '21 July 1403', title: 'An arrow in the face', image: 'card-chronicle.jpg',
+    body: 'Henry, Prince of Wales, was sixteen and fighting his first battle. An arrow struck him in the face. He stayed in the field. Surgeons later drew the head, and he carried the scar. Chroniclers also credit his division with helping to break the rebel line; the exact path of that attack is still argued.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403; Christopher Allmand, Henry V',
+  },
+  'shrewsbury-hotspur': {
+    date: '21 July 1403', title: 'Hotspur falls', image: 'card-charge.jpg',
+    body: 'Hotspur rode into the king’s host with a small company, looking for Henry IV. He did not reach the king. He was surrounded and killed; by whose hand the chronicles do not agree. When his death became known, the rebel army broke and fled.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+  'shrewsbury-end': {
+    date: '21 July 1403', title: 'A battle among Englishmen', image: 'card-field.jpg',
+    body: 'Contemporaries called the fighting exceptionally stubborn, and said that when night came some men did not know who had won. Casualty totals differ between chronicles. Henry founded a college on the field to pray for the dead. The Percy rising in arms was broken, though the north was not quiet.',
+    source: 'English Heritage Battlefield Report: Shrewsbury 1403',
+  },
+
+  // ---------- Verneuil, 17 August 1424 ----------
+  'verneuil-plain': {
+    date: '17 August 1424', title: 'The plain at Verneuil', image: 'card-field.jpg',
+    body: 'John, Duke of Bedford, met a Franco-Scottish army north of Verneuil in Normandy. The allies had hired Lombard heavy horse. Both sides stood in the August heat for hours before the fighting began. English writers later called the day a second Agincourt.',
+    source: 'Jean de Wavrin, Chronicles; Jonathan Sumption, The Hundred Years War, vol. 5',
+  },
+  'verneuil-stakes': {
+    date: '17 August 1424', title: 'Stakes in hard ground', image: 'card-stakes.jpg',
+    body: 'Bedford’s archers set sharpened stakes in front of the line. Michael Jones notes that the stakes failed to halt the Lombard horse, and asks whether there was too little time to drive them in, as at Patay. Other modern accounts blame ground baked hard by the August sun. The reason is still argued.',
+    source: 'Michael K. Jones, “The Battle of Verneuil (17 August 1424)”, War in History, 2002',
+  },
+  'verneuil-archery': {
+    date: '17 August 1424', title: 'English and Scottish bows', image: 'card-archer.jpg',
+    body: 'Wavrin, who fought in the battle, says English and Scottish archers shot at each other so fiercely that it was a horror to see. The exchange did not decide the day. Then the armies closed on foot, and the killing was close and long.',
+    source: 'Jean de Wavrin, Chronicles',
+  },
+  'verneuil-lombards': {
+    date: '17 August 1424', title: 'The Lombard horse', image: 'card-charge.jpg',
+    body: 'Milanese heavy cavalry charged the English, broke through part of the archer line, and rode on to the baggage. Wavrin, fighting in the press on foot, says little of that ride. Later narratives say the hired horse looted the wagons and did not return in time to help the Franco-Scottish foot.',
+    source: 'Jean de Wavrin, Chronicles',
+  },
+  'verneuil-scots': {
+    date: '17 August 1424', title: 'No quarter for the Scots', image: 'card-chronicle.jpg',
+    body: 'The Scottish contingent, led by the earls of Douglas and Buchan, was cut to pieces. Both earls were killed. A review of Jonathan Sumption’s last volume says the Scots had announced they would take no prisoners, and that few were taken. How many Scots survived is told differently in different accounts.',
+    source: 'Tom Shippey, London Review of Books, 4 January 2024, reviewing Jonathan Sumption; Jean de Wavrin',
+  },
+  'verneuil-end': {
+    date: '17 August 1424', title: 'The heralds’ count', image: 'card-field.jpg',
+    body: 'Bedford wrote that his heralds counted 7,262 allied dead, and claimed he had lost only two men-at-arms and a few archers. Wavrin, who was there, put English dead at about 1,600. The two figures cannot both be right. The battle was among the bloodiest of the war.',
+    source: 'Letter of John, Duke of Bedford; Jean de Wavrin, Chronicles',
+  },
+
+  // ---------- Patay, 18 June 1429 ----------
+  'patay-march': {
+    date: '18 June 1429', title: 'The road from the Loire', image: 'chronicle-march.webp',
+    body: 'After the French took Beaugency, the English under John Talbot and John Fastolf marched north. A French army followed. The English tried to choose ground near Patay. They did not get the time they needed.',
+    source: 'Enguerrand de Monstrelet, Chronicles',
+  },
+  'patay-stag': {
+    date: '18 June 1429', title: 'A stag in the ranks', image: 'card-birdseye.jpg',
+    body: 'Monstrelet says French scouts put up a stag, which ran toward the English as they were gathering. The English shouted, not knowing the enemy was so close, and the shout told the scouts where they were. Other chronicles tell the pursuit with less of that detail.',
+    source: 'Enguerrand de Monstrelet, Chronicles',
+  },
+  'patay-stakes': {
+    date: '18 June 1429', title: 'Before the stakes were in', image: 'card-stakes.jpg',
+    body: 'English archers usually planted sharpened stakes against horse. Monstrelet says the men who had dismounted were surrounded before they had time to fortify themselves with stakes. The French vanguard came on faster than the English could form.',
+    source: 'Enguerrand de Monstrelet, Chronicles',
+  },
+  'patay-charge': {
+    date: '18 June 1429', title: 'The vanguard does not wait', image: 'card-charge.jpg',
+    body: 'La Hire and Poton de Xaintrailles led the French vanguard. Joan of Arc was with the main body, not in that first charge. The horsemen struck the unformed English archers. Fastolf, still mounted, left the field. Whether he fled too soon is disputed by Wavrin and Monstrelet.',
+    source: 'Enguerrand de Monstrelet; Jean de Wavrin',
+  },
+  'patay-talbot': {
+    date: '18 June 1429', title: 'Talbot taken', image: 'card-chronicle.jpg',
+    body: 'Monstrelet names Talbot, Scales, Hungerford and Sir Thomas Rampston among the prisoners. Fastolf escaped on horseback. Monstrelet says Fastolf fled without striking a blow. Wavrin, who was with the English, puts more of the blame on the decision to fight. The two accounts do not agree.',
+    source: 'Enguerrand de Monstrelet, Chronicles; Jean de Wavrin, Chronicles',
+  },
+  'patay-end': {
+    date: '18 June 1429', title: 'The English dead', image: 'card-field.jpg',
+    body: 'English losses were mostly archers. Monstrelet says about 1,800 English dead and a hundred or so prisoners. Other chronicles give 2,000 to 3,000 dead. Dunois later said more than 4,000 were killed or taken. The figures do not agree.',
+    source: 'Enguerrand de Monstrelet; Jean de Wavrin; testimony of Dunois in Quicherat',
+  },
 };
