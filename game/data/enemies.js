@@ -94,7 +94,7 @@ export const ENEMIES = {
   cheshireArcher: {
     name: 'Cheshire archer', side: 'english', hp: 36, armour: 0.14, speed: 0.95, move: 'foot',
     mudSens: 0.7, weight: 1, leak: 1, bounty: 8, size: 0.24, tags: ['unarmoured'], morale: 0.9,
-    ranged: { range: 5.6, reload: 2.1, arrow: 'broadhead', damageMul: 0.7 },
+    ranged: { range: 5.4, reload: 2.3, arrow: 'broadhead', damageMul: 0.55 },
     melee: { damage: 6, reload: 1 }, sprite: 'archer-front', tint: '#6b4a22',
     card: 'shrewsbury-archery',
   },
@@ -111,7 +111,7 @@ export const ENEMIES = {
     card: 'verneuil-scots',
   },
   frenchVanguard: {
-    name: 'French vanguard rider', side: 'french', hp: 120, armour: 0.4, speed: 2.25, move: 'horse',
+    name: 'French vanguard rider', side: 'french', hp: 110, armour: 0.38, speed: 1.85, move: 'horse',
     mudSens: 1.4, weight: 4, leak: 2, bounty: 16, size: 0.35, tags: ['horse', 'armoured'], ransom: 30, morale: 1.15,
     charge: { damage: 58 }, melee: { damage: 16, reload: 1 },
     sprite: 'knight-mounted-front', tint: '#1d2f5c', scale: 1.08, card: 'patay-charge',
