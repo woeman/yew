@@ -31,6 +31,55 @@ export const UPGRADES = {
     blurb: 'Drive stakes faster, then take up the bow. One more man to the company.' },
 };
 
+// Company drill. Archers take three ranks, then one of two final forms.
+// Billmen take two ranks, then one of two final forms.
+// `effects` change the company's stats. `field` changes how it fights, not only a number.
+export const DRILL = {
+  archers: {
+    ranks: [
+      { name: 'Rank I · Sheaf drill', cost: 30, effects: { men: ['+', 1], 'attack.reload': ['*', 0.94] },
+        look: 'One more bow in the rank, and a slightly quicker nock.',
+        field: 'Seven shafts a loose instead of six. Reload 2.0 s becomes 1.88 s.' },
+      { name: 'Rank II · War bows', cost: 45, effects: { 'attack.range': ['+', 0.35], 'attack.damageMul': ['*', 1.08] },
+        look: 'Longer staves. The company stands a little deeper.',
+        field: 'Range +0.35 tiles. Each shaft hits 8% harder.' },
+      { name: 'Rank III · Livery', cost: 60, effects: { hp: ['*', 1.18], armour: ['+', 0.06], 'attack.spread': ['*', 0.9] },
+        look: 'A shared livery coat. The men stand closer.',
+        field: 'The company is harder to break. Arrows group 10% tighter.' },
+    ],
+    forms: {
+      heavy: { name: 'Heavy bows', cost: 80, effects: { 'attack.range': ['+', 0.5], 'attack.reload': ['*', 1.18], 'attack.damageMul': ['*', 1.12] },
+        look: 'Thick yew staves, slower to the ear.',
+        field: 'Slower loose, longer reach. Plate takes 28% more from each shaft, and armour counts for less. Horses take no extra hurt.',
+        vsArmour: 1.28, pierce: 0.12, vsHorse: 0.92 },
+      quick: { name: 'Quick bows', cost: 80, effects: { 'attack.reload': ['*', 0.72], 'attack.spread': ['*', 1.12], men: ['+', 1] },
+        look: 'Lighter staves and a shorter coat, so the rank can loose again sooner.',
+        field: 'Reload falls by about a quarter. Horses take 30% more and are more likely to break. Plate takes 12% less.',
+        vsHorse: 1.3, vsArmour: 0.88, horseShock: 0.08 },
+    },
+  },
+  billmen: {
+    ranks: [
+      { name: 'Rank I · Close order', cost: 35, effects: { hp: ['*', 1.15], 'attack.damage': ['*', 1.12] },
+        look: 'The bills dress into a tighter rank.',
+        field: 'More health, and each blow hits 12% harder.' },
+      { name: 'Rank II · Mail scraps', cost: 50, effects: { armour: ['+', 0.08], hp: ['*', 1.1] },
+        look: 'Odd pieces of mail over the jack.',
+        field: 'Blows that land do less. The company holds longer.' },
+    ],
+    forms: {
+      braced: { name: 'Braced bills', cost: 70, effects: { armour: ['+', 0.1], 'attack.reload': ['*', 1.08] },
+        look: 'Bills set low, butts in the mud, to receive a horse.',
+        field: 'A charge does 40% less to this company. Horses take 25% more from the bill. Foot take no extra.',
+        vsHorse: 1.25, chargeMul: 0.6 },
+      hooked: { name: 'Hooked bills', cost: 70, effects: { 'attack.damage': ['*', 1.18], 'attack.reload': ['*', 0.9] },
+        look: 'The hook is kept bright, for pulling a man out of the press.',
+        field: 'Men on foot take 22% more and are easier to break. Horses take no extra.',
+        vsFoot: 1.22, footShock: 0.06 },
+    },
+  },
+};
+
 // Doctrine: army-wide changes bought at the Council of War between waves.
 // `unitEffects` apply to every unit of that id; `flags` switch on rules the engine checks.
 export const DOCTRINE = {

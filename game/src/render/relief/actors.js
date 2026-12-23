@@ -278,12 +278,13 @@ export function muster16(M,g,t,sink){
      still(u.target)?u.target:nearest(u,g.enemies,(st?.range||0)+.46));
    const k=follow(u,target?bearing(u,target):up,up,19);
    const ready=target&&!u.moving&&!u.dry&&!u.broken&&(!g.holdFire||u.ai);
-   const index=(gear.heavyBows||0)+(gear.jacks?3:0);
+   const index=(u.form==='heavy'?2:Math.min(2,u.drill||0))+(((u.drill||0)>=3||u.form)?3:0);
    const rig=M.bowGear?.[index]??M.bows;
+   const drilled=(u.drill||0)>=1||u.form;
    const mesh=archer?R.bowman:cross?R.crossbow:mason?R.mason:
-     u.unit==='garrison'?M.men[gear.billDrill||0]:gear.billDrill?R.drill:R.bill;
+     u.unit==='garrison'?M.men[gear.billDrill||0]:drilled?R.drill:R.bill;
    const cols=min(n,men<=6?3:4),rows=ceil(n/cols),s=archer?(men>6?.33:.385):.465;
-   const shine=light(u)*(u.broken?.72:1.105);
+   const shine=light(u)*(u.broken?.72:1.105)*(u.form==='heavy'?0.92:u.form==='quick'?1.06:1);
    shade(u.x,u.y+.055,0,cols===1?.245:.595,rows===1?.27:.51,.465);
    if(u.draw>0)k.shot=now-(.35-u.draw);
    // Preserve each man's scheduled release as entries leave the engine queue.

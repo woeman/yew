@@ -28,7 +28,7 @@ export function marks16(c,g,p,ui,t){
    const q=st.quiver/Math.max(1,(st.s.men||1)*g.D.RULES.quiver.perMan*(st.s.quiverMul||1));
    if(q<.999||ui.select===st)bar(x,top-1,q,q<.25?'#ff8836':'#f6edd7')
   }
-  const levels=Object.values(st.upgrades||{}).reduce((a,b)=>a+b,0);
+  const levels=Object.values(st.upgrades||{}).reduce((a,b)=>a+b,0)+(st.drill||0)+(st.form?1:0);
   if(levels||st.rank){
    const n=Math.min(6,levels+(st.rank||0)),d=clamp(.12*s,3,7);
    c.save();c.translate(x-(n-1)*d/2,base);

@@ -201,8 +201,8 @@ button:disabled { cursor:default; }
 .sheet .story { width:100%; text-align:left; padding:9px; }
 .story img { display:block; width:25%; aspect-ratio:.86; object-fit:cover; border:1px solid #b8965a90; }
 .sheet .row { gap:8px; }
-.sheet .row .cost { min-height:42px; min-width:50px; }
-.sheet .chips .chip { min-height:40px; }
+.sheet .row .cost { min-height:44px; min-width:50px; }
+.sheet .chips .chip { min-height:44px; }
 .sheet .foot .btn { font-size:17px; min-width:0; }
 .sheet .foot .btn::before, .sheet .foot .btn::after { display:none; }
 

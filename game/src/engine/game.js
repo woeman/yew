@@ -169,11 +169,14 @@ export function placeStruct(g, unitId, tx, ty, opts = {}) {
     side: opts.side || 'player', upgrades: { ...(from?.upgrades || {}) }, arrow: from?.arrow || d.attack?.arrow,
     cd: g.rng() * 1.5, spent: from ? 0 : unitCost(g, unitId), dead: false, hitFlash: 0, target: null,
     morale: d.men ? 1 : null, name: from?.name, xp: from?.xp || 0, rank: from?.rank || 0,
+    drill: from?.drill || 0, form: from?.form || null, record: from?.record ? [...from.record] : null,
+    campaign: !!from?.campaign,
   };
   refreshStats(g, s);
   s.hp = s.s.hp * (from?.hpRatio ?? 1);
   S.initQuiver(g, s);
   S.nameCompany(g, s);
+  claimCompany(g, s, opts);
   g.structs.push(s); g.sAt[i] = s;
   if (!opts.free && g.phase === 'build') g.lastPlace = { s, fromReserve: !!from, silver: from ? 0 : unitCost(g, unitId) };
   invalidateFields(g);
@@ -186,12 +189,52 @@ export function undoPlace(g) {
   const last = g.lastPlace;
   if (!last || g.phase !== 'build' || last.s.dead) return false;
   const s = last.s;
-  if (last.fromReserve) g.reserve.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, hpRatio: s.s.hp ? s.hp / s.s.hp : 1 });
+  if (last.fromReserve) g.reserve.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, drill: s.drill, form: s.form, record: s.record, campaign: s.campaign, hpRatio: s.s.hp ? s.hp / s.s.hp : 1 });
   else g.silver += last.silver;
+  if (s.campaign && g.companyCarry) g.companyCarry.used = false;
   removeStruct(g, s);
   g.lastPlace = null;
   emit(g, 'undone', s);
   return true;
+}
+
+function claimCompany(g, s, opts) {
+  if (opts.free || s.ai || s.side !== 'player' || !g.D.DRILL?.[s.unit]) return;
+  const carry = g.companyCarry;
+  if (carry && !carry.used && s.unit === carry.unit) {
+    s.name = carry.name;
+    s.drill = carry.drill || 0;
+    s.form = carry.form || null;
+    s.record = [...(carry.record || [])];
+    s.xp = carry.xp || 0;
+    s.rank = carry.rank || 0;
+    s.campaign = true;
+    carry.used = true;
+    refreshStats(g, s);
+    s.hp = s.s.hp;
+    S.initQuiver(g, s);
+    return;
+  }
+  if (!carry && !g.structs.some((o) => o.campaign)) {
+    s.campaign = true;
+    s.record = s.record || [];
+  }
+}
+
+export function previewDrill(g, s, formId = null) {
+  const next = nextDrill(g, s);
+  if (!next) return null;
+  const drill = formId ? s.drill : (next.kind === 'rank' ? (s.drill || 0) + 1 : s.drill);
+  const form = formId || s.form;
+  const base = deepClone(s.def);
+  for (const [up, lv] of Object.entries(s.upgrades)) {
+    const u = g.D.UPGRADES[up];
+    if (u && lv > 0) applyEffects(base, u.effects, lv);
+  }
+  const spec = g.D.DRILL[s.unit];
+  for (let i = 0; i < (drill || 0); i++) if (spec.ranks[i]) applyEffects(base, spec.ranks[i].effects);
+  if (form && spec.forms[form]) applyEffects(base, spec.forms[form].effects);
+  return base;
 }
 
 export function refreshStats(g, s) {
@@ -200,12 +243,53 @@ export function refreshStats(g, s) {
     const u = g.D.UPGRADES[up];
     if (u && lv > 0) applyEffects(base, u.effects, lv);
   }
+  const drill = g.D.DRILL?.[s.unit];
+  if (drill) {
+    for (let i = 0; i < (s.drill || 0); i++) if (drill.ranks[i]) applyEffects(base, drill.ranks[i].effects);
+    if (s.form && drill.forms[s.form]) applyEffects(base, drill.forms[s.form].effects);
+  }
   for (const did of g.doctrine) {
     const eff = g.D.DOCTRINE[did]?.unitEffects?.[s.unit];
     if (eff) applyEffects(base, eff);
   }
   const old = s.s; s.s = base;
   if (old && old.hp && s.hp != null) s.hp = Math.min(base.hp, s.hp * (base.hp / old.hp));
+}
+
+export function nextDrill(g, s) {
+  const drill = g.D.DRILL?.[s.unit];
+  if (!drill || s.form) return null;
+  const rank = s.drill || 0;
+  if (rank < drill.ranks.length) return { kind: 'rank', ...drill.ranks[rank] };
+  return { kind: 'form', forms: drill.forms };
+}
+
+export function buyDrill(g, s, formId = null) {
+  const drill = g.D.DRILL?.[s.unit];
+  if (!drill || s.dead || s.ai) return false;
+  if (!s.form && (s.drill || 0) < drill.ranks.length) {
+    if (formId) return false;
+    const rank = drill.ranks[s.drill || 0];
+    if (g.silver < rank.cost) return false;
+    g.silver -= rank.cost; s.spent += rank.cost;
+    s.drill = (s.drill || 0) + 1;
+    const ratio = s.hp / s.s.hp;
+    refreshStats(g, s);
+    s.hp = s.s.hp * ratio;
+    if (s.s.attack?.kind === 'bow') s.quiver = Math.min(S.quiverCap(g, s), (s.quiver || 0) + g.D.RULES.quiver.perMan);
+    emit(g, 'drilled', { s, rank: s.drill });
+    return true;
+  }
+  const form = drill.forms[formId];
+  if (!form || s.form || (s.drill || 0) < drill.ranks.length) return false;
+  if (g.silver < form.cost) return false;
+  g.silver -= form.cost; s.spent += form.cost;
+  s.form = formId;
+  const ratio = s.hp / s.s.hp;
+  refreshStats(g, s);
+  s.hp = s.s.hp * ratio;
+  emit(g, 'formed', { s, form: formId });
+  return true;
 }
 
 export function upgradeStruct(g, s, upId) {
@@ -304,7 +388,15 @@ export function damageEnemy(g, e, amount, arrow = null, fromPlayer = true, src =
   if (arrow?.speed) e.morale -= g.D.RULES.morale.hitShock;
   let mul = 1;
   if (arrow?.vs) for (const tag of e.def.tags || []) if (arrow.vs[tag]) mul *= arrow.vs[tag];
-  const arm = clamp(enemyArmour(g, e) - (arrow?.pierce || 0), 0, 0.92);
+  const form = src && src.form && g.D.DRILL?.[src.unit]?.forms?.[src.form];
+  if (form) {
+    if (e.def.tags?.includes('armoured') && form.vsArmour) mul *= form.vsArmour;
+    if (e.move === 'horse' && form.vsHorse) mul *= form.vsHorse;
+    if (e.move !== 'horse' && form.vsFoot) mul *= form.vsFoot;
+    if (e.move === 'horse' && form.horseShock) e.morale -= form.horseShock;
+    if (e.move !== 'horse' && form.footShock) e.morale -= form.footShock;
+  }
+  const arm = clamp(enemyArmour(g, e) - (arrow?.pierce || 0) - (form?.pierce || 0), 0, 0.92);
   e.hp -= amount * mul * (1 - arm);
   e.hitFlash = 0.12;
   if (e.hp <= 0) { if (fromPlayer && S.tryCapture(g, e)) return; killEnemy(g, e, fromPlayer, src); }
@@ -657,6 +749,11 @@ function waveCleared(g) {
 
 function endGame(g, result) {
   g.phase = 'over'; g.result = result;
+  const named = g.structs.find((s) => s.campaign && s.name);
+  if (named) {
+    named.record = [...(named.record || []), { battle: g.mode.name, result, kills: named.xp || 0, wave: g.waveIndex + 1, form: named.form, drill: named.drill || 0 }];
+    g.companyCarry = { unit: named.unit, name: named.name, drill: named.drill, form: named.form, record: named.record, xp: named.xp, rank: named.rank };
+  }
   const card = result === 'victory' ? g.mode.outro : null;
   emit(g, 'over', { result, card });
 }
@@ -679,7 +776,7 @@ export function packAndMarch(g, choice = null) {
     if (s.unit === 'stakes') { if (stakes++ >= capacity.stakes) continue; }
     else if (s.unit === 'cart') { if (wagons++ >= capacity.wagons) continue; }
     else if (s.unit === 'ditch') continue;
-    carry.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, hpRatio: s.s.hp ? Math.min(1, s.hp / s.s.hp + 0.3) : 1 });
+    carry.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, drill: s.drill, form: s.form, record: s.record, campaign: s.campaign, hpRatio: s.s.hp ? Math.min(1, s.hp / s.s.hp + 0.3) : 1 });
   }
   g.reserve = carry;
   if (g.rations != null) { g.rations = Math.max(0, g.rations - (currentStage(g).days || 3)); }
@@ -988,7 +1085,11 @@ function updateEnemies(g, dt, W, buckets) {
     const ahead = next >= 0 ? blocker(next) : null;
     const foe = e.routing ? null : here || ahead;
     if (foe) {
-      if (!e.charged && d.charge) { damageStruct(g, foe, d.charge.damage); e.charged = true; }
+      if (!e.charged && d.charge) {
+        const braced = foe.form && g.D.DRILL?.[foe.unit]?.forms?.[foe.form]?.chargeMul;
+        damageStruct(g, foe, d.charge.damage * (braced || 1));
+        e.charged = true;
+      }
       if (foe.s.impale && e.move === 'horse') { if (e.cd <= 0) { damageEnemy(g, e, foe.s.impale.damage, null, true, foe); S.shock(g, e.x, e.y, g.D.RULES.morale.impaleShock); damageStruct(g, foe, foe.s.impale.self); e.cd = d.melee?.reload || 1; } }
       else if (e.cd <= 0) {
         const mul = foe.def.tags?.includes('wall') ? (d.melee?.vs?.wall || 1) : 1;
@@ -1038,5 +1139,5 @@ function isSolidFor(s, move) {
 export const API = {
   createGame, update, startWave, placeStruct, orderMove, toggleRetinue, retinueOf, isMobile, canPlace, sellStruct, upgradeStruct, setArrow, arrowAvailable,
   buyDoctrine, callVolley, volleyPlan, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
-  addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit, undoPlace,
+  addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit, undoPlace, buyDrill, nextDrill, previewDrill,
 };

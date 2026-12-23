@@ -126,6 +126,7 @@ async function startMode(id) {
   await Promise.all([...maps].map((mp) => DATA.MAPS[mp].art && loadArt(A, DATA.MAPS[mp].art)));
   G = Y.createGame(DATA, id);
   G.tutor = save.get('tutor', true);
+  G.companyCarry = save.get('company', null);
   view.screen = 'battle'; view.cam = 'field'; view.pan = { x: 0, y: 0 };
   R.ui = { select: null, placing: null, aim: false, ghost: null, ping: null, heroSel: false, moving: null, focus: null };
   R.cam = null;
@@ -417,13 +418,36 @@ function sheet(html, wire) {
 }
 function closeSheet() { view.sheet?.remove(); view.sheet = null; if (R) R.ui.select = null; }
 
+function statLine(st) {
+  const a = st.attack;
+  if (!a) return `${Math.round(st.hp)} hp`;
+  if (a.kind === 'bow') return `${st.men} shafts, reload ${a.reload.toFixed(2)} s, range ${a.range.toFixed(2)}, group ${a.spread.toFixed(2)}`;
+  return `${st.men} men, ${Math.round(st.hp)} hp, armour ${st.armour.toFixed(2)}, blow ${a.damage.toFixed(1)}, reload ${a.reload.toFixed(2)} s`;
+}
+
+function drillBlock(g, s, next) {
+  if (!next) return s.form ? `<p class="status">${esc(DATA.DRILL[s.unit].forms[s.form].look)} ${esc(DATA.DRILL[s.unit].forms[s.form].field)}</p>` : '';
+  if (next.kind === 'rank') {
+    const after = Y.previewDrill(g, s);
+    return `<div class="row"><div class="grow"><b>${esc(next.name)}</b><span>${esc(next.look)} ${esc(next.field)} Now ${esc(statLine(s.s))}. After ${esc(statLine(after))}. Cost ${next.cost} silver.</span></div>
+      <button class="cost" data-drill ${g.silver < next.cost ? 'disabled' : ''}>${next.cost}</button></div>`;
+  }
+  return Object.entries(next.forms).map(([id, f]) => {
+    const after = Y.previewDrill(g, s, id);
+    return `<div class="row"><div class="grow"><b>${esc(f.name)}</b><span>${esc(f.look)} ${esc(f.field)} Now ${esc(statLine(s.s))}. After ${esc(statLine(after))}. Cost ${f.cost} silver.</span></div>
+    <button class="cost" data-form="${id}" ${g.silver < f.cost ? 'disabled' : ''}>${f.cost}</button></div>`;
+  }).join('');
+}
+
 function openUnit(s) {
   const g = G;
   const draw = () => {
     if (s.dead) return closeSheet();
     const u = s.def, st = s.s, a = st.attack;
     const name = g.mode.unitNames?.[s.unit] || u.name;
-    const ups = (u.upgrades || []).map((id) => {
+    const drill = DATA.DRILL[s.unit];
+    const next = drill ? Y.nextDrill(g, s) : null;
+    const ups = drill ? drillBlock(g, s, next) : (u.upgrades || []).map((id) => {
       const up = DATA.UPGRADES[id], lv = s.upgrades[id] || 0, maxed = lv >= up.max, c = up.cost[lv];
       return `<div class="row"><div class="grow"><b>${esc(up.name)} ${up.max > 1 ? `<small>${lv}/${up.max}</small>` : ''}</b><span>${esc(up.blurb)}</span></div>
         <button class="cost ${maxed ? 'owned' : ''}" data-up="${id}" ${!maxed && g.silver < c ? 'disabled' : ''}>${maxed ? 'Done' : c}</button></div>`;
@@ -434,7 +458,9 @@ function openUnit(s) {
     }).join('');
     const range = a ? (a.kind === 'bow' ? Y.structRange(g, s) : a.range).toFixed(1) : '–';
     const status = [];
-    if (s.name) status.push(`<b>${esc(s.name)}</b> · ${RANK_NAMES[s.rank || 0]}${s.xp ? ` (${s.xp} kills)` : ''}`);
+    if (s.name) status.push(`<b>${esc(s.name)}</b> · ${RANK_NAMES[s.rank || 0]}${s.xp ? ` (${s.xp} kills)` : ''}${s.form ? ` · ${esc(DATA.DRILL[s.unit].forms[s.form].name)}` : s.drill ? ` · drill ${s.drill}` : ''}`);
+    if (s.campaign) status.push('This company follows the campaign.');
+    if (s.record?.length) status.push(s.record.slice(-4).map((r) => `${esc(r.battle)}: ${r.result}, ${r.kills} kills`).join('<br>'));
     if (s.morale != null) status.push(`Nerve ${Math.round(s.morale * 100)}%${s.state && s.state !== 'steady' ? ` · <b>${s.state}</b>` : ''}`);
     if (s.quiver != null) status.push(`Quivers ${Math.floor(s.quiver)}/${quiverCap(g, s)}${s.runner ? ' · page on the way' : ''}`);
     if (s.fatigue) status.push(`Tired ${Math.round(s.fatigue * 100)}%`);
@@ -454,6 +480,8 @@ function openUnit(s) {
   R.ui.select = s;
   function wire(root) {
     root.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => { if (Y.upgradeStruct(g, s, b.dataset.up)) rerender(); }));
+    root.querySelector('[data-drill]')?.addEventListener('click', () => { if (Y.buyDrill(g, s)) rerender(); });
+    root.querySelectorAll('[data-form]').forEach((b) => (b.onclick = () => { if (Y.buyDrill(g, s, b.dataset.form)) rerender(); }));
     root.querySelectorAll('[data-arrow]').forEach((b) => (b.onclick = () => { if (Y.setArrow(g, s, b.dataset.arrow)) rerender(); else toast('Unlock it at the Council of War'); }));
     root.querySelector('[data-sell]')?.addEventListener('click', () => { const r2 = Y.sellStruct(g, s); toast(`Sold for ${r2}`); closeSheet(); });
     root.querySelector('[data-card]')?.addEventListener('click', (e) => showCard(e.target.dataset.card));
@@ -593,11 +621,13 @@ function showOver({ result, card }) {
   const g = G;
   const won = result === 'victory';
   if (won) { const d = save.get('won', {}); d[g.modeId] = true; save.set('won', d); }
+  if (g.companyCarry) save.set('company', { unit: g.companyCarry.unit, name: g.companyCarry.name, drill: g.companyCarry.drill, form: g.companyCarry.form, record: g.companyCarry.record, xp: g.companyCarry.xp, rank: g.companyCarry.rank });
   if (g.mode.endless) { const best = save.get('bestEndless', 0); if (g.waveIndex + 1 > best) save.set('bestEndless', g.waveIndex + 1); }
   closeSheet();
   const el = h(`<div class="over">${gilt}${painting(won ? 'crown' : 'spawn')}${fillet}
     <h2>${won ? 'Victory' : g.mode.endless ? 'The line breaks' : 'Defeat'}</h2>
     <p>${won ? esc(g.mode.name) + ' is won.' : g.mode.endless ? `You held for ${g.waveIndex} waves. Best: ${save.get('bestEndless', 0)}.` : 'The line could not hold.'}</p>
+    ${g.companyCarry?.name ? `<p class="status"><b>${esc(g.companyCarry.name)}</b> marches on. ${esc((g.companyCarry.record || []).slice(-1).map((r) => `${r.battle}: ${r.result}, ${r.kills} kills`).join(''))}</p>` : ''}
     <div class="stats"><div><b>${g.stats.arrows.toLocaleString()}</b>arrows loosed</div><div><b>${g.stats.kills}</b>enemies felled</div><div><b>${g.stats.volleys}</b>volleys</div></div>
     ${card ? '<button class="btn blue small" data-card>What really happened</button>' : ''}
     <button class="btn red small" data-again>${won ? 'Play again' : 'Try again'}</button>
