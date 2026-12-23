@@ -114,6 +114,7 @@ export function runnersTick(g, dt) {
       const cap = quiverCap(g, s);
       if (s.quiver > cap * Q.callAt || s.runner || g.arrows <= 0) continue;
       const src = nearestDepot(g, s);
+      if (g.runners.some((r) => !r.done && !r.back && dist2(r.x, r.y, src.x, src.y) < 0.8)) continue;
       const carry = Math.min(g.arrows, Math.max(Q.bundle, Math.round(cap * 0.6)));
       g.arrows -= carry;
       const r = { id: s.id + ':' + g.t.toFixed(2), x: src.x, y: src.y, to: s, carry, speed: Q.runnerSpeed, hp: Q.runnerHp, back: false };

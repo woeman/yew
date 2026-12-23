@@ -12,7 +12,7 @@ export const UNITS = {
   archers: {
     name: 'Archers', short: 'Archers', side: 'english', cost: 50, hp: 120, armour: 0.1,
     men: 6, solid: true, pathCost: 8, place: 'build', mobile: true, march: 1.3,
-    attack: { kind: 'bow', range: 5.5, reload: 2.0, arrow: 'broadhead', spread: 0.55 },
+    attack: { kind: 'bow', range: 5.5, reload: 2.0, arrow: 'broadhead', spread: 0.55, vsHorse: 0.82 },
     arrowTypes: ['broadhead', 'bodkin', 'fire'],
     upgrades: ['draw', 'heavyBows', 'jacks', 'veteran', 'earthwork', 'daleVolley', 'longMark', 'spareStrings', 'stakeMallets'],
     tags: ['archers'], icon: 'bow',

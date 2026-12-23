@@ -30,6 +30,7 @@ function run(modeId, seed = 7) {
     if (g.pendingDecision) resolveDecision(g, g.pendingDecision.options[seed % 2].id);
     if (g.phase === 'pack') Y.packAndMarch(g);
     if (g.phase === 'build') {
+      if (g.campChoice) Y.takeCampChoice(g, ['silver', 'arrows', 'ground'][seed % 3]);
       if (g.side === 'french-attack') {
         for (const id of g.mode.sendable) while (Y.addToMuster(g, id, 1) && g.rng() < 0.7);
         while (Y.addToMuster(g, 'manAtArms', 1));

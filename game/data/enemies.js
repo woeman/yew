@@ -34,13 +34,13 @@ export const ENEMIES = {
     melee: { damage: 16, reload: 1.2 }, sprite: 'knight-foot-front', model: 'assets/models/yew-model-knight-foot.glb',
   },
   knight: {
-    name: 'Mounted knight', side: 'french', hp: 140, armour: 0.45, speed: 1.9, move: 'horse',
+    name: 'Mounted knight', side: 'french', hp: 155, armour: 0.48, speed: 2.15, move: 'horse',
     mudSens: 1.7, weight: 5, heavy: true, leak: 2, bounty: 16, size: 0.36, tags: ['horse', 'armoured'], ransom: 35, morale: 1.2,
     charge: { damage: 55 }, melee: { damage: 18, reload: 1.1 },
     sprite: 'knight-mounted-front', model: 'assets/models/yew-model-knight-mounted.glb', scale: 1.15,
   },
   flankRider: {
-    name: 'Flanking horse', side: 'french', hp: 100, armour: 0.35, speed: 2.1, move: 'horse',
+    name: 'Flanking horse', side: 'french', hp: 115, armour: 0.38, speed: 2.3, move: 'horse',
     behaviour: 'hunt', mudSens: 1.5, weight: 4, leak: 1, bounty: 14, size: 0.34, tags: ['horse'],
     charge: { damage: 50 }, melee: { damage: 14, reload: 1 },
     sprite: 'knight-mounted-front', scale: 1.05, card: 'cavalry-wings',
@@ -99,7 +99,7 @@ export const ENEMIES = {
     card: 'shrewsbury-archery',
   },
   lombardHorse: {
-    name: 'Lombard heavy horse', side: 'french', hp: 170, armour: 0.55, speed: 1.75, move: 'horse',
+    name: 'Lombard heavy horse', side: 'french', hp: 185, armour: 0.55, speed: 2.0, move: 'horse',
     mudSens: 1.6, weight: 6, heavy: true, leak: 2, bounty: 20, size: 0.38, tags: ['horse', 'armoured'], ransom: 40, morale: 1.15,
     charge: { damage: 62 }, melee: { damage: 18, reload: 1.1 },
     sprite: 'knight-mounted-front', scale: 1.2, card: 'verneuil-lombards',
@@ -111,7 +111,7 @@ export const ENEMIES = {
     card: 'verneuil-scots',
   },
   frenchVanguard: {
-    name: 'French vanguard rider', side: 'french', hp: 110, armour: 0.38, speed: 1.85, move: 'horse',
+    name: 'French vanguard rider', side: 'french', hp: 125, armour: 0.4, speed: 2.1, move: 'horse',
     mudSens: 1.4, weight: 4, leak: 2, bounty: 16, size: 0.35, tags: ['horse', 'armoured'], ransom: 30, morale: 1.15,
     charge: { damage: 58 }, melee: { damage: 16, reload: 1 },
     sprite: 'knight-mounted-front', tint: '#1d2f5c', scale: 1.08, card: 'patay-charge',

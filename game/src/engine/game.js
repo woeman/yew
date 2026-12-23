@@ -24,6 +24,7 @@ export function createGame(D, modeId, opts = {}) {
     stats: { arrows: 0, hits: 0, kills: 0, leaks: 0, volleys: 0, missesThisWave: 0 },
     listeners: {},
     runners: [], prisoners: [], ransomPaid: 0, decisions: [], pendingDecision: null, light: 1, frenchPlan: null,
+    campChoice: null, freeWorks: 0,
   };
   g.side = mode.side || 'english';
   g.infiniteArrows = !!mode.infiniteArrows;
@@ -134,6 +135,10 @@ export function unitCost(g, id) {
   const d = unitDef(g, id);
   return g.mode.costs?.[id] ?? d.cost ?? 0;
 }
+export function placeCost(g, id) {
+  if (g.freeWorks > 0 && (id === 'stakes' || id === 'ditch') && !g.reserve.some((r) => r.unit === id)) return 0;
+  return unitCost(g, id);
+}
 
 export function canPlace(g, unitId, tx, ty, opts = {}) {
   const d = unitDef(g, unitId);
@@ -147,7 +152,7 @@ export function canPlace(g, unitId, tx, ty, opts = {}) {
   if (place === 'build' && !t.build) return { ok: false, why: `Cannot build on ${t.name.toLowerCase()}` };
   if (place === 'walk' && !t.walk) return { ok: false, why: `Must go on open ground` };
   for (const e of g.enemies) if (tileAt(g, e.x, e.y) === i) return { ok: false, why: 'Enemy there' };
-  if (!opts.free && !reserveFor(g, unitId) && g.silver < unitCost(g, unitId)) return { ok: false, why: 'Not enough silver' };
+  if (!opts.free && !reserveFor(g, unitId) && g.silver < placeCost(g, unitId)) return { ok: false, why: 'Not enough silver' };
   return { ok: true };
 }
 
@@ -158,26 +163,88 @@ export function placeStruct(g, unitId, tx, ty, opts = {}) {
   if (!chk.ok) return null;
   const d = unitDef(g, unitId);
   let from = null;
+  const paid = opts.free ? 0 : placeCost(g, unitId);
   if (!opts.free) {
     from = reserveFor(g, unitId);
     if (from) g.reserve.splice(g.reserve.indexOf(from), 1);
-    else g.silver -= unitCost(g, unitId);
+    else g.silver -= paid;
   }
   const i = idx(g, tx, ty);
   const s = {
     id: NEXT_ID++, unit: unitId, def: d, i, x: tx + 0.5, y: ty + 0.5,
     side: opts.side || 'player', upgrades: { ...(from?.upgrades || {}) }, arrow: from?.arrow || d.attack?.arrow,
-    cd: g.rng() * 1.5, spent: from ? 0 : unitCost(g, unitId), dead: false, hitFlash: 0, target: null,
+    cd: g.rng() * 1.5, spent: from ? 0 : paid, dead: false, hitFlash: 0, target: null,
     morale: d.men ? 1 : null, name: from?.name, xp: from?.xp || 0, rank: from?.rank || 0,
+    drill: from?.drill || 0, form: from?.form || null, record: from?.record ? [...from.record] : null,
+    campaign: !!from?.campaign,
   };
   refreshStats(g, s);
   s.hp = s.s.hp * (from?.hpRatio ?? 1);
   S.initQuiver(g, s);
   S.nameCompany(g, s);
+  claimCompany(g, s, opts);
   g.structs.push(s); g.sAt[i] = s;
+  if (!opts.free && g.phase === 'build') g.lastPlace = { s, fromReserve: !!from, silver: from ? 0 : paid };
+  if (!opts.free && !from && paid === 0 && (unitId === 'stakes' || unitId === 'ditch')) g.freeWorks--;
   invalidateFields(g);
   emit(g, 'placed', s);
   return s;
+}
+
+// Full-value undo of the last placement, only while the player is still preparing.
+export function undoPlace(g) {
+  const last = g.lastPlace;
+  if (!last || g.phase !== 'build' || last.s.dead) return false;
+  const s = last.s;
+  if (last.fromReserve) g.reserve.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, drill: s.drill, form: s.form, record: s.record, campaign: s.campaign, hpRatio: s.s.hp ? s.hp / s.s.hp : 1 });
+  else {
+    g.silver += last.silver;
+    if (last.silver === 0 && (s.unit === 'stakes' || s.unit === 'ditch') && g.campTaken === 'ground') g.freeWorks++;
+  }
+  if (s.campaign && g.companyCarry) g.companyCarry.used = false;
+  removeStruct(g, s);
+  g.lastPlace = null;
+  emit(g, 'undone', s);
+  return true;
+}
+
+function claimCompany(g, s, opts) {
+  if (opts.free || s.ai || s.side !== 'player' || !g.D.DRILL?.[s.unit]) return;
+  const carry = g.companyCarry;
+  if (carry && !carry.used && s.unit === carry.unit) {
+    s.name = carry.name;
+    s.drill = carry.drill || 0;
+    s.form = carry.form || null;
+    s.record = [...(carry.record || [])];
+    s.xp = carry.xp || 0;
+    s.rank = carry.rank || 0;
+    s.campaign = true;
+    carry.used = true;
+    refreshStats(g, s);
+    s.hp = s.s.hp;
+    S.initQuiver(g, s);
+    return;
+  }
+  if (!carry && !g.structs.some((o) => o.campaign)) {
+    s.campaign = true;
+    s.record = s.record || [];
+  }
+}
+
+export function previewDrill(g, s, formId = null) {
+  const next = nextDrill(g, s);
+  if (!next) return null;
+  const drill = formId ? s.drill : (next.kind === 'rank' ? (s.drill || 0) + 1 : s.drill);
+  const form = formId || s.form;
+  const base = deepClone(s.def);
+  for (const [up, lv] of Object.entries(s.upgrades)) {
+    const u = g.D.UPGRADES[up];
+    if (u && lv > 0) applyEffects(base, u.effects, lv);
+  }
+  const spec = g.D.DRILL[s.unit];
+  for (let i = 0; i < (drill || 0); i++) if (spec.ranks[i]) applyEffects(base, spec.ranks[i].effects);
+  if (form && spec.forms[form]) applyEffects(base, spec.forms[form].effects);
+  return base;
 }
 
 export function refreshStats(g, s) {
@@ -186,12 +253,53 @@ export function refreshStats(g, s) {
     const u = g.D.UPGRADES[up];
     if (u && lv > 0) applyEffects(base, u.effects, lv);
   }
+  const drill = g.D.DRILL?.[s.unit];
+  if (drill) {
+    for (let i = 0; i < (s.drill || 0); i++) if (drill.ranks[i]) applyEffects(base, drill.ranks[i].effects);
+    if (s.form && drill.forms[s.form]) applyEffects(base, drill.forms[s.form].effects);
+  }
   for (const did of g.doctrine) {
     const eff = g.D.DOCTRINE[did]?.unitEffects?.[s.unit];
     if (eff) applyEffects(base, eff);
   }
   const old = s.s; s.s = base;
   if (old && old.hp && s.hp != null) s.hp = Math.min(base.hp, s.hp * (base.hp / old.hp));
+}
+
+export function nextDrill(g, s) {
+  const drill = g.D.DRILL?.[s.unit];
+  if (!drill || s.form) return null;
+  const rank = s.drill || 0;
+  if (rank < drill.ranks.length) return { kind: 'rank', ...drill.ranks[rank] };
+  return { kind: 'form', forms: drill.forms };
+}
+
+export function buyDrill(g, s, formId = null) {
+  const drill = g.D.DRILL?.[s.unit];
+  if (!drill || s.dead || s.ai) return false;
+  if (!s.form && (s.drill || 0) < drill.ranks.length) {
+    if (formId) return false;
+    const rank = drill.ranks[s.drill || 0];
+    if (g.silver < rank.cost) return false;
+    g.silver -= rank.cost; s.spent += rank.cost;
+    s.drill = (s.drill || 0) + 1;
+    const ratio = s.hp / s.s.hp;
+    refreshStats(g, s);
+    s.hp = s.s.hp * ratio;
+    if (s.s.attack?.kind === 'bow') s.quiver = Math.min(S.quiverCap(g, s), (s.quiver || 0) + g.D.RULES.quiver.perMan);
+    emit(g, 'drilled', { s, rank: s.drill });
+    return true;
+  }
+  const form = drill.forms[formId];
+  if (!form || s.form || (s.drill || 0) < drill.ranks.length) return false;
+  if (g.silver < form.cost) return false;
+  g.silver -= form.cost; s.spent += form.cost;
+  s.form = formId;
+  const ratio = s.hp / s.s.hp;
+  refreshStats(g, s);
+  s.hp = s.s.hp * ratio;
+  emit(g, 'formed', { s, form: formId });
+  return true;
 }
 
 export function upgradeStruct(g, s, upId) {
@@ -270,6 +378,7 @@ export function spawnEnemy(g, id, kind = 'main', at = null) {
     lane: g.rng.range(-0.3, 0.3), cd: 0, shootCd: g.rng.range(0.5, 2), burn: null, charged: false,
     dead: false, bogged: false, standing: 0, hitFlash: 0, vx: 0, vy: 0, face: 1, step: g.rng() * 10,
     morale: S.enemyMoraleStart(g, d), routing: false, spawnTile: ti,
+    raid: kind === 'rear',
   };
   e.moraleMax = e.morale;
   g.enemies.push(e);
@@ -289,7 +398,16 @@ export function damageEnemy(g, e, amount, arrow = null, fromPlayer = true, src =
   if (arrow?.speed) e.morale -= g.D.RULES.morale.hitShock;
   let mul = 1;
   if (arrow?.vs) for (const tag of e.def.tags || []) if (arrow.vs[tag]) mul *= arrow.vs[tag];
-  const arm = clamp(enemyArmour(g, e) - (arrow?.pierce || 0), 0, 0.92);
+  if (e.move === 'horse' && src?.s?.attack?.vsHorse) mul *= src.s.attack.vsHorse;
+  const form = src && src.form && g.D.DRILL?.[src.unit]?.forms?.[src.form];
+  if (form) {
+    if (e.def.tags?.includes('armoured') && form.vsArmour) mul *= form.vsArmour;
+    if (e.move === 'horse' && form.vsHorse) mul *= form.vsHorse;
+    if (e.move !== 'horse' && form.vsFoot) mul *= form.vsFoot;
+    if (e.move === 'horse' && form.horseShock) e.morale -= form.horseShock;
+    if (e.move !== 'horse' && form.footShock) e.morale -= form.footShock;
+  }
+  const arm = clamp(enemyArmour(g, e) - (arrow?.pierce || 0) - (form?.pierce || 0), 0, 0.92);
   e.hp -= amount * mul * (1 - arm);
   e.hitFlash = 0.12;
   if (e.hp <= 0) { if (fromPlayer && S.tryCapture(g, e)) return; killEnemy(g, e, fromPlayer, src); }
@@ -306,6 +424,16 @@ function killEnemy(g, e, byPlayer = true, src = null) {
   }
   g.decals.push({ kind: 'body', x: e.x, y: e.y, type: e.type, rot: g.rng.range(-1, 1) });
   emit(g, 'killed', e);
+}
+
+function raidBaggage(g, e) {
+  e.dead = true;
+  const cart = g.structs.find((s) => s.unit === 'cart' && !s.dead);
+  if (cart) damageStruct(g, cart, 28);
+  const stolen = Math.min(g.arrows, 35);
+  g.arrows -= stolen;
+  emit(g, 'toast', stolen ? `Raiders reach the baggage and take ${stolen} arrows` : 'Raiders reach the baggage');
+  emit(g, 'raid', e);
 }
 
 function leak(g, e) {
@@ -377,23 +505,63 @@ function landShot(g, sh) {
 export function volleyReady(g) { return g.volley.cd <= 0; }
 export function volleyCooldown(g) { return g.flags.has('bigVolley') ? 11 : 16; }
 
-export function callVolley(g, x, y) {
-  if (!volleyReady(g) || g.phase !== 'wave') return 0;
+export function volleyPlan(g, x, y) {
   const per = g.flags.has('bigVolley') ? 3 : 2;
   const bursts = g.flags.has('rolling') ? 3 : 1;
-  // the volley walks toward the enemy: direction to the nearest spawn
   const sp = (g.spawns.main || [0])[0];
   let dx = (sp % g.W) + 0.5 - x, dy = ((sp / g.W) | 0) + 0.5 - y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-  let n = 0;
+  const companies = [];
+  let n = 0, dry = 0, far = 0, held = 0;
   for (const s of g.structs) {
-    if (s.ai || s.s.attack?.kind !== 'bow') continue;
+    if (s.ai || s.dead || s.s.attack?.kind !== 'bow') continue;
     const r = structRange(g, s) * 1.2;
+    let reach = false;
+    for (let b = 0; b < bursts; b++) {
+      const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
+      if (dist2(s.x, s.y, px, py) <= r * r) reach = true;
+    }
+    if (!reach) { far++; continue; }
+    if (s.broken || s.moving) { held++; continue; }
+    const quiver = s.quiver ?? 0;
+    if (!g.infiniteArrows && quiver < 1) { dry++; companies.push({ s, n: 0, dry: true }); continue; }
+    const men = liveMen(s);
+    let shots = 0;
     for (let b = 0; b < bursts; b++) {
       const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
       if (dist2(s.x, s.y, px, py) > r * r) continue;
-      if (s.broken || s.moving) continue;
+      shots += Math.floor(men * per / bursts + (bursts > 1 ? 1 : 0));
+    }
+    const can = g.infiniteArrows ? shots : Math.min(shots, Math.floor(quiver));
+    n += can;
+    companies.push({ s, n: can, dry: false });
+  }
+  let why = '';
+  if (!n) {
+    if (dry && !companies.some((c) => c.n)) why = dry === 1 ? 'That company has no arrows left' : 'The companies in reach have empty quivers';
+    else if (held) why = 'Those companies are moving or broken';
+    else why = 'No archers in range of that spot';
+  }
+  return { n, companies, why, dry, far, held, reachMul: 1.2 };
+}
+
+export function callVolley(g, x, y) {
+  if (!volleyReady(g) || g.phase !== 'wave') return 0;
+  const plan = volleyPlan(g, x, y);
+  if (!plan.n) { g.volleyWhy = plan.why; return 0; }
+  const per = g.flags.has('bigVolley') ? 3 : 2;
+  const bursts = g.flags.has('rolling') ? 3 : 1;
+  const sp = (g.spawns.main || [0])[0];
+  let dx = (sp % g.W) + 0.5 - x, dy = ((sp / g.W) | 0) + 0.5 - y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  let n = 0;
+  for (const c of plan.companies) {
+    const s = c.s;
+    if (!c.n) continue;
+    const r = structRange(g, s) * 1.2;
+    S.loosed(g, s);
+    for (let b = 0; b < bursts; b++) {
+      const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
+      if (dist2(s.x, s.y, px, py) > r * r) continue;
       const men = liveMen(s);
-      S.loosed(g, s);
       for (let k = 0; k < men * per / bursts + (bursts > 1 ? 1 : 0); k++) {
         if (!S.takeFromQuiver(g, s, s.arrow)) break;
         const [ox, oy] = g.rng.disc(1.1);
@@ -402,7 +570,7 @@ export function callVolley(g, x, y) {
       }
     }
   }
-  if (n) { g.volley.cd = volleyCooldown(g); g.stats.volleys++; emit(g, 'volley', { x, y, n }); }
+  if (n) { g.volley.cd = volleyCooldown(g); g.stats.volleys++; g.volleyWhy = ''; emit(g, 'volley', { x, y, n }); }
   return n;
 }
 
@@ -527,8 +695,39 @@ function damageHero(g, amount, pierce = 0) {
 }
 
 // ---------------------------------------------------------------- waves
+function offerCampChoice(g) {
+  if (g.mode.sandbox || g.side === 'french-attack' || g.mode.french) return;
+  const n = g.waveIndex + 1;
+  const silver = 24 + n * 3;
+  const arrows = 90 + n * 12;
+  g.campChoice = {
+    title: 'Between the attacks',
+    body: 'The next companies are already forming. Take one thing. The other two stay as they are.',
+    options: [
+      { id: 'silver', label: 'Silver', note: `${silver} silver. No extra arrows, and no free ground.` },
+      { id: 'arrows', label: 'Arrows', note: `${arrows} arrows. No silver, and no free ground.` },
+      { id: 'ground', label: 'Ground', note: 'Two stakes or ditches may be placed without silver. No extra silver and no extra arrows.' },
+    ],
+    silver, arrows,
+  };
+  emit(g, 'camp', g.campChoice);
+}
+
+export function takeCampChoice(g, id) {
+  const c = g.campChoice;
+  if (!c || g.phase !== 'build') return false;
+  if (id === 'silver') g.silver += c.silver;
+  else if (id === 'arrows') g.arrows += c.arrows;
+  else if (id === 'ground') { g.freeWorks = (g.freeWorks || 0) + 2; g.campTaken = 'ground'; }
+  else return false;
+  g.campChoice = null;
+  emit(g, 'camp-taken', { id });
+  return true;
+}
+
 export function startWave(g) {
   if (g.phase !== 'build') return false;
+  if (g.campChoice) return false;
   const n = g.waveIndex + 1;
   let w = getWave(g, n);
   if (!w) return false;
@@ -540,14 +739,19 @@ export function startWave(g) {
     g.through = 0;
   }
   w = S.frenchCouncil(g, w);
-  g.waveIndex = n; g.waveT = 0; g.phase = 'wave'; g.stats.missesThisWave = 0; g.crisisRaised = false;
+  g.waveIndex = n; g.waveT = 0; g.phase = 'wave'; g.stats.missesThisWave = 0; g.crisisRaised = false; g.raidHorn = false; g.routT = 0; g.lastPlace = null;
   g.currentWave = w;
   if (w.weather) setWeather(g, w.weather);
   g.nextWaveHpMul = w.hpMul || 1;
   g.spawnQueue = [];
   for (const gr of w.groups) {
     const o = Array.isArray(gr) ? { enemy: gr[0], count: gr[1], every: gr[2], at: gr[3], spawn: gr[4] } : gr;
-    for (let i = 0; i < o.count; i++) g.spawnQueue.push({ at: (o.at || 0) + i * (o.every ?? 0.8), enemy: o.enemy, spawn: o.spawn || 'main' });
+    const pace = g.mode.pace || 1;
+    for (let i = 0; i < o.count; i++) g.spawnQueue.push({ at: ((o.at || 0) + i * (o.every ?? 0.8)) * pace, enemy: o.enemy, spawn: o.spawn || 'main' });
+  }
+  if (g.mode.echo) {
+    const later = g.spawnQueue.filter((_, i) => i % 2 === 0).map((s) => ({ ...s, at: s.at + g.mode.echo }));
+    g.spawnQueue.push(...later);
   }
   g.spawnQueue.sort((a, b) => a.at - b.at);
   g.timedEvents = [...(w.events || []), ...(g.mode.waveEvents || [])].map((e) => ({ ...e, next: e.at ?? e.every ?? 0 }));
@@ -587,11 +791,17 @@ function waveCleared(g) {
   }
   g.phase = 'build';
   prepareNextWave(g);
+  offerCampChoice(g);
   emit(g, 'phase', g.phase);
 }
 
 function endGame(g, result) {
   g.phase = 'over'; g.result = result;
+  const named = g.structs.find((s) => s.campaign && s.name);
+  if (named) {
+    named.record = [...(named.record || []), { battle: g.mode.name, result, kills: named.xp || 0, wave: g.waveIndex + 1, form: named.form, drill: named.drill || 0 }];
+    g.companyCarry = { unit: named.unit, name: named.name, drill: named.drill, form: named.form, record: named.record, xp: named.xp, rank: named.rank };
+  }
   const card = result === 'victory' ? g.mode.outro : null;
   emit(g, 'over', { result, card });
 }
@@ -614,7 +824,7 @@ export function packAndMarch(g, choice = null) {
     if (s.unit === 'stakes') { if (stakes++ >= capacity.stakes) continue; }
     else if (s.unit === 'cart') { if (wagons++ >= capacity.wagons) continue; }
     else if (s.unit === 'ditch') continue;
-    carry.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, hpRatio: s.s.hp ? Math.min(1, s.hp / s.s.hp + 0.3) : 1 });
+    carry.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, drill: s.drill, form: s.form, record: s.record, campaign: s.campaign, hpRatio: s.s.hp ? Math.min(1, s.hp / s.s.hp + 0.3) : 1 });
   }
   g.reserve = carry;
   if (g.rations != null) { g.rations = Math.max(0, g.rations - (currentStage(g).days || 3)); }
@@ -636,9 +846,14 @@ export function addToMuster(g, id, n = 1) {
 // ---------------------------------------------------------------- the tick
 export function update(g, dtReal) {
   if (g.paused || g.phase === 'over') return;
-  const steps = Math.max(1, Math.round(g.speed));
-  const dt = Math.min(dtReal, 0.05);
-  for (let k = 0; k < steps; k++) tick(g, dt);
+  const speed = Math.max(1, Math.round(g.speed));
+  // Catch up a late frame in short steps so a slow picture does not stretch the battle.
+  let left = Math.min(Math.max(0, dtReal), 1) * speed;
+  while (left > 1e-4) {
+    const dt = Math.min(0.05, left);
+    tick(g, dt);
+    left -= dt;
+  }
 }
 
 function tick(g, dt) {
@@ -661,7 +876,10 @@ function tick(g, dt) {
     while (g.spawnQueue.length && g.spawnQueue[0].at <= g.waveT) {
       const q = g.spawnQueue.shift();
       spawnEnemy(g, q.enemy, q.spawn);
-      if (q.spawn === 'rear' && !g.crisisRaised && g.prisoners.length) { g.crisisRaised = true; S.prisonerCrisis(g); }
+      if (q.spawn === 'rear') {
+        if (!g.raidHorn) { g.raidHorn = true; emit(g, 'toast', 'A horn behind the line. Raiders are on the baggage road.'); }
+        if (!g.crisisRaised && g.prisoners.length) { g.crisisRaised = true; S.prisonerCrisis(g); }
+      }
     }
     for (const ev of g.timedEvents) {
       if (ev.next != null && g.waveT >= ev.next) {
@@ -721,6 +939,14 @@ function tick(g, dt) {
   if (g.phase === 'wave') {
     if (g.side !== 'french-attack' && g.lives <= 0) return endGame(g, 'defeat');
     if (!g.spawnQueue.length && !g.enemies.length) waveCleared(g);
+    else if (!g.spawnQueue.length && g.enemies.length && g.enemies.every((e) => e.routing) && !g.shots.length && !g.pending.length) {
+      g.routT = (g.routT || 0) + dt;
+      if (g.routT >= 2) {
+        for (const e of g.enemies) if (!e.dead && e.routing) { e.dead = true; e.fled = true; g.silver += Math.round((e.def.bounty || 0) * 0.5); emit(g, 'fled', e); }
+        g.enemies = [];
+        waveCleared(g);
+      }
+    } else g.routT = 0;
   }
 }
 
@@ -861,10 +1087,16 @@ function updateEnemies(g, dt, W, buckets) {
       for (const s of g.structs) {
         if (s.side !== 'player' || !s.s.hp || s.def.ground || !(s.s.attack || s.s.tags?.includes('wall'))) continue;
         // crossbowmen pick out the bowmen first
-        const d2v = dist2(s.x, s.y, e.x, e.y) * (d.ranged.arrow === 'bolt' && s.s.attack?.kind === 'bow' ? 0.6 : 1);
-        if (d2v < bd) { bd = d2v; tgt = s; }
+        const d2v = dist2(s.x, s.y, e.x, e.y);
+        if (d2v > rr * rr) continue;
+        // Prefer bow companies only among targets already inside true range.
+        const score = d2v * (d.ranged.arrow === 'bolt' && s.s.attack?.kind === 'bow' ? 0.6 : 1);
+        if (score < bd) { bd = score; tgt = s; }
       }
-      if (hero && dist2(hero.x, hero.y, e.x, e.y) < bd) tgt = hero;
+      if (hero) {
+        const hd = dist2(hero.x, hero.y, e.x, e.y);
+        if (hd <= rr * rr && (!tgt || hd < dist2(tgt.x, tgt.y, e.x, e.y))) tgt = hero;
+      }
       if (tgt) {
         e.standing = 0.6;
         if (e.shootCd <= 0) {
@@ -887,9 +1119,10 @@ function updateEnemies(g, dt, W, buckets) {
 
     S.enemyMoraleTick(g, e, dt);
     // pathing
-    const target = e.routing ? 'spawn' : e.behaviour === 'hunt' ? 'units' : e.behaviour === 'sap' ? 'walls' : 'goal';
+    const target = e.routing ? 'spawn' : e.raid ? 'baggage' : e.behaviour === 'hunt' ? 'units' : e.behaviour === 'sap' ? 'walls' : 'goal';
     const field = getField(g, e.move, target);
     if (e.routing && (tdef.spawn || field[ti] < 0.6)) { e.dead = true; e.fled = true; g.silver += Math.round((d.bounty || 0) * 0.5); emit(g, 'fled', e); continue; }
+    if (!e.routing && e.raid && tdef.goal) { raidBaggage(g, e); continue; }
     if (!e.routing && tdef.goal) { leak(g, e); continue; }
     const W_ = g.W, x = ti % W_, y = (ti / W_) | 0;
     let next = -1, nv = field[ti];
@@ -905,7 +1138,11 @@ function updateEnemies(g, dt, W, buckets) {
     const ahead = next >= 0 ? blocker(next) : null;
     const foe = e.routing ? null : here || ahead;
     if (foe) {
-      if (!e.charged && d.charge) { damageStruct(g, foe, d.charge.damage); e.charged = true; }
+      if (!e.charged && d.charge) {
+        const braced = foe.form && g.D.DRILL?.[foe.unit]?.forms?.[foe.form]?.chargeMul;
+        damageStruct(g, foe, d.charge.damage * (braced || 1));
+        e.charged = true;
+      }
       if (foe.s.impale && e.move === 'horse') { if (e.cd <= 0) { damageEnemy(g, e, foe.s.impale.damage, null, true, foe); S.shock(g, e.x, e.y, g.D.RULES.morale.impaleShock); damageStruct(g, foe, foe.s.impale.self); e.cd = d.melee?.reload || 1; } }
       else if (e.cd <= 0) {
         const mul = foe.def.tags?.includes('wall') ? (d.melee?.vs?.wall || 1) : 1;
@@ -954,6 +1191,6 @@ function isSolidFor(s, move) {
 // Handy for the sandbox and for ChatGPT: everything in one place.
 export const API = {
   createGame, update, startWave, placeStruct, orderMove, toggleRetinue, retinueOf, isMobile, canPlace, sellStruct, upgradeStruct, setArrow, arrowAvailable,
-  buyDoctrine, callVolley, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
-  addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit,
+  buyDoctrine, callVolley, volleyPlan, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
+  addToMuster, musterCost, structRange, unitCost, placeCost, getWave, totalWaves, on, emit, undoPlace, buyDrill, nextDrill, previewDrill, takeCampChoice,
 };
