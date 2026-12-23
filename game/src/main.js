@@ -25,6 +25,11 @@ async function boot() {
   $ui.innerHTML = '<div class="loading">Yew</div>';
   A = await loadAssets();
   R = new Renderer(canvas, A);
+  await R.initRelief(save.get('relief', true));
+  R.onFallback = () => {
+    view.cam = 'field'; view.pan = { x: 0, y: 0 };
+    if (G && view.screen === 'battle') { buildBattleUI(); toast('3D unavailable. Continuing in the painted view.'); }
+  };
   addEventListener('resize', () => { R.resize(G); render(); });
   R.resize(null);
   bindInput();
@@ -38,7 +43,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
   if (G && view.screen === 'battle') {
     if (!view.layer) Y.update(G, dt);
-    R.setCamera(G, cameraTarget(G, view.cam, R.ui.select, view.pan), dt);
+    R.setCamera(G, view.cam === 'pursuit' ? R.chase(G, view.pan) : cameraTarget(G, view.cam, R.ui.select, view.pan), dt);
     R.draw(G, dt);
     hudTick();
   }
@@ -229,6 +234,7 @@ function buildBattleUI() {
     left.append(hb);
   }
   const views = cameraViews(g);
+  if (R.use3D) views.splice(2, 0, { id: 'pursuit', name: 'Pursuit', blurb: 'Follow the advance. Drag to look around.' });
   const camName = () => views.find((v) => v.id === view.cam)?.name || 'Field';
   const cam = h(`<button class="pill cam">${icon('eye')}<span>${esc(camName())}</span></button>`); cam.querySelector('svg').style.width = '18px';
   cam.onclick = () => {
@@ -319,7 +325,7 @@ function bindInput() {
   canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), px: view.pan.x, py: view.pan.y }; });
   canvas.addEventListener('pointermove', (e) => {
     if (!down || !G || view.cam === 'field') return;
-    view.pan = { x: down.px - (e.clientX - down.x) / R.s, y: down.py - (e.clientY - down.y) / R.s };
+    view.pan = { x: down.px - (e.clientX - down.x) / R.s, y: down.py - (e.clientY - down.y) / (R.sy || R.s) };
   });
   canvas.addEventListener('pointerup', (e) => {
     if (!down || !G || view.screen !== 'battle') return;
@@ -513,11 +519,18 @@ function showMenu() {
   const showCards = save.get('cards', true);
   const el = sheet(`<h3>Paused <small>${esc(g.mode.name)}</small></h3>
     <div class="row choice" data-a="resume"><div class="grow"><b>Resume</b></div></div>
+    <div class="row choice" data-a="relief" ${R.relief ? '' : 'disabled'}><div class="grow"><b>Battlefield · ${R.use3D ? '3D' : R.relief ? 'Painted' : 'Painted (3D unavailable)'}</b><span>Switch between the 3D field and the painted fallback</span></div></div>
     <div class="row choice" data-a="cards"><div class="grow"><b>History cards: ${showCards ? 'on' : 'off'}</b><span>Show a card before each wave</span></div></div>
     <div class="row choice" data-a="tutor"><div class="grow"><b>Tutor: ${g.tutor !== false ? 'on' : 'off'}</b><span>Your second-in-command tells you what to decide</span></div></div>
     <div class="row choice" data-a="restart"><div class="grow"><b>Restart</b></div></div>
     <div class="row choice" data-a="map"><div class="grow"><b>Leave the field</b></div></div>`, (root) => {
     root.querySelector('[data-a=resume]').onclick = () => { g.paused = false; closeSheet(); };
+    root.querySelector('[data-a=relief]').onclick = () => {
+      if (!R.relief) return;
+      R.use3D = !R.use3D; save.set('relief', R.use3D);
+      R.cam = null; view.pan = { x: 0, y: 0 }; view.cam = 'field';
+      g.paused = false; closeSheet(); buildBattleUI();
+    };
     root.querySelector('[data-a=cards]').onclick = () => { save.set('cards', !showCards); g.paused = false; closeSheet(); showMenu(); };
     root.querySelector('[data-a=tutor]').onclick = () => { g.tutor = g.tutor === false; save.set('tutor', g.tutor); g.paused = false; closeSheet(); showMenu(); };
     root.querySelector('[data-a=restart]').onclick = () => startMode(g.modeId);

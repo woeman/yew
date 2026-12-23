@@ -6,6 +6,9 @@ import { structRange } from '../engine/game.js';
 import { buildTerrain, drawWallTop, loadTerrain } from './terrain.js';
 import { Atmosphere } from './atmosphere.js';
 import { drawVolley, impact, drawEffects } from './volley.js';
+import { battlefield16 } from './relief/web.js';
+import { plan16, chase16 } from './relief/scene.js';
+import { marks16 } from './relief/overlay.js';
 
 const SPRITES = ['archer-back', 'archer-front', 'billman-back', 'billman-front', 'knight-foot-front', 'knight-foot-back',
   'knight-mounted-front', 'knight-mounted-side', 'banner', 'stake-planted', 'stake'];
@@ -74,6 +77,35 @@ export class Renderer {
     this.atmosphere = new Atmosphere();
     this.time = 0;
     this.cam = null; // { x, y, s } current camera, eased toward this.camGoal
+    this.relief = null; this.use3D = false; this.k = 1; this.sy = 0; this.track = {};
+  }
+
+  async initRelief(enabled) {
+    try {
+      this.relief = await battlefield16();
+      this.use3D = !!enabled;
+    } catch (e) {
+      this.relief = null; this.use3D = false;
+      console.warn('Using painted field', e);
+    }
+  }
+
+  chase(g, pan) { return chase16(g, this.ui.select, pan, this.track); }
+
+  field16(g, dt) {
+    if (!this.use3D || !this.relief) return false;
+    const c = this.ctx;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    try {
+      if (!this.atmosphere.motion.matches && !g.paused) this.atmosphere.time += dt;
+      this.relief.paint(this, g, dt);
+      marks16(c, g, this, this.ui, this.time);
+      return true;
+    } catch (e) {
+      console.warn('Returning to painted field', e);
+      this.use3D = false; this.relief = null; this.cam = null; this.k = 1; this.sy = 0;
+      this.onFallback?.(); this.fit(g); return false;
+    }
   }
 
   resize(g) {
@@ -85,6 +117,11 @@ export class Renderer {
   }
 
   fit(g) {
+    if (this.use3D) {
+      this.setCamera(g, this.camGoal || { fit: true }, 0, !this.cam);
+      return;
+    }
+    this.sy = 0; this.k = 1;
     const availW = Math.max(1, this.w - this.pad.side * 2), availH = Math.max(1, this.h - this.pad.top - this.pad.bottom);
     this.s = Math.min(availW / g.W, availH / g.H);
     this.ox = (this.w - g.W * this.s) / 2;
@@ -97,6 +134,11 @@ export class Renderer {
   // a 3D renderer would also use pitch, height and yaw. snap = jump without easing.
   setCamera(g, target, dt, snap = false) {
     this.camGoal = target;
+    if (this.use3D) {
+      Object.assign(this, plan16(g, target, this.w, this.h, this.pad, this.cam, dt, snap));
+      return;
+    }
+    this.k = 1; this.sy = 0;
     const availW = Math.max(1, this.w - this.pad.side * 2), availH = Math.max(1, this.h - this.pad.top - this.pad.bottom);
     const fitS = Math.min(availW / g.W, availH / g.H);
     const goal = target.fit ? { x: g.W / 2, y: g.H / 2, s: fitS } : { x: target.x, y: target.y, s: Math.max(fitS, availW / target.span) };
@@ -113,8 +155,8 @@ export class Renderer {
     this.oy = this.pad.top + availH / 2 - cy * c.s;
   }
 
-  toWorld(px, py) { return { x: (px - this.ox) / this.s, y: (py - this.oy) / this.s }; }
-  toScreen(x, y) { return { x: this.ox + x * this.s, y: this.oy + y * this.s }; }
+  toWorld(px, py) { return { x: (px - this.ox) / this.s, y: (py - this.oy) / (this.sy || this.s) }; }
+  toScreen(x, y) { return { x: this.ox + x * this.s, y: this.oy + y * (this.sy || this.s) }; }
 
   // ---------------------------------------------------------------- static layers
   buildTerrain(g) {
@@ -150,18 +192,19 @@ export class Renderer {
   // ---------------------------------------------------------------- frame
   draw(g, dt) {
     this.time += dt;
+    const active = this.field16(g, dt);
     const ctx = this.ctx, s = this.s, dpr = this.dpr;
-    if (!this.terrain || this.terrainKey !== g.mapId + ':' + g.terrainVersion) { this.buildTerrain(g); this.terrainKey = g.mapId + ':' + g.terrainVersion; }
-    this.ensureDecals(g);
+    if (!active && (!this.terrain || this.terrainKey !== g.mapId + ':' + g.terrainVersion)) { this.buildTerrain(g); this.terrainKey = g.mapId + ':' + g.terrainVersion; }
+    if (!active) this.ensureDecals(g);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.save();
-    ctx.translate(this.ox, this.oy); ctx.scale(s, s);
-    this.atmosphere.ground(this, g, dt);
+    ctx.translate(this.ox, this.oy); ctx.scale(s, this.sy || s);
+    if (!active) this.atmosphere.ground(this, g, dt);
     // Keep order cues and volleys inside the map even at the widest zoom.
     ctx.beginPath(); ctx.rect(0, 0, g.W, g.H); ctx.clip();
-    if (this.decalN) ctx.drawImage(this.decalC, 0, 0, g.W, g.H);
+    if (!active && this.decalN) ctx.drawImage(this.decalC, 0, 0, g.W, g.H);
     // ground structures (ditches)
-    for (const st of g.structs) if (st.def.ground) drawDitch(ctx, st, g);
+    if (!active) for (const st of g.structs) if (st.def.ground) drawDitch(ctx, st, g);
     // placement grid (only while placing)
     if (this.ui.placing) this.drawGrid(g);
     // range ring for the selected unit
@@ -182,6 +225,7 @@ export class Renderer {
     }
 
     // depth-sorted actors
+    if (!active) {
     const actors = [];
     for (const st of g.structs) if (!st.def.ground) actors.push([st.y, 0, st]);
     for (const e of g.enemies) actors.push([e.y, 1, e]);
@@ -209,17 +253,18 @@ export class Renderer {
       }
       ctx.restore();
     }
+    }
     // selection corners
     if (sel && !sel.dead) corners(ctx, sel.x - 0.5, sel.y - 0.5, 1, 1);
 
-    drawEffects(ctx, g, this.atmosphere);
-    drawVolley(ctx, g, this.atmosphere);
+    if (!active) drawEffects(ctx, g, this.atmosphere);
+    if (!active) drawVolley(ctx, g, this.atmosphere);
     // volley aim
     if (this.ui.aim) { ctx.strokeStyle = 'rgba(160,30,30,0.9)'; ctx.lineWidth = 0.05; ctx.setLineDash([0.15, 0.1]); ctx.strokeRect(0.05, 0.05, g.W - 0.1, g.H - 0.1); ctx.setLineDash([]); }
     if (this.ui.focus) { const f = this.ui.focus; f.t -= dt; if (f.t > 0) { const a = Math.min(1, f.t) * (0.6 + 0.4 * Math.sin(this.time * 6)); ring(ctx, f.x, f.y, 0.7, `rgba(240,200,90,${a})`); ring(ctx, f.x, f.y, 1.1, `rgba(240,200,90,${a * 0.5})`); } else this.ui.focus = null; }
     if (this.ui.ping) { const p = this.ui.ping; p.t -= dt; if (p.t > 0) ring(ctx, p.x, p.y, 1.1 + (0.6 - p.t), `rgba(${p.color || '200,40,40'},${p.t * 1.5})`); else this.ui.ping = null; }
     ctx.restore();
-    this.atmosphere.weather(this, g, dt);
+    if (!active) this.atmosphere.weather(this, g, dt);
   }
 
   drawRunner(ctx, g, r) {
