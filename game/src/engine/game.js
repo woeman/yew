@@ -175,9 +175,23 @@ export function placeStruct(g, unitId, tx, ty, opts = {}) {
   S.initQuiver(g, s);
   S.nameCompany(g, s);
   g.structs.push(s); g.sAt[i] = s;
+  if (!opts.free && g.phase === 'build') g.lastPlace = { s, fromReserve: !!from, silver: from ? 0 : unitCost(g, unitId) };
   invalidateFields(g);
   emit(g, 'placed', s);
   return s;
+}
+
+// Full-value undo of the last placement, only while the player is still preparing.
+export function undoPlace(g) {
+  const last = g.lastPlace;
+  if (!last || g.phase !== 'build' || last.s.dead) return false;
+  const s = last.s;
+  if (last.fromReserve) g.reserve.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, hpRatio: s.s.hp ? s.hp / s.s.hp : 1 });
+  else g.silver += last.silver;
+  removeStruct(g, s);
+  g.lastPlace = null;
+  emit(g, 'undone', s);
+  return true;
 }
 
 export function refreshStats(g, s) {
@@ -270,6 +284,7 @@ export function spawnEnemy(g, id, kind = 'main', at = null) {
     lane: g.rng.range(-0.3, 0.3), cd: 0, shootCd: g.rng.range(0.5, 2), burn: null, charged: false,
     dead: false, bogged: false, standing: 0, hitFlash: 0, vx: 0, vy: 0, face: 1, step: g.rng() * 10,
     morale: S.enemyMoraleStart(g, d), routing: false, spawnTile: ti,
+    raid: kind === 'rear',
   };
   e.moraleMax = e.morale;
   g.enemies.push(e);
@@ -306,6 +321,16 @@ function killEnemy(g, e, byPlayer = true, src = null) {
   }
   g.decals.push({ kind: 'body', x: e.x, y: e.y, type: e.type, rot: g.rng.range(-1, 1) });
   emit(g, 'killed', e);
+}
+
+function raidBaggage(g, e) {
+  e.dead = true;
+  const cart = g.structs.find((s) => s.unit === 'cart' && !s.dead);
+  if (cart) damageStruct(g, cart, 28);
+  const stolen = Math.min(g.arrows, 35);
+  g.arrows -= stolen;
+  emit(g, 'toast', stolen ? `Raiders reach the baggage and take ${stolen} arrows` : 'Raiders reach the baggage');
+  emit(g, 'raid', e);
 }
 
 function leak(g, e) {
@@ -377,23 +402,63 @@ function landShot(g, sh) {
 export function volleyReady(g) { return g.volley.cd <= 0; }
 export function volleyCooldown(g) { return g.flags.has('bigVolley') ? 11 : 16; }
 
-export function callVolley(g, x, y) {
-  if (!volleyReady(g) || g.phase !== 'wave') return 0;
+export function volleyPlan(g, x, y) {
   const per = g.flags.has('bigVolley') ? 3 : 2;
   const bursts = g.flags.has('rolling') ? 3 : 1;
-  // the volley walks toward the enemy: direction to the nearest spawn
   const sp = (g.spawns.main || [0])[0];
   let dx = (sp % g.W) + 0.5 - x, dy = ((sp / g.W) | 0) + 0.5 - y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
-  let n = 0;
+  const companies = [];
+  let n = 0, dry = 0, far = 0, held = 0;
   for (const s of g.structs) {
-    if (s.ai || s.s.attack?.kind !== 'bow') continue;
+    if (s.ai || s.dead || s.s.attack?.kind !== 'bow') continue;
     const r = structRange(g, s) * 1.2;
+    let reach = false;
+    for (let b = 0; b < bursts; b++) {
+      const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
+      if (dist2(s.x, s.y, px, py) <= r * r) reach = true;
+    }
+    if (!reach) { far++; continue; }
+    if (s.broken || s.moving) { held++; continue; }
+    const quiver = s.quiver ?? 0;
+    if (!g.infiniteArrows && quiver < 1) { dry++; companies.push({ s, n: 0, dry: true }); continue; }
+    const men = liveMen(s);
+    let shots = 0;
     for (let b = 0; b < bursts; b++) {
       const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
       if (dist2(s.x, s.y, px, py) > r * r) continue;
-      if (s.broken || s.moving) continue;
+      shots += Math.floor(men * per / bursts + (bursts > 1 ? 1 : 0));
+    }
+    const can = g.infiniteArrows ? shots : Math.min(shots, Math.floor(quiver));
+    n += can;
+    companies.push({ s, n: can, dry: false });
+  }
+  let why = '';
+  if (!n) {
+    if (dry && !companies.some((c) => c.n)) why = dry === 1 ? 'That company has no arrows left' : 'The companies in reach have empty quivers';
+    else if (held) why = 'Those companies are moving or broken';
+    else why = 'No archers in range of that spot';
+  }
+  return { n, companies, why, dry, far, held, reachMul: 1.2 };
+}
+
+export function callVolley(g, x, y) {
+  if (!volleyReady(g) || g.phase !== 'wave') return 0;
+  const plan = volleyPlan(g, x, y);
+  if (!plan.n) { g.volleyWhy = plan.why; return 0; }
+  const per = g.flags.has('bigVolley') ? 3 : 2;
+  const bursts = g.flags.has('rolling') ? 3 : 1;
+  const sp = (g.spawns.main || [0])[0];
+  let dx = (sp % g.W) + 0.5 - x, dy = ((sp / g.W) | 0) + 0.5 - y; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  let n = 0;
+  for (const c of plan.companies) {
+    const s = c.s;
+    if (!c.n) continue;
+    const r = structRange(g, s) * 1.2;
+    S.loosed(g, s);
+    for (let b = 0; b < bursts; b++) {
+      const px = x + dx * b * 1.3, py = y + dy * b * 1.3;
+      if (dist2(s.x, s.y, px, py) > r * r) continue;
       const men = liveMen(s);
-      S.loosed(g, s);
       for (let k = 0; k < men * per / bursts + (bursts > 1 ? 1 : 0); k++) {
         if (!S.takeFromQuiver(g, s, s.arrow)) break;
         const [ox, oy] = g.rng.disc(1.1);
@@ -402,7 +467,7 @@ export function callVolley(g, x, y) {
       }
     }
   }
-  if (n) { g.volley.cd = volleyCooldown(g); g.stats.volleys++; emit(g, 'volley', { x, y, n }); }
+  if (n) { g.volley.cd = volleyCooldown(g); g.stats.volleys++; g.volleyWhy = ''; emit(g, 'volley', { x, y, n }); }
   return n;
 }
 
@@ -540,7 +605,7 @@ export function startWave(g) {
     g.through = 0;
   }
   w = S.frenchCouncil(g, w);
-  g.waveIndex = n; g.waveT = 0; g.phase = 'wave'; g.stats.missesThisWave = 0; g.crisisRaised = false;
+  g.waveIndex = n; g.waveT = 0; g.phase = 'wave'; g.stats.missesThisWave = 0; g.crisisRaised = false; g.raidHorn = false; g.routT = 0; g.lastPlace = null;
   g.currentWave = w;
   if (w.weather) setWeather(g, w.weather);
   g.nextWaveHpMul = w.hpMul || 1;
@@ -661,7 +726,10 @@ function tick(g, dt) {
     while (g.spawnQueue.length && g.spawnQueue[0].at <= g.waveT) {
       const q = g.spawnQueue.shift();
       spawnEnemy(g, q.enemy, q.spawn);
-      if (q.spawn === 'rear' && !g.crisisRaised && g.prisoners.length) { g.crisisRaised = true; S.prisonerCrisis(g); }
+      if (q.spawn === 'rear') {
+        if (!g.raidHorn) { g.raidHorn = true; emit(g, 'toast', 'A horn behind the line. Raiders are on the baggage road.'); }
+        if (!g.crisisRaised && g.prisoners.length) { g.crisisRaised = true; S.prisonerCrisis(g); }
+      }
     }
     for (const ev of g.timedEvents) {
       if (ev.next != null && g.waveT >= ev.next) {
@@ -721,6 +789,14 @@ function tick(g, dt) {
   if (g.phase === 'wave') {
     if (g.side !== 'french-attack' && g.lives <= 0) return endGame(g, 'defeat');
     if (!g.spawnQueue.length && !g.enemies.length) waveCleared(g);
+    else if (!g.spawnQueue.length && g.enemies.length && g.enemies.every((e) => e.routing) && !g.shots.length && !g.pending.length) {
+      g.routT = (g.routT || 0) + dt;
+      if (g.routT >= 2) {
+        for (const e of g.enemies) if (!e.dead && e.routing) { e.dead = true; e.fled = true; g.silver += Math.round((e.def.bounty || 0) * 0.5); emit(g, 'fled', e); }
+        g.enemies = [];
+        waveCleared(g);
+      }
+    } else g.routT = 0;
   }
 }
 
@@ -861,10 +937,16 @@ function updateEnemies(g, dt, W, buckets) {
       for (const s of g.structs) {
         if (s.side !== 'player' || !s.s.hp || s.def.ground || !(s.s.attack || s.s.tags?.includes('wall'))) continue;
         // crossbowmen pick out the bowmen first
-        const d2v = dist2(s.x, s.y, e.x, e.y) * (d.ranged.arrow === 'bolt' && s.s.attack?.kind === 'bow' ? 0.6 : 1);
-        if (d2v < bd) { bd = d2v; tgt = s; }
+        const d2v = dist2(s.x, s.y, e.x, e.y);
+        if (d2v > rr * rr) continue;
+        // Prefer bow companies only among targets already inside true range.
+        const score = d2v * (d.ranged.arrow === 'bolt' && s.s.attack?.kind === 'bow' ? 0.6 : 1);
+        if (score < bd) { bd = score; tgt = s; }
       }
-      if (hero && dist2(hero.x, hero.y, e.x, e.y) < bd) tgt = hero;
+      if (hero) {
+        const hd = dist2(hero.x, hero.y, e.x, e.y);
+        if (hd <= rr * rr && (!tgt || hd < dist2(tgt.x, tgt.y, e.x, e.y))) tgt = hero;
+      }
       if (tgt) {
         e.standing = 0.6;
         if (e.shootCd <= 0) {
@@ -887,9 +969,10 @@ function updateEnemies(g, dt, W, buckets) {
 
     S.enemyMoraleTick(g, e, dt);
     // pathing
-    const target = e.routing ? 'spawn' : e.behaviour === 'hunt' ? 'units' : e.behaviour === 'sap' ? 'walls' : 'goal';
+    const target = e.routing ? 'spawn' : e.raid ? 'baggage' : e.behaviour === 'hunt' ? 'units' : e.behaviour === 'sap' ? 'walls' : 'goal';
     const field = getField(g, e.move, target);
     if (e.routing && (tdef.spawn || field[ti] < 0.6)) { e.dead = true; e.fled = true; g.silver += Math.round((d.bounty || 0) * 0.5); emit(g, 'fled', e); continue; }
+    if (!e.routing && e.raid && tdef.goal) { raidBaggage(g, e); continue; }
     if (!e.routing && tdef.goal) { leak(g, e); continue; }
     const W_ = g.W, x = ti % W_, y = (ti / W_) | 0;
     let next = -1, nv = field[ti];
@@ -954,6 +1037,6 @@ function isSolidFor(s, move) {
 // Handy for the sandbox and for ChatGPT: everything in one place.
 export const API = {
   createGame, update, startWave, placeStruct, orderMove, toggleRetinue, retinueOf, isMobile, canPlace, sellStruct, upgradeStruct, setArrow, arrowAvailable,
-  buyDoctrine, callVolley, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
-  addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit,
+  buyDoctrine, callVolley, volleyPlan, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
+  addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit, undoPlace,
 };

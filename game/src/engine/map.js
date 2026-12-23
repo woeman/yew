@@ -51,7 +51,12 @@ export function getField(g, move, target = 'goal') {
   else {
     for (const s of g.structs) {
       if (s.dead || !s.s.hp || s.def.ground || s.side !== 'player') continue;
+      if (target === 'baggage') { if (s.unit === 'cart') seeds.push(s.i); continue; }
       if (target === 'walls' ? s.s.tags?.includes('wall') : !s.def.hidden && s.def.solid) seeds.push(s.i);
+    }
+    if (!seeds.length && target === 'baggage') {
+      // No cart: the baggage sits on the line itself, several rows below the rear road.
+      seeds = g.goals;
     }
     if (!seeds.length) return (g.fields[key] = getField(g, move, 'goal'));
   }

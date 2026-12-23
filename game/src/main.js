@@ -183,7 +183,7 @@ function buildBattleUI() {
   const hud = h(`<div class="hud">
     <button class="ico" data-a="menu" aria-label="Menu">${icon('pause')}</button>
     <div class="wave"></div>
-    <div class="res" title="${esc(m.resource || 'Arrows')}">${icon('arrows')}<div class="arrowbar"><i></i></div><span class="arrows"></span></div>
+    <div class="res" title="Reserve ${esc(m.resource || 'arrows')}"><small class="reslab">Reserve</small>${icon('arrows')}<div class="arrowbar"><i></i></div><span class="arrows"></span></div>
     <div class="grow"></div>
     <div class="res">${icon('silver')}<span class="silver"></span></div>
     <div class="res">${icon('lives')}<span class="lives"></span></div>
@@ -254,8 +254,12 @@ function buildBattleUI() {
     const label = reverse ? 'Sound the advance' : `Begin wave ${n}`;
     const go = h(`<button class="btn red small go">${label}</button>`);
     go.onclick = () => { if (!Y.startWave(g)) toast(reverse ? 'Muster some men first' : 'No more waves'); };
-    c.append(go);
+    const undo = h('<button class="pill undo" aria-label="Undo last placement"><span>Undo</span></button>');
+    undo.onclick = () => { if (Y.undoPlace(g)) { R.ui.ghost = null; refreshTools(); toast('Placement undone'); } else toast('Nothing to undo'); };
+    c.append(undo, go);
     row.append(c);
+    const scout = scoutLine(g);
+    if (scout) $ui.append(h(`<div class="scout">${esc(scout)}</div>`));
   } else if (g.phase === 'pack') { showPack(); }
   for (const k of keep) $ui.append(k);
   hudEls = { hud, bar, wave: hud.querySelector('.wave'), arrows: hud.querySelector('.arrows'), arrowbar: hud.querySelector('.arrowbar i'),
@@ -322,9 +326,24 @@ function toast(text) {
 // ================================================================ input
 function bindInput() {
   let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), px: view.pan.x, py: view.pan.y }; });
+  canvas.addEventListener('pointerdown', (e) => {
+    down = { x: e.clientX, y: e.clientY, t: performance.now(), px: view.pan.x, py: view.pan.y };
+    if (!G || view.screen !== 'battle') return;
+    const r = canvas.getBoundingClientRect();
+    const p = R.toWorld(e.clientX - r.left, e.clientY - r.top);
+    if (R.ui.placing) R.ui.ghost = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    if (R.ui.aim) {
+      const plan = Y.volleyPlan(G, p.x, p.y);
+      R.ui.volley = plan;
+      toast(plan.n ? `${plan.n} arrows from ${plan.companies.filter((c) => c.n).length} companies` : plan.why);
+    }
+  });
   canvas.addEventListener('pointermove', (e) => {
-    if (!down || !G || view.cam === 'field') return;
+    if (!down || !G) return;
+    const r = canvas.getBoundingClientRect();
+    const p = R.toWorld(e.clientX - r.left, e.clientY - r.top);
+    if (R.ui.placing) R.ui.ghost = { x: Math.floor(p.x), y: Math.floor(p.y) };
+    if (view.cam === 'field') return;
     view.pan = { x: down.px - (e.clientX - down.x) / R.s, y: down.py - (e.clientY - down.y) / (R.sy || R.s) };
   });
   canvas.addEventListener('pointerup', (e) => {
@@ -337,6 +356,18 @@ function bindInput() {
   });
 }
 
+function scoutLine(g) {
+  const w = g.nextWave; if (!w) return '';
+  const groups = (w.groups || []).map((gr) => Array.isArray(gr) ? { enemy: gr[0], count: gr[1], spawn: gr[4] || 'main' } : gr);
+  if (!groups.length) return '';
+  const bits = groups.map((gr) => {
+    const name = DATA.ENEMIES[gr.enemy]?.name || gr.enemy;
+    const road = gr.spawn === 'rear' ? 'baggage road' : gr.spawn === 'flank' ? 'flank' : 'main road';
+    return `${gr.count} ${name} by the ${road}`;
+  });
+  return bits.join(' · ');
+}
+
 function tapField(x, y) {
   const g = G;
   if (x < 0 || y < 0 || x >= g.W || y >= g.H) return;
@@ -346,7 +377,7 @@ function tapField(x, y) {
     const n = Y.callVolley(g, x, y);
     R.ui.aim = false; refreshTools();
     if (n) { R.ui.ping = { x, y, t: 0.6 }; toast(`Loose! ${n} arrows in the air`); }
-    else toast('No archers in range of that spot');
+    else toast(g.volleyWhy || 'No archers in range of that spot');
     return;
   }
   if (R.ui.moving) {

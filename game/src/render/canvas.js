@@ -214,6 +214,9 @@ export class Renderer {
       const u = g.D.UNITS[this.ui.placing];
       if (u?.attack) ring(ctx, this.ui.ghost.x + 0.5, this.ui.ghost.y + 0.5, u.attack.range + 0.6 * (tileDef(g, idx(g, this.ui.ghost.x, this.ui.ghost.y))?.height || 0), 'rgba(240,230,200,0.55)', true);
     }
+    if (this.ui.aim && this.ui.volley) {
+      for (const c of this.ui.volley.companies) if (c.n) ring(ctx, c.s.x, c.s.y, 0.55, 'rgba(255,220,120,0.9)', true);
+    }
     if (g.hero && g.hero.down <= 0 && (this.ui.heroSel || this.ui.moving)) ring(ctx, g.hero.x, g.hero.y, g.hero.def.command ?? g.hero.def.aura.radius, 'rgba(230,190,90,0.6)', true);
     // A line follows the actual destination even if a nearby spot was taken.
     for (const st of g.structs) if (st.moving && !st.dead) {
