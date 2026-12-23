@@ -139,7 +139,7 @@ async function startMode(id) {
 
 function hookEvents(g) {
   Y.on(g, 'toast', (t) => toast(t));
-  Y.on(g, 'card', ({ id }) => { if (g.waveIndex >= 0 && save.get('cards', true)) setTimeout(() => G === g && g.phase === 'build' && showCard(id), 600); });
+  Y.on(g, 'card', ({ id }) => { if (g.waveIndex >= 0 && save.get('cards', true)) setTimeout(() => G === g && g.phase === 'build' && !g.campChoice && showCard(id), 600); });
   Y.on(g, 'phase', () => { R.ui.aim = false; buildBattleUI(); });
   Y.on(g, 'wave-start', () => { R.ui.placing = null; R.ui.ghost = null; buildBattleUI(); });
   Y.on(g, 'stage', ({ stage }) => { R.resize(g); toast(stage.name || ''); });
@@ -147,6 +147,8 @@ function hookEvents(g) {
   Y.on(g, 'destroyed', (s) => { if (R.ui.select === s) closeSheet(); });
   Y.on(g, 'advice', (a) => showAdvice(a));
   Y.on(g, 'decision', (d) => showDecision(d));
+  Y.on(g, 'camp', (c) => showCamp(c));
+  Y.on(g, 'camp-taken', () => { closeSheet(); buildBattleUI(); const card = g.nextWave?.card; if (card && save.get('cards', true)) showCard(card); });
   Y.on(g, 'promoted', (s) => toast(`The ${s.name} are now ${RANK_NAMES[s.rank]}`));
   Y.on(g, 'captured', (e) => toast(`A ${e.def.name.toLowerCase()} yields! Prisoner taken for ransom.`));
   Y.on(g, 'ransom', ({ amount }) => toast(`Ransom paid: ${amount} silver`));
@@ -165,6 +167,16 @@ function showAdvice(a) {
 }
 
 // ================================================================ decisions (the prisoners)
+function showCamp(c) {
+  const g = G;
+  if (!c || view.sheet?.querySelector('[data-camp]')) return;
+  const el = sheet(`<h3>${esc(c.title)}</h3><p>${esc(c.body)}</p>
+    ${c.options.map((o) => `<div class="row choice" data-camp="${o.id}"><div class="grow"><b>${esc(o.label)}</b><span>${esc(o.note)}</span></div></div>`).join('')}`, (root) => {
+    root.querySelectorAll('[data-camp]').forEach((b) => (b.onclick = () => { Y.takeCampChoice(g, b.dataset.camp); }));
+  });
+  el.onclick = null;
+}
+
 function showDecision(d) {
   const g = G;
   const el = sheet(`<h3>${esc(d.title)}</h3><p>${esc(d.body)}</p>
@@ -204,7 +216,7 @@ function buildBattleUI() {
     for (const uid of m.units) {
       const u = DATA.UNITS[uid];
       const name = m.unitNames?.[uid] || u.short || u.name;
-      const b = h(`<button class="tool" data-u="${uid}">${painting(uid, icon(u.icon))}<span>${esc(name)}</span><span class="price">${Y.unitCost(g, uid)}</span><span class="badge hidden"></span></button>`);
+      const b = h(`<button class="tool" data-u="${uid}">${painting(uid, icon(u.icon))}<span>${esc(name)}</span><span class="price">${Y.placeCost(g, uid)}</span><span class="badge hidden"></span></button>`);
       b.onclick = () => { R.ui.moving = null; R.ui.placing = R.ui.placing === uid ? null : uid; R.ui.aim = false; R.ui.select = null; R.ui.heroSel = false; R.ui.ghost = null; refreshTools(); };
       bar.append(b);
     }
@@ -212,6 +224,8 @@ function buildBattleUI() {
   if (m.doctrine?.length) { const c = h(`<button class="tool">${painting('council')}<span>Council</span><span class="price">Orders</span></button>`); c.onclick = showCouncil; bar.append(c); }
   if (m.sandbox) { const c = h(`<button class="tool">${painting('spawn')}<span>Spawn</span><span class="price">Test</span></button>`); c.onclick = showSandbox; bar.append(c); }
   const row = h('<div class="command"></div>');
+  const scout = g.phase === 'build' ? scoutLine(g) : '';
+  if (scout) orders.append(h(`<div class="scout">${esc(scout)}</div>`));
   orders.append(row, bar);
   $ui.append(orders);
 
@@ -254,13 +268,11 @@ function buildBattleUI() {
     const n = g.waveIndex + 2;
     const label = reverse ? 'Sound the advance' : `Begin wave ${n}`;
     const go = h(`<button class="btn red small go">${label}</button>`);
-    go.onclick = () => { if (!Y.startWave(g)) toast(reverse ? 'Muster some men first' : 'No more waves'); };
+    go.onclick = () => { if (g.campChoice) return showCamp(g.campChoice); if (!Y.startWave(g)) toast(reverse ? 'Muster some men first' : 'No more waves'); };
     const undo = h('<button class="pill undo" aria-label="Undo last placement"><span>Undo</span></button>');
     undo.onclick = () => { if (Y.undoPlace(g)) { R.ui.ghost = null; refreshTools(); toast('Placement undone'); } else toast('Nothing to undo'); };
     c.append(undo, go);
     row.append(c);
-    const scout = scoutLine(g);
-    if (scout) $ui.append(h(`<div class="scout">${esc(scout)}</div>`));
   } else if (g.phase === 'pack') { showPack(); }
   for (const k of keep) $ui.append(k);
   hudEls = { hud, bar, wave: hud.querySelector('.wave'), arrows: hud.querySelector('.arrows'), arrowbar: hud.querySelector('.arrowbar i'),
@@ -281,7 +293,8 @@ function refreshTools() {
     b.setAttribute('aria-pressed', String(R.ui.placing === uid));
     const res = G.reserve.filter((r) => r.unit === uid).length;
     const badge = b.querySelector('.badge'); badge.classList.toggle('hidden', !res); badge.textContent = res + ' free';
-    b.classList.toggle('poor', !res && G.silver < Y.unitCost(G, uid));
+    b.classList.toggle('poor', !res && G.silver < Y.placeCost(G, uid));
+    const price = b.querySelector('.price'); if (price) price.textContent = Y.placeCost(G, uid);
   }
   hudEls.loose?.classList.toggle('aim', !!R.ui.aim);
   hudEls.loose?.setAttribute('aria-pressed', String(!!R.ui.aim));

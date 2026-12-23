@@ -24,6 +24,7 @@ export function createGame(D, modeId, opts = {}) {
     stats: { arrows: 0, hits: 0, kills: 0, leaks: 0, volleys: 0, missesThisWave: 0 },
     listeners: {},
     runners: [], prisoners: [], ransomPaid: 0, decisions: [], pendingDecision: null, light: 1, frenchPlan: null,
+    campChoice: null, freeWorks: 0,
   };
   g.side = mode.side || 'english';
   g.infiniteArrows = !!mode.infiniteArrows;
@@ -134,6 +135,10 @@ export function unitCost(g, id) {
   const d = unitDef(g, id);
   return g.mode.costs?.[id] ?? d.cost ?? 0;
 }
+export function placeCost(g, id) {
+  if (g.freeWorks > 0 && (id === 'stakes' || id === 'ditch') && !g.reserve.some((r) => r.unit === id)) return 0;
+  return unitCost(g, id);
+}
 
 export function canPlace(g, unitId, tx, ty, opts = {}) {
   const d = unitDef(g, unitId);
@@ -147,7 +152,7 @@ export function canPlace(g, unitId, tx, ty, opts = {}) {
   if (place === 'build' && !t.build) return { ok: false, why: `Cannot build on ${t.name.toLowerCase()}` };
   if (place === 'walk' && !t.walk) return { ok: false, why: `Must go on open ground` };
   for (const e of g.enemies) if (tileAt(g, e.x, e.y) === i) return { ok: false, why: 'Enemy there' };
-  if (!opts.free && !reserveFor(g, unitId) && g.silver < unitCost(g, unitId)) return { ok: false, why: 'Not enough silver' };
+  if (!opts.free && !reserveFor(g, unitId) && g.silver < placeCost(g, unitId)) return { ok: false, why: 'Not enough silver' };
   return { ok: true };
 }
 
@@ -158,16 +163,17 @@ export function placeStruct(g, unitId, tx, ty, opts = {}) {
   if (!chk.ok) return null;
   const d = unitDef(g, unitId);
   let from = null;
+  const paid = opts.free ? 0 : placeCost(g, unitId);
   if (!opts.free) {
     from = reserveFor(g, unitId);
     if (from) g.reserve.splice(g.reserve.indexOf(from), 1);
-    else g.silver -= unitCost(g, unitId);
+    else g.silver -= paid;
   }
   const i = idx(g, tx, ty);
   const s = {
     id: NEXT_ID++, unit: unitId, def: d, i, x: tx + 0.5, y: ty + 0.5,
     side: opts.side || 'player', upgrades: { ...(from?.upgrades || {}) }, arrow: from?.arrow || d.attack?.arrow,
-    cd: g.rng() * 1.5, spent: from ? 0 : unitCost(g, unitId), dead: false, hitFlash: 0, target: null,
+    cd: g.rng() * 1.5, spent: from ? 0 : paid, dead: false, hitFlash: 0, target: null,
     morale: d.men ? 1 : null, name: from?.name, xp: from?.xp || 0, rank: from?.rank || 0,
     drill: from?.drill || 0, form: from?.form || null, record: from?.record ? [...from.record] : null,
     campaign: !!from?.campaign,
@@ -178,7 +184,8 @@ export function placeStruct(g, unitId, tx, ty, opts = {}) {
   S.nameCompany(g, s);
   claimCompany(g, s, opts);
   g.structs.push(s); g.sAt[i] = s;
-  if (!opts.free && g.phase === 'build') g.lastPlace = { s, fromReserve: !!from, silver: from ? 0 : unitCost(g, unitId) };
+  if (!opts.free && g.phase === 'build') g.lastPlace = { s, fromReserve: !!from, silver: from ? 0 : paid };
+  if (!opts.free && !from && paid === 0 && (unitId === 'stakes' || unitId === 'ditch')) g.freeWorks--;
   invalidateFields(g);
   emit(g, 'placed', s);
   return s;
@@ -190,7 +197,10 @@ export function undoPlace(g) {
   if (!last || g.phase !== 'build' || last.s.dead) return false;
   const s = last.s;
   if (last.fromReserve) g.reserve.push({ unit: s.unit, upgrades: { ...s.upgrades }, arrow: s.arrow, name: s.name, xp: s.xp, rank: s.rank, drill: s.drill, form: s.form, record: s.record, campaign: s.campaign, hpRatio: s.s.hp ? s.hp / s.s.hp : 1 });
-  else g.silver += last.silver;
+  else {
+    g.silver += last.silver;
+    if (last.silver === 0 && (s.unit === 'stakes' || s.unit === 'ditch') && g.campTaken === 'ground') g.freeWorks++;
+  }
   if (s.campaign && g.companyCarry) g.companyCarry.used = false;
   removeStruct(g, s);
   g.lastPlace = null;
@@ -684,8 +694,39 @@ function damageHero(g, amount, pierce = 0) {
 }
 
 // ---------------------------------------------------------------- waves
+function offerCampChoice(g) {
+  if (g.mode.sandbox || g.side === 'french-attack' || g.mode.french) return;
+  const n = g.waveIndex + 1;
+  const silver = 24 + n * 3;
+  const arrows = 90 + n * 12;
+  g.campChoice = {
+    title: 'Between the attacks',
+    body: 'The next companies are already forming. Take one thing. The other two stay as they are.',
+    options: [
+      { id: 'silver', label: 'Silver', note: `${silver} silver. No extra arrows, and no free ground.` },
+      { id: 'arrows', label: 'Arrows', note: `${arrows} arrows. No silver, and no free ground.` },
+      { id: 'ground', label: 'Ground', note: 'Two stakes or ditches may be placed without silver. No extra silver and no extra arrows.' },
+    ],
+    silver, arrows,
+  };
+  emit(g, 'camp', g.campChoice);
+}
+
+export function takeCampChoice(g, id) {
+  const c = g.campChoice;
+  if (!c || g.phase !== 'build') return false;
+  if (id === 'silver') g.silver += c.silver;
+  else if (id === 'arrows') g.arrows += c.arrows;
+  else if (id === 'ground') { g.freeWorks = (g.freeWorks || 0) + 2; g.campTaken = 'ground'; }
+  else return false;
+  g.campChoice = null;
+  emit(g, 'camp-taken', { id });
+  return true;
+}
+
 export function startWave(g) {
   if (g.phase !== 'build') return false;
+  if (g.campChoice) return false;
   const n = g.waveIndex + 1;
   let w = getWave(g, n);
   if (!w) return false;
@@ -704,7 +745,12 @@ export function startWave(g) {
   g.spawnQueue = [];
   for (const gr of w.groups) {
     const o = Array.isArray(gr) ? { enemy: gr[0], count: gr[1], every: gr[2], at: gr[3], spawn: gr[4] } : gr;
-    for (let i = 0; i < o.count; i++) g.spawnQueue.push({ at: (o.at || 0) + i * (o.every ?? 0.8), enemy: o.enemy, spawn: o.spawn || 'main' });
+    const pace = g.mode.pace || 1;
+    for (let i = 0; i < o.count; i++) g.spawnQueue.push({ at: ((o.at || 0) + i * (o.every ?? 0.8)) * pace, enemy: o.enemy, spawn: o.spawn || 'main' });
+  }
+  if (g.mode.echo) {
+    const later = g.spawnQueue.filter((_, i) => i % 2 === 0).map((s) => ({ ...s, at: s.at + g.mode.echo }));
+    g.spawnQueue.push(...later);
   }
   g.spawnQueue.sort((a, b) => a.at - b.at);
   g.timedEvents = [...(w.events || []), ...(g.mode.waveEvents || [])].map((e) => ({ ...e, next: e.at ?? e.every ?? 0 }));
@@ -744,6 +790,7 @@ function waveCleared(g) {
   }
   g.phase = 'build';
   prepareNextWave(g);
+  offerCampChoice(g);
   emit(g, 'phase', g.phase);
 }
 
@@ -1139,5 +1186,5 @@ function isSolidFor(s, move) {
 export const API = {
   createGame, update, startWave, placeStruct, orderMove, toggleRetinue, retinueOf, isMobile, canPlace, sellStruct, upgradeStruct, setArrow, arrowAvailable,
   buyDoctrine, callVolley, volleyPlan, volleyReady, moveHero, spawnEnemy, setWeather, packPlan, packAndMarch,
-  addToMuster, musterCost, structRange, unitCost, getWave, totalWaves, on, emit, undoPlace, buyDrill, nextDrill, previewDrill,
+  addToMuster, musterCost, structRange, unitCost, placeCost, getWave, totalWaves, on, emit, undoPlace, buyDrill, nextDrill, previewDrill, takeCampChoice,
 };
