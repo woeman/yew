@@ -191,7 +191,8 @@ export function musterModels16(build,archer,add){
 // to the renderer. In particular the visual variations never consume g.rng.
 export function muster16(M,g,t,sink){
  const {sin,cos,PI,atan2,hypot,min,max,ceil,exp,round}=Math;
- const {actor,shade,visible}=sink,R=M.regiments,cache=sink.memory||new WeakMap();
+ const {actor,shade,visible}=sink,R=M.regiments,cache=sink.memory||new WeakMap(),crowd=sink.crowd??1;
+ const keep=(i,n)=>crowd>=1||i===0||i===n-1||((i*17)%100)<crowd*100;
  const up=PI/2,now=g.t??t,clamp=x=>max(0,min(1,x));
  const bearing=(a,b)=>atan2(a.y-b.y,b.x-a.x);
  const light=u=>1+clamp((u.hitFlash||0)*8)*.62;
@@ -298,6 +299,7 @@ export function muster16(M,g,t,sink){
      }
    }
    for(let i=0;i<n;i++){
+     if(!keep(i,n))continue;
      const row=(i/cols)|0,size=min(cols,n-row*cols),seed=u.id*1.44+i*2.59;
      const x=u.x+(i%cols-(size-1)*.5)*(.99/cols)+.019*sin(seed);
      const y=u.y+.046+(row-(rows-1)*.5)*(.84/rows)+.033*cos(seed);
@@ -315,8 +317,10 @@ export function muster16(M,g,t,sink){
      }
    }
  }
+ let seen=0;
  for(const e of g.enemies){
    if(e.dead||!visible(e.x,e.y))continue;
+   if(!keep(seen++,g.enemies.length))continue;
    const velocity=hypot(e.vx||0,e.vy||0),d=e.def,horse=e.move==='horse',bearer=e.type==='banner';
    const seed=(e.id%47)*.781,variant=e.id%3,b=light(e)*(e.routing?.89:1.065);
    let angle;

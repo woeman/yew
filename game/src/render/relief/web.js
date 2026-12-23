@@ -83,7 +83,7 @@ export async function battlefield16() {
 }
 
 export function paint16(canvas, gl, T, loc, model, buffers, upload) {
-  let map = null, key = '', memory = {}, resolution = 1, cost = 0, samples = 0;
+  let map = null, key = '', memory = {}, resolution = 1, cost = 0, samples = 0, crowd = 1;
   const land = buffers.length;
   model.meshes.fill(null);
   return function paint(r, g, dt) {
@@ -97,12 +97,19 @@ export function paint16(canvas, gl, T, loc, model, buffers, upload) {
       memory = {}; map = g; key = k; samples = cost = 0; resolution = 1;
     }
     if (!g.paused && dt > 0) {
-      cost += Math.min(0.05, dt);
-      if (++samples >= 50) {
-        if (cost > 1.92 && resolution > 0.72) resolution -= 0.14;
-        else if (cost < 1.01 && resolution < 1) resolution = Math.min(1, resolution + 0.14);
+      cost += dt;
+      if (++samples >= 16) {
+        const frame = cost / samples;
+        // Thin the drawn crowd before the picture is softened, and never the fight itself.
+        if (frame > 1 / 28 && crowd > 0.16) crowd = crowd > 0.7 ? 0.48 : crowd > 0.4 ? 0.28 : 0.16;
+        else if (frame > 1 / 24 && resolution > 0.55) resolution = Math.max(0.55, resolution - 0.18);
+        else if (frame < 1 / 40) {
+          if (crowd < 1) crowd = Math.min(1, crowd + 0.15);
+          else if (resolution < 1) resolution = Math.min(1, resolution + 0.12);
+        }
         samples = cost = 0;
       }
+      memory.crowd = crowd;
     }
     const d = resolution * Math.min(r.dpr, Math.sqrt(870000 / Math.max(1, r.w * r.h)));
     const w = Math.max(1, Math.round(r.w * d)), h = Math.max(1, Math.round(r.h * d));
@@ -131,6 +138,7 @@ export function paint16(canvas, gl, T, loc, model, buffers, upload) {
       gl.uniform4fv(loc('style'), draw.style);
       gl.drawElements(gl.TRIANGLES, item.length, gl.UNSIGNED_INT, 0);
     }
+    r.crowd = crowd; r.fieldResolution = resolution;
     r.ctx.drawImage(canvas, 0, 0, r.w, r.h);
   };
 }

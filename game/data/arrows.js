@@ -2,7 +2,7 @@
 // vs: damage multipliers against targets with that tag.
 export const ARROWS = {
   broadhead: {
-    name: 'Broadhead', damage: 12, pierce: 0, speed: 13,
+    name: 'Broadhead', damage: 9, pierce: 0, speed: 13,
     vs: { horse: 2.2, unarmoured: 1.4 },
     blurb: 'Wide barbed head. Terrible against horses and unarmoured men, weak against plate.',
   },

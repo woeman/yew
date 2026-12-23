@@ -141,7 +141,7 @@ export class Renderer {
     this.k = 1; this.sy = 0;
     const availW = Math.max(1, this.w - this.pad.side * 2), availH = Math.max(1, this.h - this.pad.top - this.pad.bottom);
     const fitS = Math.min(availW / g.W, availH / g.H);
-    const goal = target.fit ? { x: g.W / 2, y: g.H / 2, s: fitS } : { x: target.x, y: target.y, s: Math.max(fitS, availW / target.span) };
+    const goal = target.fit ? { x: target.x ?? g.W / 2, y: target.y ?? g.H / 2, s: fitS } : { x: target.x, y: target.y, s: Math.max(fitS, availW / target.span) };
     if (!this.cam || snap) this.cam = { ...goal };
     const k = 1 - Math.exp(-dt * 5);
     for (const key of ['x', 'y', 's']) this.cam[key] += (goal[key] - this.cam[key]) * k;

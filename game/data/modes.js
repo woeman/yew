@@ -168,7 +168,7 @@ export const MODES = {
     map: 'agincourt', side: 'english', hero: 'henry', weather: 'drizzle',
     units: ['archers', 'stakes', 'billmen', 'ditch', 'cart'],
     doctrine: ['bodkins', 'fireArrows', 'spikedStakes', 'pitchDitches', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 320, arrows: 1200, lives: 20 }, arrowsPerWave: 550,
+    start: { silver: 250, arrows: 1000, lives: 20 }, arrowsPerWave: 480,
     waves: AGINCOURT_WAVES, outro: 'agincourt-end',
   },
   crecy: {
@@ -177,7 +177,7 @@ export const MODES = {
     map: 'crecy', side: 'english', hero: 'edward', weather: 'overcast',
     units: ['archers', 'stakes', 'ditch', 'billmen', 'cart'], unitNames: { ditch: 'Pits' },
     doctrine: ['bodkins', 'fireArrows', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 300, arrows: 1200, lives: 15 }, arrowsPerWave: 550,
+    start: { silver: 240, arrows: 1000, lives: 15 }, arrowsPerWave: 480,
     waves: CRECY_WAVES, outro: 'crecy-charges',
   },
   harfleur: {
@@ -195,7 +195,7 @@ export const MODES = {
     blurb: 'Three stands on the road from Harfleur. Between battles you pack up: archers carry their own stakes, and wagons carry the carts. Food runs short.',
     side: 'english', hero: 'henry', units: ['archers', 'stakes', 'billmen', 'ditch', 'cart'],
     doctrine: ['bodkins', 'fireArrows', 'spikedStakes', 'pitchDitches', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 300, arrows: 1000, lives: 20 }, arrowsPerWave: 400, pace: 1.15, rations: 8, wagons: 2,
+    start: { silver: 270, arrows: 950, lives: 20 }, arrowsPerWave: 400, pace: 1.15, rations: 8, wagons: 2,
     stages: [
       { map: 'somme', name: 'The fords of the Somme', days: 6, weather: 'overcast', waves: [
         W('march-calais', 'French foot shadow the march.', [['footman', 10, 0.7, 0]]),
@@ -227,7 +227,7 @@ export const MODES = {
     map: 'poitiers', side: 'english', hero: 'edward', weather: 'clear',
     units: ['archers', 'stakes', 'billmen', 'ditch'],
     doctrine: ['bodkins', 'fireArrows', 'spikedStakes', 'commandersVolley', 'baggageTrain'],
-    start: { silver: 340, arrows: 1000, lives: 15 }, arrowsPerWave: 450, pace: 1.4, echo: 16,
+    start: { silver: 290, arrows: 950, lives: 15 }, arrowsPerWave: 420, pace: 1.4, echo: 16,
     waves: POITIERS_WAVES, outro: 'king-captured',
   },
   endless: {
@@ -276,7 +276,7 @@ export const MODES = {
     map: 'homildon', side: 'english', weather: 'overcast', adaptive: false,
     units: ['archers', 'billmen', 'cart', 'ditch'],
     doctrine: ['bodkins', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 230, arrows: 850, lives: 12 }, arrowsPerWave: 340, pace: 0.78,
+    start: { silver: 200, arrows: 750, lives: 12 }, arrowsPerWave: 300, pace: 0.78,
     waves: [
       W('homildon-hill', 'Scottish spearmen come down from the hill.', [
         ['scotSpear', 14, 0.6, 0],
@@ -320,7 +320,7 @@ export const MODES = {
     map: 'shrewsbury', side: 'english', hero: 'princeHenry', weather: 'clear', adaptive: false,
     units: ['archers', 'billmen', 'cart', 'ditch'],
     doctrine: ['bodkins', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 400, arrows: 1600, lives: 22 }, arrowsPerWave: 600, pace: 1.35, echo: 20,
+    start: { silver: 280, arrows: 1200, lives: 18 }, arrowsPerWave: 460, pace: 1.35, echo: 20,
     waves: [
       W('shrewsbury-field', 'Rebel billmen come down from the higher ground.', [
         ['engBillman', 8, 0.7, 0],
@@ -364,7 +364,7 @@ export const MODES = {
     map: 'verneuil', side: 'english', weather: 'clear',
     units: ['archers', 'stakes', 'billmen', 'cart', 'ditch'],
     doctrine: ['bodkins', 'fireArrows', 'spikedStakes', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 400, arrows: 1500, lives: 20 }, arrowsPerWave: 580, pace: 1.4, echo: 18,
+    start: { silver: 310, arrows: 1250, lives: 18 }, arrowsPerWave: 500, pace: 1.4, echo: 18,
     waves: [
       W('verneuil-plain', 'Allied spearmen come on across the plain.', [
         ['scotSpear', 10, 0.7, 0],
@@ -408,7 +408,7 @@ export const MODES = {
     map: 'patay', side: 'english', weather: 'clear',
     units: ['archers', 'billmen', 'cart'],
     doctrine: ['bodkins', 'rollingBarrage', 'commandersVolley', 'baggageTrain', 'mallets'],
-    start: { silver: 300, arrows: 1100, lives: 14 }, arrowsPerWave: 400, pace: 1.5, echo: 18,
+    start: { silver: 270, arrows: 1000, lives: 14 }, arrowsPerWave: 380, pace: 1.5, echo: 18,
     waves: [
       W('patay-march', 'Riders are already on the road.', [
         ['frenchVanguard', 6, 0.7, 0], ['footman', 6, 0.7, 2],
@@ -456,3 +456,7 @@ export const MODES = {
     waves: [W(null, 'Endless test wave', [['manAtArms', 10, 1, 0], ['knight', 6, 1, 3]])],
   },
 };
+
+// Campaign battles are tuned so a careful first plan is a real fight.
+const TOUGH = { agincourt: 2.4, crecy: 2.5, harfleur: 2.7, march: 1.38, poitiers: 1.38, homildon: 2.9, shrewsbury: 1.78, verneuil: 1.6, patay: 1.3 };
+for (const [id, n] of Object.entries(TOUGH)) MODES[id].hpMul = () => n;

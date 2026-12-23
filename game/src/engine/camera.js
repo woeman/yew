@@ -23,7 +23,7 @@ export function cameraTarget(g, viewId, sel = null, pan = { x: 0, y: 0 }) {
     if (t) { x = t.x; y = t.y - 1; span = v.span || 6; }
     else { span = v.span || 6; }
   }
-  if (!v.fit) { x += pan.x; y += pan.y; }
+  x += pan.x; y += pan.y;
   // keep the view on the field
   const half = span / 2;
   x = span >= g.W ? g.W / 2 : clamp(x, half, g.W - half);

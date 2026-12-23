@@ -15,7 +15,7 @@ export function plan16(g,view,W,H,pad,previous,dt,snap=false){
  const slope=view.fit?.76:view.view==='line'?.52:view.view==='pursuit'?.55:.68;
  const fit=Math.min(w/g.W,h/(g.H*.76));
  const scale=view.fit?fit:Math.max(fit,Math.min(w/view.span,h/(slope*4)));
- const goal={x:view.fit?g.W/2:view.x,y:view.fit?g.H/2:view.y,s:scale,k:slope};
+ const goal={x:view.x??g.W/2,y:view.y??g.H/2,s:scale,k:slope};
  const cam=!previous||snap?goal:{...previous};
  const a=1-Math.exp(-Math.max(0,dt)*(view.view==='pursuit'?4:6));
  for(const key in goal)cam[key]+=(goal[key]-cam[key])*a;
@@ -62,7 +62,7 @@ export function frame16(M,land,g,p,t,width,height,mem={},quiet=false){
  const visible=(x,y,r=2)=>x*s+ox>-s*r&&x*s+ox<w+s*r&&y*sy+oy>-s*r&&y*sy+oy<h+s*r;
  const base=(x,y,a)=>[x,-y,landHeight16(g,x,y),a];
  let row=0;const slots=new Map(),rows=[];
- const sink={visible,memory:mem.cache??=new WeakMap(),tilePixels:s,
+ const sink={visible,memory:mem.cache??=new WeakMap(),tilePixels:s,crowd:mem.crowd??1,
   actor(id,x,y,a,scale,b,pose,kind=2){
    if(!visible(x,y,1.7))return;
    const key=kind===3?Math.round(pose*60):pose;

@@ -7,6 +7,7 @@ import { cameraViews, cameraTarget } from './engine/camera.js';
 import { resolveDecision, RANK_NAMES, quiverCap } from './engine/systems.js';
 import { painting, frame as gilt, fillet, arrow, shower, seal } from './ui/paint.js';
 import { icon } from './ui/icons.js';
+import { stepWatch } from './watch.js';
 
 const $ui = document.getElementById('ui');
 const canvas = document.getElementById('view');
@@ -15,7 +16,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 const save = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('yew:' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('yew:' + k, JSON.stringify(v)); } catch {} } };
 
 let A = null, R = null, G = null, last = 0, toastTimer = 0;
-const view = { screen: 'title', layer: null, sheet: null, cam: 'field', pan: { x: 0, y: 0 } };
+const view = { screen: 'title', layer: null, sheet: null, cam: 'field', pan: { x: 0, y: 0 }, watch: false, caption: '', watchMem: {} };
 
 // Expose everything for tinkering from the browser console (and for ChatGPT to poke at).
 window.Yew = { DATA, ...Y.API, get game() { return G; }, start: (m) => startMode(m) };
@@ -34,15 +35,20 @@ async function boot() {
   R.resize(null);
   bindInput();
   const q = new URLSearchParams(location.search);
-  if (q.get('mode') && DATA.MODES[q.get('mode')]) startMode(q.get('mode'));
+  if (q.get('mode') && DATA.MODES[q.get('mode')]) startMode(q.get('mode'), { watch: q.get('watch') === '1' });
+  else if (q.get('watch') === '1') startMode('agincourt', { watch: true });
   else showTitle();
   requestAnimationFrame(frame);
 }
 
 function frame(t) {
-  const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+  const dt = Math.min(1, (t - last) / 1000 || 0.016); last = t;
   if (G && view.screen === 'battle') {
     if (!view.layer) Y.update(G, dt);
+    if (view.watch && !view.layer && (!G.paused || G.pendingDecision)) {
+      const line = stepWatch(G, Y, DATA, dt, view.watchMem);
+      if (line) showCaption(line);
+    }
     R.setCamera(G, view.cam === 'pursuit' ? R.chase(G, view.pan) : cameraTarget(G, view.cam, R.ui.select, view.pan), dt);
     R.draw(G, dt);
     hudTick();
@@ -54,7 +60,7 @@ function clearUI() { $ui.innerHTML = ''; view.layer = null; view.sheet = null; }
 
 // ================================================================ title
 function showTitle() {
-  G = null; view.screen = 'title'; clearUI();
+  G = null; view.screen = 'title'; view.watch = false; clearUI();
   const el = h(`<div class="screen" id="title" style="background-image:url(assets/art/title.jpg)">
     <canvas class="rain" aria-hidden="true"></canvas>
     <div class="shade"></div>${gilt}
@@ -62,10 +68,12 @@ function showTitle() {
     <div class="actions">
       <button class="btn red" data-go="map">Choose battle</button>
       <button class="btn blue" data-go="march">March to Calais</button>
+      <button class="btn blue" data-go="watch">Watch a battle</button>
       <button class="link" data-go="more">More ways to play</button>
     </div></div>`);
   el.querySelector('[data-go=map]').onclick = showMap;
   el.querySelector('[data-go=march]').onclick = () => startMode('march');
+  el.querySelector('[data-go=watch]').onclick = () => startMode(save.get('lastMode', 'agincourt'), { watch: true });
   el.querySelector('[data-go=more]').onclick = showMore;
   $ui.append(el);
   shower(el.querySelector('.rain'));
@@ -117,9 +125,10 @@ function showMore() {
 }
 
 // ================================================================ battle
-async function startMode(id) {
+async function startMode(id, opts = {}) {
   save.set('lastMode', id);
   clearUI();
+  view.watch = !!opts.watch; view.caption = ''; view.watchMem = {};
   $ui.append(h('<div class="loading">Marching…</div>'));
   const m = DATA.MODES[id];
   const maps = new Set([m.map, ...(m.stages || []).map((s) => s.map)].filter(Boolean));
@@ -134,12 +143,13 @@ async function startMode(id) {
   hookEvents(G);
   buildBattleUI();
   const firstCard = G.nextWave?.card;
-  if (firstCard) showCard(firstCard);
+  if (view.watch) { G.tutor = false; showCaption('The battle plays itself. Watch the roads.'); }
+  else if (firstCard) showCard(firstCard);
 }
 
 function hookEvents(g) {
   Y.on(g, 'toast', (t) => toast(t));
-  Y.on(g, 'card', ({ id }) => { if (g.waveIndex >= 0 && save.get('cards', true)) setTimeout(() => G === g && g.phase === 'build' && !g.campChoice && showCard(id), 600); });
+  Y.on(g, 'card', ({ id }) => { if (!view.watch && g.waveIndex >= 0 && save.get('cards', true)) setTimeout(() => G === g && g.phase === 'build' && !g.campChoice && showCard(id), 600); });
   Y.on(g, 'phase', () => { R.ui.aim = false; buildBattleUI(); });
   Y.on(g, 'wave-start', () => { R.ui.placing = null; R.ui.ghost = null; buildBattleUI(); });
   Y.on(g, 'stage', ({ stage }) => { R.resize(g); toast(stage.name || ''); });
@@ -147,8 +157,9 @@ function hookEvents(g) {
   Y.on(g, 'destroyed', (s) => { if (R.ui.select === s) closeSheet(); });
   Y.on(g, 'advice', (a) => showAdvice(a));
   Y.on(g, 'decision', (d) => showDecision(d));
+  Y.on(g, 'decided', () => { if (view.watch) closeSheet(); });
   Y.on(g, 'camp', (c) => showCamp(c));
-  Y.on(g, 'camp-taken', () => { closeSheet(); buildBattleUI(); const card = g.nextWave?.card; if (card && save.get('cards', true)) showCard(card); });
+  Y.on(g, 'camp-taken', () => { closeSheet(); buildBattleUI(); const card = g.nextWave?.card; if (!view.watch && card && save.get('cards', true)) showCard(card); });
   Y.on(g, 'promoted', (s) => toast(`The ${s.name} are now ${RANK_NAMES[s.rank]}`));
   Y.on(g, 'captured', (e) => toast(`A ${e.def.name.toLowerCase()} yields! Prisoner taken for ransom.`));
   Y.on(g, 'ransom', ({ amount }) => toast(`Ransom paid: ${amount} silver`));
@@ -244,7 +255,7 @@ function buildBattleUI() {
   row.append(right);
   const left = h('<div class="float left"></div>');
   if (g.hero) {
-    const hb = h(`<button class="pill hero">${painting('crown')}<span>${esc(g.hero.def.name.split(',')[0])}</span></button>`);
+    const hb = h(`<button class="pill hero">${painting('crown')}<span>${esc(g.hero.def.name.split(',')[0].split(' ').slice(-1)[0])}</span></button>`);
     hb.onclick = () => { R.ui.heroSel = !R.ui.heroSel; R.ui.moving = null; R.ui.placing = null; R.ui.aim = false; refreshTools(); if (R.ui.heroSel) toast(`Tap the field to send ${g.hero.def.name.split(',')[0]} there`); };
     left.append(hb);
   }
@@ -283,6 +294,7 @@ function buildBattleUI() {
   lastHud = '';
   hudTick();
   refreshTools();
+  if (view.watch && view.caption) showCaption(view.caption);
 }
 
 function refreshTools() {
@@ -338,7 +350,25 @@ function toast(text) {
 }
 
 // ================================================================ input
+function showCaption(text) {
+  view.caption = text;
+  let el = $ui.querySelector('.watchcap');
+  if (!el) { el = h('<div class="watchcap"></div>'); $ui.append(el); }
+  el.textContent = text;
+}
+
 function bindInput() {
+  addEventListener('keydown', (e) => {
+    if (!G || view.screen !== 'battle' || view.layer) return;
+    const key = e.key.toLowerCase();
+    const step = view.cam === 'field' ? 0.7 : 0.45;
+    if (key === 'i') view.pan.y -= step;
+    else if (key === 'k') view.pan.y += step;
+    else if (key === 'j') view.pan.x -= step;
+    else if (key === 'l') view.pan.x += step;
+    else return;
+    e.preventDefault();
+  });
   let down = null;
   canvas.addEventListener('pointerdown', (e) => {
     down = { x: e.clientX, y: e.clientY, t: performance.now(), px: view.pan.x, py: view.pan.y };
@@ -357,7 +387,6 @@ function bindInput() {
     const r = canvas.getBoundingClientRect();
     const p = R.toWorld(e.clientX - r.left, e.clientY - r.top);
     if (R.ui.placing) R.ui.ghost = { x: Math.floor(p.x), y: Math.floor(p.y) };
-    if (view.cam === 'field') return;
     view.pan = { x: down.px - (e.clientX - down.x) / R.s, y: down.py - (e.clientY - down.y) / (R.sy || R.s) };
   });
   canvas.addEventListener('pointerup', (e) => {

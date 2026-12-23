@@ -398,6 +398,7 @@ export function damageEnemy(g, e, amount, arrow = null, fromPlayer = true, src =
   if (arrow?.speed) e.morale -= g.D.RULES.morale.hitShock;
   let mul = 1;
   if (arrow?.vs) for (const tag of e.def.tags || []) if (arrow.vs[tag]) mul *= arrow.vs[tag];
+  if (e.move === 'horse' && src?.s?.attack?.vsHorse) mul *= src.s.attack.vsHorse;
   const form = src && src.form && g.D.DRILL?.[src.unit]?.forms?.[src.form];
   if (form) {
     if (e.def.tags?.includes('armoured') && form.vsArmour) mul *= form.vsArmour;
@@ -845,9 +846,14 @@ export function addToMuster(g, id, n = 1) {
 // ---------------------------------------------------------------- the tick
 export function update(g, dtReal) {
   if (g.paused || g.phase === 'over') return;
-  const steps = Math.max(1, Math.round(g.speed));
-  const dt = Math.min(dtReal, 0.05);
-  for (let k = 0; k < steps; k++) tick(g, dt);
+  const speed = Math.max(1, Math.round(g.speed));
+  // Catch up a late frame in short steps so a slow picture does not stretch the battle.
+  let left = Math.min(Math.max(0, dtReal), 1) * speed;
+  while (left > 1e-4) {
+    const dt = Math.min(0.05, left);
+    tick(g, dt);
+    left -= dt;
+  }
 }
 
 function tick(g, dt) {
