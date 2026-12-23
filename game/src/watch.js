@@ -50,6 +50,14 @@ function drill(g, Y, DATA) {
   }
 }
 
+function deployReserve(g, Y) {
+  let guard = 0;
+  while (g.reserve?.length && guard++ < 40) {
+    const unit = g.reserve[0].unit;
+    if (!placeBest(g, Y, unit, (x, y) => (unit === 'stakes' || unit === 'cart' ? y : roadScore(g, x, y)))) break;
+  }
+}
+
 function build(g, Y, DATA) {
   if (g.side === 'french') {
     const wall = (x, y) => (tileDef(g, y * g.W + x).name === 'Rampart' ? 8 : 0) - Math.abs(x - 6);
@@ -65,6 +73,7 @@ function build(g, Y, DATA) {
     for (const id of g.mode.sendable || []) while (Y.addToMuster(g, id, 1) && g.silver > 40);
     return 'The companies form up to advance.';
   }
+  deployReserve(g, Y);
   const units = g.mode.units;
   if (units.includes('archers')) {
     let guard = 0;
@@ -123,6 +132,7 @@ export function stepWatch(g, Y, DATA, dt, mem) {
   }
   if (g.phase === 'pack') {
     Y.packAndMarch(g);
+    mem.built = false;
     mem.wait = 0;
     return 'The army packs and marches on.';
   }
@@ -132,7 +142,9 @@ export function stepWatch(g, Y, DATA, dt, mem) {
       Y.takeCampChoice(g, pick);
       return pick === 'arrows' ? 'Arrows before the next wave.' : pick === 'silver' ? 'Silver before the next wave.' : 'Stakes and ditches before the next wave.';
     }
-    if (!mem.built || mem.wave !== g.waveIndex) {
+    // A failed French assault returns to the same wave index with an empty muster.
+    const emptyMuster = g.side === 'french-attack' && !Object.values(g.muster || {}).some((n) => n > 0);
+    if (!mem.built || mem.wave !== g.waveIndex || emptyMuster) {
       const line = build(g, Y, DATA);
       mem.built = true; mem.wave = g.waveIndex; mem.wait = 0;
       return line;

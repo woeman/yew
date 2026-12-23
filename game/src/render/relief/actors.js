@@ -192,7 +192,7 @@ export function musterModels16(build,archer,add){
 export function muster16(M,g,t,sink){
  const {sin,cos,PI,atan2,hypot,min,max,ceil,exp,round}=Math;
  const {actor,shade,visible}=sink,R=M.regiments,cache=sink.memory||new WeakMap(),crowd=sink.crowd??1;
- const keep=(i,n)=>crowd>=1||i===0||i===n-1||((i*17)%100)<crowd*100;
+ const keep=(i,n)=>crowd>=1||i===0||(crowd>0.04&&i===n-1)||((i*17)%100)<crowd*100;
  const up=PI/2,now=g.t??t,clamp=x=>max(0,min(1,x));
  const bearing=(a,b)=>atan2(a.y-b.y,b.x-a.x);
  const light=u=>1+clamp((u.hitFlash||0)*8)*.62;
@@ -286,7 +286,7 @@ export function muster16(M,g,t,sink){
      u.unit==='garrison'?M.men[gear.billDrill||0]:drilled?R.drill:R.bill;
    const cols=min(n,men<=6?3:4),rows=ceil(n/cols),s=archer?(men>6?.33:.385):.465;
    const shine=light(u)*(u.broken?.72:1.105)*(u.form==='heavy'?0.92:u.form==='quick'?1.06:1);
-   shade(u.x,u.y+.055,0,cols===1?.245:.595,rows===1?.27:.51,.465);
+   if(crowd>=0.2)shade(u.x,u.y+.055,0,cols===1?.245:.595,rows===1?.27:.51,.465);
    if(u.draw>0)k.shot=now-(.35-u.draw);
    // Preserve each man's scheduled release as entries leave the engine queue.
    // The second and third flight each need their own nocking window.
@@ -341,7 +341,7 @@ export function muster16(M,g,t,sink){
      continue
    }
    const s=bearer?.63:d.heavy?.58:.535;
-   shade(e.x,e.y,a,.42*s,.4*s,.53);
+   if(crowd>=0.2)shade(e.x,e.y,a,.42*s,.4*s,.53);
    if(e.type==='engArcher'&&e.standing>0&&velocity===0){
      if(e.shootCd>k.cd)k.shot=now;
      k.cd=e.shootCd;

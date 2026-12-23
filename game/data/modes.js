@@ -152,7 +152,7 @@ const POITIERS_WAVES = [
   W('king-captured', 'The king\'s division comes on.', [
     ['manAtArms', 20, 0.5, 0], ['banner', 1, 0, 4], ['crossbowman', 6, 0.8, 2],
   ]),
-  W('poitiers-lane', 'Horse and foot press all three lanes.', [
+  W('poitiers-lane', 'Horse and foot press the lane.', [
     ['knight', 10, 0.55, 0], ['manAtArms', 14, 0.55, 2], ['flankRider', 6, 0.7, 1, 'flank'], ['footman', 10, 0.5, 4],
   ]),
   W('king-captured', 'The last of the king\'s division.', [
@@ -223,7 +223,7 @@ export const MODES = {
   // ======== More ways to play ========
   poitiers: {
     name: 'Poitiers', subtitle: 'The Hedged Lane', year: '19 September 1356', pin: null,
-    blurb: 'Lane defence. Three lanes between thick hedges. Archers in the hedges get height; stakes and billmen hold the lanes.',
+    blurb: 'One hedged lane that doubles back through the fields. Archers in the hedges get height; stakes and billmen hold the bends.',
     map: 'poitiers', side: 'english', hero: 'edward', weather: 'clear',
     units: ['archers', 'stakes', 'billmen', 'ditch'],
     doctrine: ['bodkins', 'fireArrows', 'spikedStakes', 'commandersVolley', 'baggageTrain'],
@@ -262,11 +262,11 @@ export const MODES = {
     sendable: ['footman', 'crossbowman', 'manAtArms', 'knight', 'raider', 'banner'],
     waves: [
       { card: 'french-plan', funds: 420, need: 6, herald: 'Forward, for France!',
-        defences: [['archers', 2, 20], ['archers', 9, 20], ['stakes', 3, 19], ['stakes', 4, 19], ['stakes', 7, 19], ['stakes', 8, 19]] },
+        defences: [['archers', 3, 18], ['archers', 8, 18], ['stakes', 4, 19], ['stakes', 5, 19], ['stakes', 3, 20], ['stakes', 4, 20]] },
       { card: 'cavalry-wings', funds: 520, need: 8,
-        defences: [['archers', 2, 20], ['archers', 9, 20], ['archers', 5, 22], ['stakes', 2, 18], ['stakes', 3, 18], ['stakes', 4, 18], ['stakes', 7, 18], ['stakes', 8, 18], ['stakes', 9, 18], ['billmen', 6, 21]] },
+        defences: [['archers', 3, 18], ['archers', 8, 18], ['archers', 3, 23], ['stakes', 4, 19], ['stakes', 5, 19], ['stakes', 3, 20], ['stakes', 4, 20], ['stakes', 5, 20], ['stakes', 6, 20], ['billmen', 6, 21]] },
       { card: 'french-command', funds: 640, need: 10,
-        defences: [['archers', 2, 19], ['archers', 9, 19], ['archers', 3, 22], ['archers', 8, 22], ['stakes', 2, 17], ['stakes', 3, 17], ['stakes', 4, 17], ['stakes', 5, 17], ['stakes', 6, 17], ['stakes', 7, 17], ['stakes', 8, 17], ['stakes', 9, 17], ['billmen', 5, 21], ['billmen', 6, 21]] },
+        defences: [['archers', 3, 19], ['archers', 8, 18], ['archers', 3, 23], ['archers', 8, 23], ['stakes', 4, 16], ['stakes', 5, 16], ['stakes', 6, 16], ['stakes', 7, 16], ['stakes', 8, 16], ['stakes', 6, 17], ['stakes', 7, 17], ['stakes', 8, 17], ['billmen', 5, 21], ['billmen', 6, 21]] },
     ],
     outro: 'ransom',
   },
@@ -458,5 +458,5 @@ export const MODES = {
 };
 
 // Campaign battles are tuned so a careful first plan is a real fight.
-const TOUGH = { agincourt: 2.4, crecy: 2.5, harfleur: 2.7, march: 1.38, poitiers: 1.38, homildon: 2.9, shrewsbury: 1.78, verneuil: 1.6, patay: 1.3 };
+const TOUGH = { agincourt: 2.8, crecy: 2.5, harfleur: 2.7, march: 0.94, poitiers: 1.24, homildon: 3.08, shrewsbury: 1.78, verneuil: 1.6, patay: 1.36 };
 for (const [id, n] of Object.entries(TOUGH)) MODES[id].hpMul = () => n;

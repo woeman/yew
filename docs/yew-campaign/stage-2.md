@@ -2,13 +2,23 @@
 
 ## Roads
 
-Each defensive battle now has one long road that turns back on itself at least twice. A company beside a bend can cover the stretch that arrives and the stretch that leaves.
+Each main battle now has one long road that doubles back at least twice. The bends are drawn on the 3D field, not hidden under a painted plough. Phone shots at 390×844 are in `shots/road-*-390.png`. Patay is also shot at 1280×800.
 
-- Agincourt was a straight plough. It is now a dirt road between the two woods, turning left, right, left and right again. Rear raiders enter on open ground three rows above the line.
-- Crécy already wound. A fold of wood now screens the first return from the entry, so one company on the upper slope cannot cover both.
-- Homildon, Shrewsbury, Verneuil and Patay already doubled back. Their rear entries, where they had them, sat beside the line. Those entries now sit three rows up, on ground a billman can stand across.
+Bends visible in those shots:
 
-Harfleur is a siege wall, not a road. Poitiers is three hedged lanes. The Somme and Péronne stay as the march maps.
+- Agincourt: the dirt road enters between the woods, turns left, right, left, right, and left again toward the line. Rear raiders still enter three rows above the line.
+- Crécy: the valley floor enters on the left, turns right, left, right, left, and right as it climbs. A fold of wood screens the first return from the entry.
+- Harfleur: the approach above the wall turns left, right, left, and right down to the gate.
+- The March, Somme: the road turns left, right, and left above the river, crosses the ford, then turns right, left, right, and left on the plough.
+- Poitiers: one hedged lane replaces the three straight lanes. It turns right, left, right, left, and right.
+- Homildon: the dale turns right, left, right, left, right, and left.
+- Shrewsbury: the road turns left, right, left, and right.
+- Verneuil: the road turns right, left, right, and left.
+- Patay, at 390 and at 1280: the hedge road turns right, left, right, left, and right. The 1280 shot is the whole winding road, not a short S.
+
+Péronne, the second stand of the March, uses the same winding-road rule. In `shots/road-peronne-390.png` the road turns left, right, left, right, and left toward the line. The Somme shot is the opening stand.
+
+A company beside a bend can cover the stretch that arrives and the stretch that leaves.
 
 Why the bends differ:
 

@@ -94,16 +94,24 @@ export function paint16(canvas, gl, T, loc, model, buffers, upload) {
       if (old) { gl.deleteVertexArray(old.vao); old.handles.forEach((b) => gl.deleteBuffer(b)); }
       model.build(landscape16, g);
       buffers[land] = upload(model.meshes.pop());
-      memory = {}; map = g; key = k; samples = cost = 0; resolution = 1;
+      // Mud rebuilds the ground mesh. Keep the slowed-frame crowd and picture cut.
+      // A new battle or the next stand of the March starts the picture sharp again.
+      const fresh = map !== g || !key.startsWith(g.mapId + ':');
+      memory = fresh ? {} : memory; map = g; key = k;
+      if (fresh) { samples = cost = 0; resolution = 1; crowd = 1; }
     }
     if (!g.paused && dt > 0) {
       cost += dt;
       if (++samples >= 16) {
         const frame = cost / samples;
-        // Thin the drawn crowd before the picture is softened, and never the fight itself.
-        if (frame > 1 / 28 && crowd > 0.16) crowd = crowd > 0.7 ? 0.48 : crowd > 0.4 ? 0.28 : 0.16;
-        else if (frame > 1 / 24 && resolution > 0.55) resolution = Math.max(0.55, resolution - 0.18);
-        else if (frame < 1 / 40) {
+        // Thin the drawn crowd and soften the picture together. The fight keeps its numbers.
+        if (frame > 1 / 12) {
+          crowd = 0.02;
+          resolution = 0.22;
+        } else if (frame > 1 / 28) {
+          if (crowd > 0.02) crowd = crowd > 0.55 ? 0.22 : crowd > 0.18 ? 0.1 : crowd > 0.08 ? 0.04 : 0.02;
+          if (resolution > 0.22) resolution = Math.max(0.22, resolution - 0.26);
+        } else if (frame < 1 / 40) {
           if (crowd < 1) crowd = Math.min(1, crowd + 0.15);
           else if (resolution < 1) resolution = Math.min(1, resolution + 0.12);
         }

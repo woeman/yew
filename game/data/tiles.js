@@ -3,18 +3,18 @@
 // speed: movement multiplier. height: gives archers range (+0.6 tiles per level).
 // mud: tile churns into mud when wet and trampled.
 export const TILES = {
-  '.': { name: 'Ploughland', walk: true, build: true, speed: 1, mud: true, color: '#5b4a35' },
-  ',': { name: 'Grass', walk: true, build: true, speed: 1, mud: true, color: '#55573a' },
+  '.': { name: 'Ploughland', walk: true, build: true, speed: 1, mud: true, color: '#4a3a28' },
+  ',': { name: 'Grass', walk: true, build: true, speed: 1, mud: true, color: '#45462e' },
   'T': { name: 'Wood', walk: false, build: false, color: '#262b1d', tall: true },
-  'v': { name: 'Valley floor', walk: true, build: false, speed: 1, mud: true, color: '#5a4630' },
+  'v': { name: 'Valley floor', walk: true, build: false, speed: 1, mud: true, color: '#8a6840' },
   '/': { name: 'Slope', walk: false, build: true, height: 1, color: '#5f6a3c' },
   '^': { name: 'Ridge', walk: false, build: true, height: 2, color: '#7d8a4c' },
-  'a': { name: 'Ascent', walk: true, build: false, speed: 0.55, mud: true, height: 1, color: '#6a5d40' },
+  'a': { name: 'Ascent', walk: true, build: false, speed: 0.55, mud: true, height: 1, color: '#a78452' },
   'w': { name: 'Water', walk: false, build: false, color: '#3d5560', water: true },
   '~': { name: 'Ford', walk: true, build: false, speed: 0.45, color: '#55707a', water: true },
   'x': { name: 'Marsh', walk: true, build: false, speed: 0.5, mud: true, color: '#45503d' },
   'H': { name: 'Hedge', walk: false, build: true, height: 1, color: '#3d5226', tall: true },
-  '=': { name: 'Road', walk: true, build: false, speed: 1.2, color: '#7b6a4b' },
+  '=': { name: 'Road', walk: true, build: false, speed: 1.2, color: '#c4a574' },
   '#': { name: 'Town wall', walk: true, build: false, height: 2, color: '#8b8576', wall: true },
   'G': { name: 'Gate', walk: true, build: false, color: '#6d5a3d', gate: true },
   'r': { name: 'Rampart', walk: true, build: true, height: 1, color: '#77705f' },
