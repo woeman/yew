@@ -1,13 +1,14 @@
 // Yew • the painted map of the campaign. One canvas: the painting, the road over it, the two armies, the
 // weather and the names. road.js says where the army is; nothing here knows the rules.
+// The same painting carries the march of 1415 and the march of 1346: a `land` says which towns, armies and names.
 // The painting was made over an exact plan of the coast, so a longitude and latitude falls where it should.
 import { PLACES } from '../data/campaign.js';
+import { PLACES_1346 } from '../data/march1346.js';
 
 const S = 230, K = .643;     // map units to a degree of latitude, and how much narrower a degree of longitude is up here
 export const at = ([lon, lat]) => [lon * K * S, (51.14 - lat) * S];
 export const EDGE = { x0: -70, y0: -70, size: 600 };     // what the painting covers, in map units
 const ART = './assets/road/';
-export const PIECES = ['map.webp', 'english.webp', 'french.webp', 'cog.webp', 'seal-red.webp', 'seal-blue.webp', 'rose.webp'];
 
 const { min, max, sin, cos, PI, hypot, abs } = Math;
 const clamp = (v, a, b) => max(a, min(b, v)), ease = u => u * u * (3 - 2 * u), mix = (a, b, u) => a + (b - a) * u;
@@ -30,31 +31,46 @@ export function smooth(points) {
   return { points: out, stops, total: len };
 }
 
-// Where each name sits beside its town: how far to move it, in screen pixels, and which end is fixed.
-const NAMES = {
-  Harfleur: [0, 17, 'center'], Arques: [10, 9, 'left'], Eu: [10, 8, 'left'], Blanchetaque: [-9, -4, 'right'], Boves: [-16, 21, 'center'], Corbie: [12, 15, 'left'],
-  Nesle: [-11, 9, 'right'], 'Béthencourt': [12, 8, 'left'], Athies: [11, 3, 'left'], Albert: [0, -23, 'center'], Blangy: [10, 12, 'left'], Agincourt: [-10, -9, 'right'], Calais: [0, 17, 'center'],
+const PIECES = ['map.webp', 'english.webp', 'seal-red.webp', 'rose.webp'];
+// names: where each sits beside its town (how far to move it, in screen pixels, and which end is fixed).
+// other: towns the army never enters. fields: the battles, in order. goal: where the road ends. built: towns the painter left out.
+export const LANDS = {
+  1415: {
+    pieces: [...PIECES, 'french.webp', 'cog.webp', 'seal-blue.webp'], french: 'french', places: PLACES,
+    names: {
+      Harfleur: [0, 17, 'center'], Arques: [10, 9, 'left'], Eu: [10, 8, 'left'], Blanchetaque: [-9, -4, 'right'], Boves: [-16, 21, 'center'], Corbie: [12, 15, 'left'],
+      Nesle: [-11, 9, 'right'], 'Béthencourt': [12, 8, 'left'], Athies: [11, 3, 'left'], Albert: [0, -23, 'center'], Blangy: [10, 12, 'left'], Agincourt: [-10, -9, 'right'], Calais: [0, 17, 'center'],
+    },
+    other: [[1.1, 49.44, 'Rouen', 0, 20], [2.3, 49.895, 'Amiens', -26, -24], [1.83, 50.105, 'Abbeville', 44, 2], [2.93, 49.93, 'Péronne', 4, -23], [1.61, 50.72, 'Boulogne', 34, 5], [1.31, 51.128, 'Dover', -36, 0]],
+    fields: ['harfleur', 'corbie', 'bethencourt', 'agincourt'], goal: 'calais',
+  },
+  1346: {
+    pieces: [...PIECES, 'french-1346.webp', 'town.webp'], french: 'french-1346', places: PLACES_1346,
+    names: { Caen: [0, 18, 'center'], Poissy: [14, -8, 'left'], Acheux: [-10, 8, 'right'], Blanchetaque: [-9, -4, 'right'], 'Crécy': [0, -18, 'center'] },
+    other: [[1.1, 49.44, 'Rouen', 0, 20], [2.3, 49.895, 'Amiens', -26, -24], [1.83, 50.105, 'Abbeville', 44, 2], [1.86, 50.95, 'Calais', 0, 17]],
+    fields: ['crecy'], built: ['caen'],
+  },
 };
-const OTHER = [[1.1, 49.44, 'Rouen', 0, 20], [2.3, 49.895, 'Amiens', -26, -24], [1.83, 50.105, 'Abbeville', 44, 2], [2.93, 49.93, 'Péronne', 4, -23], [1.61, 50.72, 'Boulogne', 34, 5], [1.31, 51.128, 'Dover', -36, 0]];
 const WATER = [['The Narrow Sea', .52, 50.42, 19], ['Seine', .74, 49.40, 12], ['Somme', 2.0, 49.945, 13]];
-const FIELDS = [['harfleur', 'Harfleur'], ['corbie', 'Corbie'], ['bethencourt', 'Béthencourt'], ['agincourt', 'Agincourt']];
 // Light and weather: a wash laid over the painting, how dark it is at the edges, rain, mist, smoke, fires.
 const MOODS = {
   summer: { wash: '#fffaf0', edge: .2 }, siege: { wash: '#fbe3c0', edge: .34, siege: 1 }, autumn: { wash: '#fdf0dc', edge: .26 }, grey: { wash: '#dcdfe6', edge: .32, cloud: .8 },
   marsh: { wash: '#cfd9dd', edge: .34, cloud: .8, mist: .5 }, dusk: { wash: '#a596c2', edge: .55, rain: 1, fires: 1, cloud: .7 }, dawn: { wash: '#e0ccd0', edge: .4, mist: 1, cloud: .4 }, home: { wash: '#fff3d6', edge: .18 },
+  july: { wash: '#e9ffc9', edge: .22 }, sunrise: { wash: '#ffe6c4', edge: .34, mist: .45 }, storm: { wash: '#d9dcc6', edge: .42, cloud: 1 },
 };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const full = m => ({ wash: rgb(m.wash), edge: m.edge, rain: m.rain || 0, mist: m.mist || 0, cloud: m.cloud || .3, siege: m.siege || 0, fires: m.fires || 0 });
 const blend = (a, b, u) => Object.fromEntries(Object.keys(a).map(k => [k, k === 'wash' ? a[k].map((v, i) => mix(v, b[k][i], u)) : mix(a[k], b[k], u)]));
 
-export function makeMap(box, road) {
+export function makeMap(box, road, land = LANDS[1415]) {
+  const { places, names, other, fields, goal, built = [] } = land;
   const cv = document.createElement('canvas'), g = cv.getContext('2d'), art = {};
   cv.setAttribute('aria-hidden', 'true'); box.prepend(cv);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   let W = 1, H = 1, view = null, shown = 0, clock = 0, last = 0, drawn = 0, moving = 0, busy = false;
-  const state = { pos: 0, french: null, here: '', seen: new Set(), chapter: 0, facing: 1, fleet: null, words: null, beside: 1 };
+  const state = { pos: 0, french: null, here: '', seen: new Set(), chapter: 0, facing: 1, fleet: null, words: null, beside: 1, picked: '' };
   let mood = full(MOODS.summer);
-  for (const f of PIECES) { const i = new Image(); i.onload = () => { art[f.split('.')[0]] = i; drawn = 0; }; i.src = ART + f; }
+  for (const f of land.pieces) { const i = new Image(); i.onload = () => { art[f.split('.')[0]] = i; drawn = 0; }; i.src = ART + f; }
 
   function size() {
     const r = box.getBoundingClientRect(), d = min(devicePixelRatio || 1, 2.5);
@@ -108,25 +124,28 @@ export function makeMap(box, road) {
   }
   function drawSeals(t) {
     const z = zoom();
-    FIELDS.forEach(([key, name], i) => {
-      const now = i === state.chapter, won = i < state.chapter; if (!won && !now && i !== 3) return;
-      const [x, y] = px(...at(PLACES[key])), here = state.here === name, w = (now ? 32 : 23) * z;
+    fields.forEach((key, i) => {
+      const name = places[key][2], now = i === state.chapter, won = i < state.chapter; if (!won && !now && i !== fields.length - 1) return;
+      const [x, y] = px(...at(places[key])), here = state.here === name, w = (now ? 32 : 23) * z;
       const up = y - (now ? 58 : 34) * z + (now && !still ? sin(t * 2) * 2.5 : 0);
       if (now && here) return;     // it hangs from the name instead
       const [ex, ey] = px(...point(state.pos)); if (!here && abs(x - ex) < 34 * z && abs(y - ey) < 62 * z) return;     // the army stands in front of it
       if (now) { g.strokeStyle = '#f6d38dcc'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, up + w * .45); g.lineTo(x, y - 22 * z); g.stroke(); puff(x, up, w * (1.05 + (still ? 0 : .12 * sin(t * 3))), '255,205,120', .55); }
       piece('seal-red', x, up, w, { mid: true, alpha: won ? .9 : now ? 1 : .78 });
     });
-    const [x, y] = px(...at(PLACES.calais)); piece('seal-blue', x, y - 46 * z, 25 * z, { mid: true, alpha: .95 });
+    if (!goal) return;
+    const [x, y] = px(...at(places[goal])); piece('seal-blue', x, y - 46 * z, 25 * z, { mid: true, alpha: .95 });
   }
+  let spots = [];     // the towns named on the map now: a tap finds the nearest
   let taken = [];     // where names already stand, so that none is written over another
   function name(text, x, y, size, side, look) {
     g.font = `${look === 'water' ? 'italic ' : ''}${size}px Fell, Georgia, serif`; g.textBaseline = 'middle';
     const w = g.measureText(text).width, l = side === 'center' ? x - w / 2 : side === 'left' ? x : x - w, r = [l - 3, y - size * .6, l + w + 3, y + size * .6];
-    if (l < 4 || l + w > W - 4 || r[1] < 4 || r[3] > H - 6 || taken.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) return;     // whole or not there
+    if (l < 4 || l + w > W - 4 || r[1] < 4 || r[3] > H - 6 || taken.some(o => r[0] < o[2] && r[2] > o[0] && r[1] < o[3] && r[3] > o[1])) return null;     // whole or not there
     taken.push(r); g.textAlign = 'left'; g.lineJoin = 'round'; g.lineWidth = 3;
     g.strokeStyle = look === 'water' ? '#0b1f3f9c' : '#fae6b8d8'; g.strokeText(text, l, y);
     g.fillStyle = look === 'water' ? '#f3dba4' : look === 'seen' ? '#4a1418' : '#4b3524'; g.fillText(text, l, y);
+    return r;
   }
   function banner(text, x, y, sealed, t) {     // where the army is: a slip of vellum, sealed if there is a battle here
     const size = 18, h = size * 1.42; g.font = `${size}px Fell, Georgia, serif`; g.textBaseline = 'middle';
@@ -137,17 +156,18 @@ export function makeMap(box, road) {
     g.strokeStyle = '#8a5a2c'; g.lineWidth = 1; g.stroke();
     g.textAlign = 'left'; g.fillStyle = '#7d1822'; g.fillText(text, l + 11 + pad, y + 1);
     if (sealed) { puff(l + 11, y, 32 + (still ? 0 : 4 * sin(t * 3)), '255,196,110', .5); piece('seal-red', l + 11, y, 40, { mid: true, turn: -.12 }); }
-    taken.push([l - 12, top - 4, l + w + 2, top + h + 4]);
+    const r = [l - 12, top - 4, l + w + 2, top + h + 4]; taken.push(r); return r;
   }
   function drawNames(t) {
-    const z = clamp(zoom(), .85, 1.15), later = []; taken = [];
-    for (const p of Object.values(PLACES)) {
-      const n = p[2], [dx, dy, side] = NAMES[n], [x, y] = px(...at(p)), field = FIELDS.find(f => f[1] === n);
-      if (n === state.here) banner(n, x, y + 25 * zoom(), field && field[0] === FIELDS[state.chapter]?.[0], t);
-      else if (state.seen.has(n) || field || n === 'Calais') later.push([n, x + dx * z, y + dy * z, 14 * z, side, 'seen']);     // a place is named once the army has reached it
+    const z = clamp(zoom(), .85, 1.15), later = []; taken = []; spots = [];
+    const spot = (n, x, y, r) => { if (r) spots.push({ n, x, y: y - 8 * z, r }); };
+    for (const p of Object.values(places)) {
+      const n = p[2], [dx, dy, side] = names[n], [x, y] = px(...at(p)), i = fields.findIndex(k => places[k][2] === n);
+      if (n === state.here) spot(n, x, y, banner(n, x, y + 25 * zoom(), i >= 0 && i === state.chapter, t));
+      else if (state.seen.has(n) || i >= 0 || p === places[goal]) later.push([n, x, y, dx * z, dy * z, side, 'seen', 14]);     // a place is named once the army has reached it
     }
-    for (const l of later) name(...l);
-    for (const [lon, lat, n, dx, dy] of OTHER) { const [x, y] = px(...at([lon, lat])); name(n, x + dx * z, y + dy * z, 13 * z, 'center', 'other'); }
+    for (const [lon, lat, n, dx, dy] of other) later.push([n, ...px(...at([lon, lat])), dx * z, dy * z, 'center', 'other', 13]);
+    for (const [n, x, y, dx, dy, side, look, size] of later) spot(n, x, y, name(n, x + dx, y + dy, size * z, side, look));
     for (const [n, lon, lat, s] of WATER) { const [x, y] = px(...at([lon, lat])); name(n, x, y, s * z, 'center', 'water'); }
   }
   function drawArmies(t) {
@@ -155,12 +175,20 @@ export function makeMap(box, road) {
     if (state.french) {     // the two hosts face each other and never stand on one another
       let [x, y] = px(...state.french); const w = 58 * z, near = clamp(1 - abs(x - ex) / (70 * z), 0, 1);
       if (near && state.fleet === null) y = min(y, mix(y, ey - 50 * z, min(1, near * 2)));
-      shadow(x, y - 1, w * 1.15); piece('french', x, y + 2 - (moving ? abs(sin(step * 7 + 1)) * 1.6 : 0), w, { alpha: state.frenchIn ?? 1 });
+      shadow(x, y - 1, w * 1.15); piece(land.french, x, y + 2 - (moving ? abs(sin(step * 7 + 1)) * 1.6 : 0), w, { alpha: state.frenchIn ?? 1 });
     }
     if (state.fleet !== null) return;
     const w = 70 * z, x = ex + 44 * z * state.beside, y = ey, fy = y + 9 * z;     // outside the walls of Harfleur, not on top of them
     if (moving && !still) for (let i = 0; i < 5; i++) { const u = (t * .9 + i / 5) % 1; puff(x - state.facing * w * (.3 + u * .4), fy - 3 - u * 8, 4 + u * 11, '214,184,132', .34 * (1 - u)); }
     shadow(x, fy - 2, w * 1.15); piece('english', x, fy - (moving ? abs(sin(step * 8)) * 2.2 : 0), w, { flip: state.facing < 0, turn: moving ? sin(step * 8) * .018 : 0 });
+  }
+  function drawTowns() {     // a town the painter left out is lifted from another part of the painting
+    for (const k of built) { const [x, y] = px(...at(places[k])), w = 52 * W / view[2]; piece('town', x, y + w * .3, w, { alpha: shown }); }
+  }
+  function drawPicked(t) {     // a ring of gold round the town being read about
+    const s = spots.find(o => o.n === state.picked); if (!s) return;
+    const r = (17 + (still ? 0 : 1.5 * sin(t * 4))) * zoom(); g.strokeStyle = '#2a140a99'; g.lineWidth = 5; g.beginPath(); g.ellipse(s.x, s.y + 6, r * 1.35, r * .8, 0, 0, 7); g.stroke();
+    g.strokeStyle = '#ffdf94'; g.lineWidth = 2; g.stroke();
   }
   // The crossing of August 1415: cogs coming up from the west to the mouth of the Seine.
   function drawFleet(t) {
@@ -190,7 +218,7 @@ export function makeMap(box, road) {
   function drawWeather(t) {
     const z = zoom(), T = still ? 3 : t;
     if (mood.siege > .02) {     // smoke over Harfleur, and the flash of a gun
-      const [x, y] = px(...at(PLACES.harfleur)); g.save(); g.globalAlpha = mood.siege;
+      const [x, y] = px(...at(places.harfleur)); g.save(); g.globalAlpha = mood.siege;
       for (let i = 0; i < 12; i++) { const u = (T * .09 + i / 12) % 1; puff(x + (noise(i) - .5) * 26 * z + u * 42 * z, y - 14 * z - u * 74 * z, (7 + u * 28) * z, '38,30,30', .5 * sin(u * PI)); }
       for (let i = 0; i < 3; i++) { const u = (T * .31 + i * .37) % 1; if (u < .06) puff(x - (22 + i * 9) * z, y + (2 - i * 6) * z, 17 * z, '255,196,96', .95 * (1 - u / .06)); else if (u < .4) puff(x - (22 + i * 9) * z, y + (2 - i * 6) * z - u * 24 * z, (6 + u * 20) * z, '216,208,196', .5 * (1 - u / .4)); }
       g.restore();
@@ -228,9 +256,9 @@ export function makeMap(box, road) {
     const k = art.map.width / w; g.drawImage(art.map, -x * k, -y * k, W * k, H * k, 0, 0, W, H);
     g.globalAlpha = 1;
     { const [rx, ry] = px(8, 168); piece('rose', rx, ry, 58 * W / view[2], { mid: true, alpha: .85 * shown }); }
-    drawSea(t); drawRoad(); drawFleet(t); drawArmies(t); drawWeather(t);
+    drawSea(t); drawTowns(); drawRoad(); drawFleet(t); drawArmies(t); drawWeather(t);
     if (state.fleet === null) drawSeals(t);
-    drawNames(t);
+    drawNames(t); drawPicked(t);
     const e = g.createRadialGradient(W / 2, H * .46, min(W, H) * .36, W / 2, H * .5, hypot(W, H) * .6); e.addColorStop(0, 'rgba(14,8,14,0)'); e.addColorStop(1, `rgba(14,8,14,${mood.edge + .14})`);
     g.fillStyle = e; g.fillRect(0, 0, W, H);
     if (state.words) {
@@ -246,7 +274,7 @@ export function makeMap(box, road) {
   function travel(T, each, done) { trip = { T: still ? 0 : T, t: 0, each, done }; drawn = 0; }
   function settleTrip() { if (!trip) return; const j = trip; trip = null; j.each(1); moving = 0; j.done?.(); }
   function go(to, { french, here, mood: m = 'autumn', quick }) {
-    settleTrip();
+    settleTrip(); size();
     const from = state.pos, v0 = view || frameFor(from, to), v1 = frameFor(from, to), v2 = frameFor(to, to), f0 = state.french, f1 = french ? at(french) : null, m0 = mood, m1 = full(MOODS[m]);
     const far = to !== from; if (!view) view = v0;
     state.here = far ? '' : here;
@@ -259,6 +287,17 @@ export function makeMap(box, road) {
       if (u >= 1) state.here = here;
     });
   }
+  // Bring a town into the part of the picture its note leaves free. `covered` is the share of the height the note takes.
+  // Returns true if the town still stands low, near the edge of the painting, so that the note goes above it.
+  function look(name, covered) {
+    const p = placeOf(name); if (!p || !view) return;
+    settleTrip(); const v0 = view, w = min(view[2], 260), v1 = fitted([p[0], p[1] + w * H / W * covered / 2, w]);
+    travel(.7, u => { const e = ease(u); view = fitted(v0.map((x, i) => mix(x, v1[i], e))); });
+    return (p[1] - v1[1]) / (v1[2] * H / W) + .5 > .9 - covered;
+  }
+  const placeOf = n => { const p = Object.values(places).find(q => q[2] === n) || other.find(q => q[2] === n); return p && at(p); };
+  // Every town that has a name on the map so far, from west to east.
+  const known = () => [...Object.values(places).filter(p => p[2] === state.here || state.seen.has(p[2]) || fields.some(k => places[k] === p) || p === places[goal]), ...other].sort((a, b) => a[0] - b[0]).map(p => p[2]);
   // The first sight of the map: the whole Channel, the fleet, then down to Harfleur.
   function crossing(over, main, done) {
     if (still) return done();
@@ -270,16 +309,27 @@ export function makeMap(box, road) {
     }, done);
   }
 
-  // ---- looking about: drag, pinch or wheel
-  const fingers = new Map(); let spread = 0;
-  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); spread = 0; if (trip) settleTrip(); });
+  // ---- looking about: drag, pinch or wheel; a tap picks a town
+  const fingers = new Map(); let spread = 0, tap = null, onPick = () => {};
+  function townAt(x, y) {
+    let best = null, d = 30;
+    for (const s of spots) {
+      const [a, b, c, e] = s.r, inside = hypot(max(a - x, 0, x - c), max(b - y, 0, y - e)), r = min(inside, hypot(s.x - x, s.y - y));
+      if (r < d) { d = r; best = s.n; }
+    }
+    return best;
+  }
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); spread = 0; tap = !trip && fingers.size === 1 ? [e.clientX, e.clientY] : null; if (trip) settleTrip(); });
   cv.addEventListener('pointermove', e => {
     const f = fingers.get(e.pointerId); if (!f || !view) return;
+    if (tap && hypot(e.clientX - tap[0], e.clientY - tap[1]) < 9) return;     // a finger is never quite still
+    tap = null;
     const s = view[2] / W, n = fingers.size; view = fitted([view[0] - (e.clientX - f[0]) * s / n, view[1] - (e.clientY - f[1]) * s / n, view[2]]);
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (n === 2) { const [a, b] = [...fingers.values()], d = hypot(a[0] - b[0], a[1] - b[1]); if (spread) view = fitted([view[0], view[1], view[2] * spread / d]); spread = d; }
     busy = true;
   });
+  cv.addEventListener('pointerup', () => { if (!tap) return; const r = cv.getBoundingClientRect(); onPick(townAt(tap[0] - r.left, tap[1] - r.top)); tap = null; });
   for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => { fingers.delete(e.pointerId); spread = 0; busy = fingers.size > 0; });
   cv.addEventListener('wheel', e => { e.preventDefault(); if (view && !trip) { view = fitted([view[0], view[1], view[2] * (1 + clamp(e.deltaY, -120, 120) / 700)]); drawn = 0; } }, { passive: false });
 
@@ -296,5 +346,5 @@ export function makeMap(box, road) {
   }
   size(); new ResizeObserver(size).observe(box); document.fonts?.ready.then(() => { drawn = 0; });
   raf = requestAnimationFrame(tick);
-  return { state, go, crossing, skip: settleTrip };
+  return { state, go, crossing, skip: settleTrip, look, known, set onPick(f) { onPick = f; } };
 }

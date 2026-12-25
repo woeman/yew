@@ -19,6 +19,20 @@ Text for the road and the three new battles is in `data/campaign.js` and `data/b
 - On record: the coast, the Somme's bend at Péronne, the towns, the marsh by the river, the chalk coast of Normandy. The fleet left Southampton on 11 August 1415.
 - Added by the painter: the villages, woods, windmills, fields and small roads between the named towns, and the look of every town. The crossing shows 13 ships; the real fleet was far larger. The two armies are tokens, not to scale.
 
+## The paintings on the road
+
+`assets/road/scenes/` holds one painting for each stop on the road to Calais and three for the march to Crécy. They are imagined scenes, painted with an image model (GPT Image 2.5) for Yew. Where they are loose: Henry wears a crown to meet the heralds, the broken causeway is shown as a stone bridge, and the two crossings of the Somme look wider than the river was. None of it is evidence for how a place looked.
+
+## The town stories
+
+A tap on a town of the map tells a short piece of its history. The words and the source of each are in `data/places.js`; the page does not show the source.
+
+- The march of 1415: Juliet Barker, *Agincourt*, chapter 13, partly read through articles that quote it. The hanging at Corbie is in the *Gesta Henrici Quinti*, as Barker tells it. The naming of the battle is from Monstrelet and was not checked against an edition †.
+- Harfleur's silted harbour and Le Havre, Ancre renamed Albert, the relic at Amiens, the siege of Rouen and the siege of Calais: the encyclopedia articles on each.
+- [The Roman lighthouse at Boulogne](https://structurae.net/structures/tour-dordre) and [Henry's landing at Dover](https://erenow.org/biographies/henry-v-as-warlord/12.php).
+
+Lines marked † should be checked before the paid release.
+
 ## What the game adds
 
 - The company leaders are invented. A vintenar, who led twenty archers, is a real rank; these men are not real people, and the two who lead men-at-arms would not have held it.

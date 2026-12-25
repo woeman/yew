@@ -2,7 +2,7 @@
 // Screens: title menu → place the army → council before each wave → battle → victory or defeat.
 import { ARCHERY, ENGLISH, ECONOMY, RANKS, SEASONS } from './data/agincourt.js';
 import * as C from './campaign.js';
-import { makeRoad, roll } from './road.js';
+import { makeRoad, makeMarch, roll } from './road.js';
 import * as S from './sim/battle.js';
 import * as H from './sim/choices.js';
 import { makeBattlefield } from './render/battle3d.js';
@@ -11,7 +11,7 @@ import { Sound } from './audio.js?v=5';
 import { makeField } from './sound/field.js';
 import { makeMusic } from './sound/music.js';
 import { LOADING_FACTS, pick } from './data/loading.js';
-import { battleFor, isMode, showBattles, keepBest, bestOf } from './modes.js';
+import { battleFor, isMode, showBattles, keepBest, bestOf, marchesFirst } from './modes.js';
 import { gunsReady, fireGuns } from './sim/guns.js';
 import { tidy } from './data/endless.js';
 import { frenchSide } from './french.js';
@@ -1422,6 +1422,10 @@ async function boot() {
     addEventListener('pointerdown', () => sound.unlock(), { once: true });
     road = makeRoad($('road'), camp, { onQuit: quit, onStep: k => { sound.cue(k === 'choice' ? 0 : 4); },
       onFight: () => { $('road').hidden = true; if (camp.stage === 'done') chronicle(); else startDeploy(); } });
+  } else if (marchesFirst(mode)) {
+    $('load').hidden = true;
+    addEventListener('pointerdown', () => sound.unlock(), { once: true });
+    road = makeMarch($('road'), { onQuit: quit, onStep: () => sound.cue(4), onFight: () => { $('road').hidden = true; opening(); } });
   }
   field = await makeBattlefield(canvas, b);
   stand = makeStand(field);

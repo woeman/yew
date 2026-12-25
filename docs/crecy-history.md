@@ -34,6 +34,15 @@ Still wrong for 1346: the helmets are the pointed, visored bascinets of the 1415
 
 The loading pictures are imagined scenes. `crecy-genoese`, `crecy-blind-king` and `crecy-windmill` were painted with an image model (Muse Image 2) for Yew, to match `crecy-the-slope`, which came from the ChatGPT art batches. In the windmill picture the tips of the bows curl more than a longbow's would. The facts beside them (`data/loading.js`) rest on the sources above; the books they name were not opened.
 
+## The march to Crécy
+
+Crécy opens with the march there when it is chosen from the list of battles. Text is in `data/march1346.js`, the town stories in `data/places.js`. Checked against the encyclopedia articles on the [Crécy campaign](https://en.wikipedia.org/wiki/Cr%C3%A9cy_campaign), the [Battle of Blanchetaque](https://en.wikipedia.org/wiki/Battle_of_Blanchetaque) and the [siege of Calais](https://en.wikipedia.org/wiki/Siege_of_Calais_(1346)); the baptism of Louis IX at Poissy is from the [Paris Region tourist board](https://www.visitparisregion.com/en/notre-dame-collegiate-church-in-poissy).
+
+- On record: the landing on 12 July, Caen stormed on 26 July and plundered for five days, the broken bridge at Rouen, the bridge mended at Poissy and the march north on 16 August, the camp by Acheux on 24 August, and about 3,500 men holding the ford.
+- Loose: the ford is dated 24 August. The article puts the camp at Acheux on that evening and the fight on the next morning; the day is given differently in different accounts. Edward landed at Saint-Vaast-la-Hougue, which lies off the left edge of the map, so the first stop is Caen.
+- The road drawn between Caen, Poissy and Acheux is a guess through Lisieux and past Beauvais. Only the named stops are certain.
+- The painting is the one made for October 1415, so some trees are already turning. The French banner on this map is strewn with lilies, as it was in 1346.
+
 ## What the game adds
 
 - Six waves, their order after the first two, and every number of men.
