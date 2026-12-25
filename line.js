@@ -403,7 +403,7 @@ export function boneRows(count,max) {
   return {bones,texture,send(rows){if(claimed)texture.image.height=Math.max(1,Math.min(max,rows));texture.needsUpdate=true;}};
 }
 const TALL=1.8, SMALL_MAN=58;   // metres, and the height in pixels below which a man is drawn light
-export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null,still=false,mail=false}={}) {
+export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null,still=false,mail=false,folk=null}={}) {
   // palette: the distant mesh is painted one colour per triangle from a small swatch texture.
   const [body,far,mini,map,normalMap]=await parts(file,bow,{near:useNear,normal,palette});
   const {near,count,clips,evaluate}=body;
@@ -415,13 +415,16 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   // The simplified distant mesh has a few open seams; draw both faces so they never show as holes.
   if(palette&&!useNear)cloth.side=T.DoubleSide;
   if(coat){dye(cloth,coat,mail);dye(steel,coat,mail);}
+  if(folk?.clothe)folk.clothe(cloth);
   const root=new T.Group();root.name=file+' • crowd';
   // What each man is given. commit copies the men in sight into the mesh that suits their size.
   const matrix=new Float32Array(16*max),colour=new Float32Array(3*max),field=coat&&new Float32Array(4*max),charge=coat&&new Float32Array(3*max);
   const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null),helm=new Array(max).fill(null);
+  // folk: every man has four numbers of his own, from which the shaders dress him (render/folk.js).
+  const who=folk&&new Float32Array(4*max),named=new Int32Array(max).fill(-1),wide=new Float32Array(max).fill(1);
   for(let i=0;i<max;i++)(tint||white).toArray(colour,3*i);
   const slots=(g,name,n)=>{const a=new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
-  function batch(g,material,name,dyed) {
+  function batch(g,material,name,dyed,people=false) {
     const w=new T.InstancedMesh(g,material,max);
     w.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const own={mesh:w,k:0,put:[[matrix,w.instanceMatrix,16]],row:slots(g,'warrior',1)};
@@ -432,19 +435,20 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
       if(coat)own.put.push([field,slots(g,'field',4),4],[charge,slots(g,'charge',3),3]);
       own.sent.push(...own.put.slice(1).map(([,a,n])=>[a,n]));
     }
+    if(people){const a=slots(g,'who',4);own.put.push([who,a,4]);own.sent.push([a,4]);}
     w.count=0;w.visible=false;w.frustumCulled=false;w.name=name;w.matrixAutoUpdate=false;
     root.add(w);
     return own;
   }
   // A kit with helmets in it brings its own heads, so the model's is left out.
   const heads=Object.values(kit||{}).some(k=>k.helm);
-  const model=g=>{let s=share(g);if(bare)s=without(s,8);return heads?without(s,14):s;};
-  const full=batch(model(useNear?near:far),useNear?[cloth,steel]:cloth,file+(useNear?' • near':' • far'),true);
-  const small=mini?batch(model(mini),cloth,file+' • small',true):full;
+  const model=g=>{let s=share(g);if(bare)s=without(s,8);return heads?without(s,bow?35:14):s;};
+  const full=batch(model(useNear?near:far),useNear?[cloth,steel]:cloth,file+(useNear?' • near':' • far'),true,!!folk?.clothe);
+  const small=mini?batch(model(mini),cloth,file+' • small',true,!!folk?.clothe):full;
   // Weapons ride on the same joint palette: one small mesh for each kind.
   const arms=Object.entries(kit||{}).flatMap(([name,made])=>{
     if(made.helm){
-      const hm=made.material(texture),one=(g,size)=>({helm:made.helm,size,...batch(share(g),hm,file+' • '+name+(size===SMALL?' • small':''),false)});
+      const hm=made.material(texture),one=(g,size)=>({helm:made.helm,size,...batch(share(g),hm,file+' • '+name+(size===SMALL?' • small':''),false,!!made.folk)});
       return made.small?[one(made.geometry,0),one(made.small,SMALL)]:[one(made.geometry,0)];
     }
     const wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
@@ -465,13 +469,15 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
     dress(i,c){c.field.toArray(field,4*i);field[4*i+3]=c.device;c.charge.toArray(charge,3*i);},
     arm(i,name){held[i]=name;},
     cap(i,name){helm[i]=name;},
+    // Man i is the one with this number.
+    is(i,id){if(!folk||named[i]===id)return;named[i]=id;who.set(folk.numbers(id),4*i);wide[i]=folk.girth(id);},
     // Place man i. yaw 0 faces +z. lying tips him over for the dead.
     place(i,x,y,z,yaw,size=1,lying=0) {
       seen[i]=level(x,y,z,TALL*size,2.4*size,SMALL_MAN);
       if(seen[i]===UNSEEN)return;
       q.setFromAxisAngle(up,yaw+Math.PI); // the shared skeleton looks towards -z
       if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
-      m.compose(p.set(x,y,z),q,s.setScalar(size)).toArray(matrix,16*i);
+      m.compose(p.set(x,y,z),q,s.set(size*wide[i],size,size*wide[i])).toArray(matrix,16*i);
     },
     colour(i,c){c.toArray(colour,3*i);},
     // Call after place: a man out of sight is not posed, and a small one no more than thirty times a second.

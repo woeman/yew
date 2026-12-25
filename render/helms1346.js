@@ -5,6 +5,7 @@
 import * as T from '../three.module.min.js';
 import { modelOf, skin } from '../line.js?v=5';
 
+export { Head, on, angle, smooth, face, cup, aventail, kettle, helmMaterial, OPEN, BROW };
 const { sin, cos, abs, PI, min, max } = Math;
 const HEAD = 14, CHEST = 3;                      // joints of the men on foot, who look towards -z
 const RIDER = { [HEAD]: 16, [CHEST]: 14 }, UP = 2.278 - 1.566, BIG = 1.04;      // the same head on the horse's rig, which looks towards +z
@@ -58,8 +59,9 @@ class Head {
     }
     return this;
   }
-  build(rider) {
-    const n = this.s.length, g = new T.BufferGeometry(), id = new Uint8Array(4 * n), w = new Uint8Array(4 * n), to = j => (rider ? RIDER[j] : j);
+  // joints: which are the head and the chest, where the model is not the billman's.
+  build(rider, joints = null) {
+    const n = this.s.length, g = new T.BufferGeometry(), id = new Uint8Array(4 * n), w = new Uint8Array(4 * n), to = j => (rider ? RIDER[j] : joints ? joints[j] : j);
     let { p, n: normal } = this;
     if (rider) {      // turned about to face the other way, and lifted into the saddle
       p = p.map((v, k) => (k % 3 === 1 ? (v - 1.566) * BIG + 1.566 + UP : -v * BIG)); normal = normal.map((v, k) => (k % 3 === 1 ? v : -v));
@@ -96,12 +98,12 @@ const cup = (h, mail) => {      // the bascinet, or the same shape as a mail hoo
   return h.sheet(a.filter(t => angle(t) <= OPEN + 1e-6), 1, (t, j) => on(t, BROW + .010 * (1 - j), .0975, .1165), DULL, PLATE);
 };
 // The curtain of mail, from the chin and the edge of the helmet down over the shoulders.
-const aventail = h => {
+const aventail = (h, colour = MAIL, finish = RINGS) => {
   const rows = h.fine ? 6 : 2;
   return h.sheet(h.round(), rows, (t, j) => {
     const u = j / rows, s = abs(sin(t)), b = angle(t), top = 1.556 + .048 * smooth(OPEN * .72, OPEN * 1.1, b), hem = 1.432 + .052 * s * s + (h.fine ? .004 * sin(t * 9) : 0), out = u ** 2.1;
     return on(t, top + (hem - top) * u, .090 + .108 * out, (b < 1.2 ? .112 : .106) + .040 * out);
-  }, MAIL, RINGS, { sag: j => smooth(.15, 1, j / rows) });
+  }, colour, finish, { sag: j => smooth(.15, 1, j / rows) });
 };
 const kettle = (h, g) => h.take(g, (x, y, z, u) => HAT(u), DULL, PLATE);
 const helm = h => {
@@ -142,14 +144,17 @@ export async function loadHelms() {
   const pick = (kinds, who, close) => Object.fromEntries(kinds.map(k => { const s = sets[k][who]; return ['helm ' + k, close ? { ...s, geometry: s.near, small: null } : s]; }));
   return { foot: close => pick(['bascinet', 'kettle', 'helm'], 'foot', close), rider: () => pick(Object.keys(KINDS), 'rider', false) };
 }
-function helmMaterial(map, texture) {
+// folk: each man has a skin, a build of face, a beard and a dyed cap of his own (render/folk.js).
+// Paint above .9 is the archer's picture, .4 is hair and .2 is dyed cloth.
+function helmMaterial(map, texture, folk = null) {
   const m = skin(new T.MeshStandardMaterial({ map, vertexColors: true, side: T.DoubleSide }), texture), before = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'yew-helm-v1';
+  m.customProgramCacheKey = () => 'yew-helm-v2' + !!folk;
   m.onBeforeCompile = s => {
     before(s);
     s.vertexShader = 'attribute vec4 finish; varying vec4 vFinish; varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFinish=finish; vRest=position;');
     s.fragmentShader = 'varying vec4 vFinish; varying vec3 vRest;\n' + s.fragmentShader
-      .replace('#include <map_fragment>', `diffuseColor.rgb*=mix(vec3(1.),texture2D(map,vMapUv).rgb,vFinish.x);
+      .replace('#include <map_fragment>', `diffuseColor.rgb*=mix(vec3(1.),texture2D(map,vMapUv).rgb,step(.9,vFinish.x));
+        ${folk ? folk.fragment : ''}
         // Rows of rings, each row shifted by half a ring.
         vec2 link=vec2(atan(vRest.x,vRest.z)*17.,vRest.y*150.); link.x+=.5*mod(floor(link.y),2.);
         float blur=smoothstep(.3,.9,max(fwidth(vRest.y)*150.,fwidth(vRest.x)*150.)), ring=length(fract(link)-.5);
@@ -157,6 +162,7 @@ function helmMaterial(map, texture) {
         diffuseColor.rgb*=1.+.85*rings*vFinish.w;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vFinish.y;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vFinish.z;');
+    if (folk) folk.head(s);
   };
   return m;
 }
