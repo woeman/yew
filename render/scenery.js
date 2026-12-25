@@ -8,8 +8,9 @@ import { makeTown, houses, church, planks, wallTexture, MOAT } from './harfleur.
 import { ridgeScenery } from './crecy.js';
 import { RIVER } from './ground.js';
 import { AT, Kit, kitMaterial, makeGrass, makeTrees, plantSheet } from './plants.js';
+import { makeDrift, stripAt } from './wind.js';
 import { makeFarLand, makeLand, makeWater } from './horizon.js';
-import { barrel, basket, burntHouse, campfire, cart, cog, hurdle, logPile, rick, ridgeTent, roundTent, shotPile, stump } from './camp.js';
+import { barrel, basket, burntHouse, campfire, cart, cog, hurdle, logPile, rick, ridgeTent, roundTent, shotPile, stook, stump } from './camp.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot } = Math;
 const frac = x => x - floor(x);
@@ -26,7 +27,7 @@ export const LOOKS = {
   river: { fog: [100, 430], season: 'october',
     ground: { green1: [.135, .155, .054], green2: [.070, .104, .036], straw: [.270, .215, .100], soil1: [.105, .074, .048], soil2: [.185, .135, .088], leaf: [.25, .145, .05], mud: [.075, .053, .036], strips: .62, litter: .7, damp: .42 } },
   ridge: { fog: [170, 640], wide: 40, season: 'summer',
-    ground: { green1: [.205, .185, .062], green2: [.112, .128, .040], straw: [.345, .250, .095], soil1: [.165, .120, .074], soil2: [.275, .215, .140], leaf: [.12, .10, .045], mud: [.150, .108, .068], strips: .9, litter: .5, damp: .12, woods: .54 } },
+    ground: { green1: [.205, .185, .062], green2: [.112, .128, .040], straw: [.345, .250, .095], soil1: [.165, .120, .074], soil2: [.275, .215, .140], leaf: [.12, .10, .045], mud: [.150, .108, .068], strips: .9, corn: .13, litter: .5, damp: .12, woods: .54 } },
   agincourt: { fog: [130, 560], season: 'late',
     ground: { green1: [.130, .140, .050], green2: [.075, .100, .034], straw: [.250, .190, .090], soil1: [.105, .068, .042], soil2: [.190, .128, .080], leaf: [.29, .135, .045], mud: [.072, .047, .031], furrows: 1, litter: .95, damp: .52, wood: [.10, .066, .036], woods: .47 } },
 };
@@ -191,7 +192,37 @@ function flown(look, x, z, more = 0) {
   });
 }
 
-function planting(scene, b, look, r, land, sheet, mat, ground) {
+// What gives the open ground its height when it is seen from above. All of it keeps off the tracks and out of the English
+// line, and none of it is known to the rules: men walk through it.
+function standing(look, r, f, clear, y, tufts, trees, kit) {
+  const depth = f.def.depth, name = look.name, room = (x, z, d) => clear(x, z) > d && !flown(name, x, z);
+  if (look.ground.strips) {
+    const corn = look.ground.corn || 0;
+    for (let z = -depth - 4; z < -30; z += 1.18) for (let x = -f.half - 14; x < f.half + 14; x += 1.18) {
+      const px = x + r(-.6, .6), pz = z + r(-.6, .6), s = stripAt(px, pz);
+      if (corn && pz < -40 + 4 * sin(px * .37) + 2.5 * sin(px * 1.1 + 1) && s.crop > .345 && s.crop < .335 + corn && s.u > .07 && s.u < .93 && s.head > 3 && clear(px, pz) > 0) tufts.push({ x: px, y: y(px, pz), z: pz, kind: 'corn', need: .80 });
+    }
+    // Sheaves stooked in rows down the stubble in August. By October they are in, and thorn and bramble mark the baulks.
+    const set = [];
+    for (let z = -depth; z < -36; z += .8) for (let x = -f.half - 8; x < f.half + 8; x += .8) {
+      const s = stripAt(x, z); if (s.head < 5) continue;
+      if (corn) {
+        if (s.crop < .345 + corn || s.crop > .61 || abs(s.u - .5) > .09 || !room(x, z, 1.2) || set.some(([a, b]) => hypot(a - x, b - z) < 8.5)) continue;
+        set.push([x, z]); stook(kit, r, x, y(x, z), z, s.turn);
+      } else if (min(s.u, 1 - s.u) < .05 && r() < .035 && clear(x, z) > 3) trees.push({ x, y: y(x, z) - .1, z, h: r(.6, 1.5), kind: 'shrub' });
+    }
+  }
+  if (name === 'siege') for (const [px, pz, w, d, a] of look.plots) {
+    // Each burnt house had its garden: a wattle fence, rows of cabbages and beans, an apple tree or two.
+    const s = px > 0 ? 1 : -1, gx = px + s * (w + 6.5), W = 4.6, D = 5.6, P = (u, v) => V(gx + u * cos(a) + v * sin(a), 0, pz - u * sin(a) + v * cos(a)); if (clear(gx, pz) < 5) continue;
+    for (const [q, e] of [[[-W, -D], [W, -D]], [[W, -D], [W, D]], [[W, D], [-W * .2, D]], [[-W, D * .5], [-W, -D]]]) for (let k = 0; k < 3; k++) { if (r() < .15) continue; const m = u => { const v = P(q[0] + (e[0] - q[0]) * u, q[1] + (e[1] - q[1]) * u); v.y = y(v.x, v.z); return v; }; hurdle(kit, m(k / 3), m((k + .96) / 3), .95, r); }
+    for (let u = -W + 1; u < W - .5; u += 1.15) for (let v = -D + .8; v < D - .5; v += .62) if (r() < .82) { const c = P(u + r(-.08, .08), v); tufts.push({ x: c.x, y: y(c.x, c.z), z: c.z, kind: 'weed', need: -1, s: r(1, 1.45) }); }
+    for (const v of [-D - 2.5, D + 3]) { const c = P(r(-3, 3), v); if (room(c.x, c.z, 3)) trees.push({ x: c.x, y: y(c.x, c.z) - .1, z: c.z, h: r(3.6, 5), kind: 'oak' }); }
+  }
+  if (name === 'siege') for (let i = 0; i < 46; i++) { const x = r(-1, 1) * f.halfWidth(-60), z = r(-depth, -34); if (clear(x, z) > 2) for (let k = floor(r(1, 4)); k > 0; k--) trees.push({ x: x + r(-1.6, 1.6), y: -.1, z: z + r(-1.6, 1.6), h: r(.5, 1.25), kind: 'shrub' }); }
+}
+
+function planting(scene, b, look, r, land, sheet, mat, ground, kit) {
   const f = b.field, depth = f.def.depth, behind = f.def.behind, trees = [], tufts = [], y = land.at, name = look.name;
   const routes = Object.values(b.routes || {}), clear = (x, z) => routes.reduce((m, rt) => min(m, rt.project(x, z).d - rt.half), 99);
   const tree = (x, z, h, kind) => { if (kind === 'shrub' || !flown(name, x, z)) trees.push({ x, y: y(x, z) - .15, z, h, kind }); }, side = i => (i % 2 ? -1 : 1), KIND = ['oak', 'elm', 'ash'];
@@ -232,8 +263,6 @@ function planting(scene, b, look, r, land, sheet, mat, ground) {
       if (y(px, pz) > 1) tree(px, pz, r(8, 15), 'far');
     }
   }
-  makeTrees(scene, mat, r, look.season, trees);
-
   const add = (kind, x, z, need, s) => { const h = y(x, z); if (h > -.25) tufts.push({ x, y: h, z, kind, need, s }); };
   const plough = name === 'agincourt', dry = name === 'siege' || name === 'ridge';
   for (let i = 0; i < 9500; i++) {
@@ -246,14 +275,16 @@ function planting(scene, b, look, r, land, sheet, mat, ground) {
   for (let i = 0; i < 2600; i++) { const z = r(-depth, -8), x = r(-1, 1) * edge(z), d = clear(x, z); if (d < -1.5 || d > 3.5) continue; add(r() < .55 ? 'meadow' : 'grass', x, z, .4, 1); }
   if (name === 'river') for (let i = 0; i < 2600; i++) { const s = i % 2, z = s ? RIVER.to + r(-4, 5) : RIVER.from + r(-4.5, 4), x = r(-1, 1) ** 3 * 150 + r(-20, 20); if (abs(x) > 4 && y(x, z) > -1.1) tufts.push({ x, y: max(-.75, y(x, z)), z, kind: 'reeds', need: -1, s: r(.7, 1.1) }); }
   if (name === 'siege') for (let i = 0; i < 2600; i++) { const s = side(i), z = r(-depth + 4, 46), x = s * (edge(z) + r(2, 22)), h = y(x, z); if (h < -.1 && h > -1.0) tufts.push({ x, y: h, z, kind: 'reeds', need: -1, s: r(.6, 1) }); }
+  standing(look, r, f, clear, y, tufts, trees, kit);
+  makeTrees(scene, mat, r, look.season, trees);
   return makeGrass(scene, ground, sheet, r, tufts);
 }
 
 export async function makeScenery(scene, b, look, r, ground, fx, clock, noise) {
   const bank = ground.bank, before = new Set(); scene.traverse(o => before.add(o));
-  const land = makeLand(b, look, bank, noise), sheet = plantSheet(r), mat = kitMaterial(sheet, clock), kit = new Kit(), fires = [], own = { kit, fires, mat, sheet };
+  const land = makeLand(b, look, bank, noise), sheet = plantSheet(r), mat = kitMaterial(sheet, clock, ground.air.uniforms), kit = new Kit(), fires = [], own = { kit, fires, mat, sheet };
   makeFarLand(scene, land, look, ground);
-  const thin = planting(scene, b, look, r, land, sheet, mat, ground);
+  const thin = planting(scene, b, look, r, land, sheet, mat, ground, kit), drift = makeDrift(scene, ground, { siege: 'ash', ridge: 'chaff' }[look.name] || 'leaves');
   let place;
   if (look.name === 'siege') {
     const gz = b.data.gate.z - 6;
@@ -280,6 +311,6 @@ export async function makeScenery(scene, b, look, r, ground, fx, clock, noise) {
   if (kit.count) kit.draw(scene, 'What stands on the field', mat);
   // All of it that is solid throws a shadow on the painted ground.
   scene.traverse(o => { if (o.isMesh && !before.has(o) && o.userData.casts === undefined && !o.material.isShaderMaterial && !o.material.transparent && o.name !== 'The army crossing') o.userData.casts = true; });
-  const tick = place.tick; place.tick = (...a) => tick.apply(place, a); place.thin = thin; place.mat = mat;
+  const tick = place.tick; place.tick = (...a) => tick.apply(place, a); place.thin = camera => { thin(camera); drift(camera); }; place.mat = mat;
   return place;
 }

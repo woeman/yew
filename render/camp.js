@@ -88,6 +88,11 @@ export function burntHouse(k, r, x, y, z, w, d, yaw) {
   for (let i = 0; i < 12; i++) { const s = P(r(-hw, hw) * 1.2, .04, r(-hd, hd) * 1.2); k.box(s.x, s.y - .05, s.z, r(.2, .5), r(.12, .3), r(.2, .45), AT.stone, C(.3, .28, .26), r(0, 3)); }
 }
 export function stump(k, r, x, y, z) { const s = r(.22, .42); k.rod(V(x, y - .15, z), V(x + r(-.05, .05), y + r(.3, .65), z), s * 1.3, s, AT.bark, [C(.22, .18, .14), C(.4, .33, .25)], 8, { cap: AT.log }); }
+// Eight or ten sheaves leaned together in a row to dry.
+export function stook(k, r, x, y, z, yaw) {
+  const P = put(x, y, z, yaw);
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const b = (i - 1.5) * .46 + r(-.05, .05), t = r(.82, 1.08), at = P(s * .36, -.05, b), top = P(s * .05 + r(-.05, .05), 1.02, b + r(-.06, .06)); k.rod(at, at.clone().lerp(top, .62), .24, .12, AT.hay, [C(.55, .5, .42).multiplyScalar(t), C(1.05, .98, .8).multiplyScalar(t)], 6); k.rod(at.clone().lerp(top, .62), top.clone().add(V(0, .2, 0)), .12, .25, AT.hay, [C(.9, .82, .62).multiplyScalar(t), C(1.25, 1.12, .8).multiplyScalar(t)], 6, { sway: .03 }); }
+}
 export function rick(k, r, x, y, z, s = 1) { k.rod(V(x, y - .2, z), V(x, y + 2 * s, z), 1.9 * s, 2.3 * s, AT.hay, [C(.5, .48, .44), C(.82, .8, .74)], 12); k.rod(V(x, y + 1.9 * s, z), V(x, y + 4.3 * s, z), 2.55 * s, .1, AT.thatch, [C(.62, .6, .55), C(.95, .92, .84)], 12); }
 
 // An English cog at anchor: a round hull, castles fore and aft, one mast, the sail furled on its yard.

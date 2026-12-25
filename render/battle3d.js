@@ -630,7 +630,7 @@ export async function makeBattlefield(canvas, b) {
     drawEnglish(b, t);
     drawFrench(b, t, dt);
     drawDead(dt);
-    place3d.tick(dt, t, big); place3d.thin(camera);
+    place3d.tick(dt, t, big); place3d.thin(camera); terrain.air.draw();
     // Mist creeps over the wet ground, and dust hangs over the dry.
     airT -= dt;
     if (airT <= 0 && !api.fp) { airT = .7; fx.add(fx.dry > .5 ? 'haze' : 'mist', api.view.x + (Math.random() - .5) * 90, 1.2, api.view.z - 45 * Math.random() - 5, .4, 0, .1, fx.dry > .5 ? 2 : 1); }

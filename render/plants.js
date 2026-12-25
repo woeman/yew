@@ -2,6 +2,7 @@
 // One sheet and one material serve all of it, so a whole wood or a whole camp is only a few draws.
 import * as T from '../three.module.min.js';
 import { bend } from './ridge.js';
+import { AIR } from './wind.js';
 
 const { sin, cos, abs, max, min, floor, sqrt, PI, hypot } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -9,7 +10,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 // ---------------------------------------------------------------- the sheet
 const CELL = 256, ACROSS = 8, DOWN = 4;
 export const AT = { grass: 0, meadow: 1, weed: 2, flower: 3, leaves: 4, sprays: 5, autumn: 6, twigs: 7, reeds: 8, stubble: 9, fern: 10, ivy: 11, bark: 12, plank: 13, canvas: 14, stripe: 15,
-  wattle: 16, thatch: 17, stone: 18, iron: 19, wicker: 20, char: 21, plain: 22, rope: 23, hay: 24, log: 25 };
+  wattle: 16, thatch: 17, stone: 18, iron: 19, wicker: 20, char: 21, plain: 22, rope: 23, hay: 24, log: 25, corn: 26 };
 let sheet = null;
 export function plantSheet(rand) {
   if (sheet) return sheet;
@@ -48,6 +49,9 @@ export function plantSheet(rand) {
   cell(AT.twigs, () => { boughs(10, 74); boughs(6, 90); mass(60, 20, 112, gold); });
   cell(AT.reeds, () => { for (let i = 0; i < 30; i++) blade(128 + r(-92, 92), 254, r(150, 246), r(-.2, .2), r(2.4, 4.6), 70, r(170, 240)); for (let i = 0; i < 8; i++) { const px = 40 + i * 25 + r(-8, 8), h = r(180, 236); x.fillStyle = '#7a5a36'; x.fillRect(px - 1.4, 254 - h, 2.8, h); x.beginPath(); x.ellipse(px, 254 - h, 5, 17, r(-.1, .1), 0, 7); x.fillStyle = '#6b472a'; x.fill(); } });
   cell(AT.stubble, () => { for (let i = 0; i < 70; i++) { const px = r(8, 248), h = r(60, 130); x.strokeStyle = grey(r(120, 250)); x.lineWidth = r(3, 5); x.beginPath(); x.moveTo(px, 254); x.lineTo(px + r(-14, 14), 254 - h); x.stroke(); } });
+  // Ripe wheat, heavy in the ear.
+  cell(AT.corn, () => { for (let i = 0; i < 74; i++) { const px = r(4, 252), h = r(165, 232), lean = r(-.10, .16), v = r(.62, 1.1), tx = px + lean * h, ty = 254 - h; x.strokeStyle = `rgb(${190 * v | 0},${146 * v | 0},${70 * v | 0})`; x.lineWidth = 2.4; x.beginPath(); x.moveTo(px, 254); x.quadraticCurveTo(px, 254 - h * .6, tx, ty); x.stroke();
+    x.fillStyle = `rgb(${min(255, 236 * v) | 0},${188 * v | 0},${92 * v | 0})`; for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { x.beginPath(); x.ellipse(tx + s * 2.6 + lean * k * -5, ty + k * 5.6, 2.5, 5, s * .45, 0, 7); x.fill(); } } });
   cell(AT.fern, () => { for (let i = 0; i < 11; i++) { const a = -PI / 2 + r(-1.1, 1.1), l = r(120, 225); for (let k = 0; k < 17; k++) { const u = k / 17, px = 128 + cos(a) * l * u, py = 252 + sin(a) * l * u + u * u * 34; for (const s of [-1, 1]) leaf(px + cos(a + s * 1.2) * 14 * (1 - u), py + sin(a + s * 1.2) * 14 * (1 - u), a + s * 1.2, 36 * (1.1 - u), 6, r(100, 220), gold); } } });
   cell(AT.ivy, () => mass(420, 21, 124));
   // ---- solid stuffs: bark, timber, cloth, wicker, thatch, stone
@@ -118,12 +122,12 @@ export class Kit {
 }
 
 // ---------------------------------------------------------------- the material all of it shares
-export function kitMaterial(map, clock) {
+export function kitMaterial(map, clock, air) {
   const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: .42 });
   m.alphaToCoverage = true;
   m.onBeforeCompile = s => {
-    s.uniforms.wind = clock;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 sway; uniform float wind; varying float dyed;')
+    s.uniforms.wind = clock; Object.assign(s.uniforms, air);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 sway; uniform float wind; varying float dyed;' + AIR)
       .replace('#include <color_vertex>', 'vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor.xyz*=mix(vec3(1.),instanceColor.xyz,sway.y);\n#endif\ndyed=sway.y;')
       .replace('#include <fog_vertex>', '#ifdef USE_FOG\nvFogDepth=length(mvPosition.xyz);\n#endif')      // the same haze as the land they stand on
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -131,10 +135,12 @@ export function kitMaterial(map, clock) {
         #ifdef USE_INSTANCING
         root=vec3(instanceMatrix[3]);
         #endif
-        float gust=sin(wind*1.1+root.x*.09+root.z*.07)*.6+sin(wind*2.7+root.x*.5+position.y*.7+position.x)*.4;
-        transformed.xz+=sway.x*gust*vec2(.9,.4); }`);
+        float blow=gustAt(root.xz), gust=.5+1.5*blow+sin(wind*1.1+root.x*.4+root.z*.3)*.45+(.35+.9*blow)*sin(wind*4.3+root.x*1.7+position.y*1.9+position.x*2.3+position.z)*.5;
+        transformed.xz+=sway.x*gust*vec2(.92,.39); vColor.xyz*=.62+.38*cloudAt(root.xz+position.xz*step(abs(root.x)+abs(root.z),.01)); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float dyed;')
       .replace('#include <map_fragment>', 'vec4 cut=texture2D(map,vMapUv); cut.rgb/=max(cut.a,.03); diffuseColor.rgb*=pow(cut.rgb,vec3(2.2)); diffuseColor.a=clamp(cut.a*1.25,0.,1.); if(dyed>.5) diffuseColor.a*=smoothstep(10.,32.,length(vViewPosition));')
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\nif(length(vViewPosition)>110.){ if(diffuseColor.a<.5) discard; diffuseColor.a=1.; }')      // far off, half-covered pixels show as dark specks
+      .replace('#include <fog_fragment>', '#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,pow(fogColor,vec3(2.2)),min(.86,smoothstep(fogNear,fogFar,vFogDepth)));\n#endif')      // haze never quite closes over them
       // The last line thins out leaves close to the eye, so a tree never hides the fight behind it.
       // Leaves and cloth are lit by the way the whole tree or tent faces, not by which side of the picture is seen.
       .replace('#include <normal_fragment_begin>', 'float faceDirection=1.; vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;');
@@ -205,26 +211,29 @@ export function makeTrees(scene, mat, r, season, at) {
 
 // ---------------------------------------------------------------- grass
 // Tufts stand where the painted ground has grass, take their colour from it, and lie down where it has been churned.
-const TUFTS = { grass: [.42, .8], meadow: [.6, 1.05], weed: [.35, .6], flower: [.5, .85], stubble: [.22, .34], reeds: [1.5, 2.6], fern: [.6, 1] };
+const TUFTS = { grass: [.42, .8], meadow: [.6, 1.05], weed: [.35, .6], flower: [.5, .85], stubble: [.22, .34], reeds: [1.5, 2.6], fern: [.6, 1], corn: [1.15, 1.45] };
 export function makeGrass(scene, ground, map, r, list) {
   const size = 46, chunks = new Map();
-  for (const t of list) { const k = floor(t.x / size) + ',' + floor(t.z / size); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(t); }
+  for (const t of list) { const wide = t.kind === 'corn' ? 2 * size : size, k = (t.kind === 'corn' ? 'corn' : '') + floor(t.x / wide) + ',' + floor(t.z / wide); if (!chunks.has(k)) chunks.set(k, []); chunks.get(k).push(t); }
   const shape = new T.InstancedBufferGeometry(), p = [], uv = [], ix = [];
   for (let k = 0; k < 2; k++) { const c = cos(k * 1.6 + .3), s = sin(k * 1.6 + .3), j = k * 4; for (const [u, v] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { p.push(u * c, v, u * s); uv.push(u + .5, 1 - v); } ix.push(j, j + 1, j + 2, j, j + 2, j + 3); }
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide, uniforms: { ...ground.uniforms, map: { value: map } },
     vertexShader: `
       attribute vec4 place; attribute vec3 cut; varying vec2 vUv; varying vec3 tone,lit; varying float high,far;
-      uniform sampler2D paintA,paintB,churn; uniform vec4 area,grid; uniform vec3 key,shade,sun; uniform float t,day;${bend()}
+      uniform sampler2D paintA,paintB,churn; uniform vec4 area,grid; uniform vec3 key,shade,sun; uniform float t,day;${bend()}${AIR}
       void main(){
         vec2 uv0=(place.xz-area.xy)/area.zw; vec4 A=texture2D(paintA,uv0); float dark=texture2D(paintB,uv0).b;
         float wet=texture2D(churn,(place.xz-grid.xy)/grid.zw).r;
         float grows=smoothstep(cut.z-.12,cut.z+.12,A.a)*(1.-.8*smoothstep(.5,.9,wet));
-        float yaw=cut.x*17., c=cos(yaw), s=sin(yaw); vec3 q=vec3(position.x*c-position.z*s,position.y,position.x*s+position.z*c)*place.w*vec3(1.25,1.,1.25)*step(.12,grows)*(.45+.55*grows);
-        float gust=sin(t*1.5+place.x*.16+place.z*.11)*.6+sin(t*3.7+place.x*.9+place.z*.6)*.4; q.xz+=vec2(.16,.07)*gust*position.y*position.y*place.w;
+        float yaw=cut.x*17., c=cos(yaw), s=sin(yaw); vec3 q=vec3(position.x*c-position.z*s,position.y,position.x*s+position.z*c);
+        // From high up one picture turned to the eye does for the pair that cross.
+        if(cameraPosition.y>26.){ float a=(cut.x-.5)*1.1; vec2 R=normalize(vec2(viewMatrix[0][0],viewMatrix[2][0])); R=mat2(cos(a),sin(a),-sin(a),cos(a))*R; q.xz=R*(uv.x-.5); if(gl_VertexID>3) q=vec3(0.); }
+        q*=place.w*vec3(1.25,1.,1.25)*step(.12,grows)*(.45+.55*grows);
+        float blow=gustAt(place.xz), gust=.35+2.3*blow+sin(t*3.7+place.x*1.3+place.z*.9+cut.x*6.)*(.3+.5*blow); vec2 lean=vec2(.92,.39)*min(.62,.17*gust)*position.y*position.y*place.w; q.xz+=lean; q.y-=dot(lean,lean)*.5/max(.3,place.w);
         vec3 w=vec3(place.x,place.y+ridge(place.z)-.03,place.z)+q;
         float cell=floor(cut.y+.5); vUv=(vec2(mod(cell,8.),floor(cell/8.))+.012+uv*.976)/vec2(8.,4.);
-        tone=A.rgb*A.rgb; high=position.y; lit=shade*(1.-.22*dark)+.52*key*(1.-.86*dark);
+        tone=A.rgb*A.rgb; high=position.y; lit=shade*(1.-.22*dark)+(.52+.34*blow*position.y)*key*(1.-.86*dark)*cloudAt(place.xz);
         far=distance(cameraPosition,w); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
         lit*=(1.+.30*smoothstep(10.,50.,cameraPosition.y))*mix(vec3(.2,.27,.44),vec3(1.),day);
       }`,
@@ -232,7 +241,7 @@ export function makeGrass(scene, ground, map, r, list) {
       varying vec2 vUv; varying vec3 tone,lit; varying float high,far; uniform sampler2D map; uniform vec3 fogTint; uniform float fogNear,fogFar;
       void main(){ vec4 c=texture2D(map,vUv); c.rgb/=max(c.a,.03); float a=clamp(c.a*1.3,0.,1.); a=smoothstep(.4,.4+max(fwidth(a),.02),a); if(a<.02) discard;
         float bright=max(c.r,max(c.g,c.b)), hue=smoothstep(.12,.34,bright-min(c.r,min(c.g,c.b)));
-        vec3 own=mix(tone*(.42+1.5*bright*bright)*mix(vec3(.86,.95,.95),vec3(1.30,1.20,.96),high)*(.72+.75*high),c.rgb*c.rgb*.62,hue);
+        vec3 own=mix(tone*(.42+1.5*bright*bright)*mix(vec3(.86,.95,.95),vec3(1.30,1.20,.96),high)*(.72+.75*high),c.rgb*c.rgb*(.30+.34*high),hue);
         gl_FragColor=vec4(mix(own*lit,fogTint,smoothstep(fogNear,fogFar,far)),a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -240,18 +249,19 @@ export function makeGrass(scene, ground, map, r, list) {
   });
   mat.alphaToCoverage = true;
   const meshes = [];
-  for (const tufts of chunks.values()) {
+  for (const [key, tufts] of chunks) {
+    const corn = key.startsWith('corn'); if (corn) for (let i = tufts.length - 1; i > 0; i--) { const j = floor(r(0, i + 1)); [tufts[i], tufts[j]] = [tufts[j], tufts[i]]; }
     const g = new T.InstancedBufferGeometry(); g.setAttribute('position', shape.attributes.position || new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
     const a = [], c = [], mid = V(0, 0, 0);
     for (const t of tufts) { const [lo, hi] = TUFTS[t.kind]; a.push(t.x, t.y, t.z, r(lo, hi) * (t.s || 1)); c.push(r(), AT[t.kind], t.need ?? .42); mid.add(t); }
     g.setAttribute('place', new T.InstancedBufferAttribute(new Float32Array(a), 4)); g.setAttribute('cut', new T.InstancedBufferAttribute(new Float32Array(c), 3));
-    mid.multiplyScalar(1 / tufts.length); g.boundingSphere = new T.Sphere(mid, size * .78 + 14); g.instanceCount = tufts.length;
-    const m = new T.Mesh(g, mat); m.name = 'Grass'; m.userData = { mid, all: tufts.length }; scene.add(m); meshes.push(m);
+    mid.multiplyScalar(1 / tufts.length); g.boundingSphere = new T.Sphere(mid, size * (corn ? 1.5 : .78) + 14); g.instanceCount = tufts.length;
+    const m = new T.Mesh(g, mat); m.name = 'Grass'; m.userData = { mid, all: tufts.length, corn }; scene.add(m); meshes.push(m);
   }
   const eye = new T.Vector3();
   // Far off, fewer tufts do. They are in no order, so any part of a chunk is spread over the whole of it.
   return function thin(camera) {
     eye.setFromMatrixPosition(camera.matrixWorld);
-    for (const m of meshes) { const d = eye.distanceTo(m.userData.mid); m.geometry.instanceCount = floor(m.userData.all * (d < 60 ? 1 : d < 110 ? .7 : d < 190 ? .42 : .2)); }
+    for (const m of meshes) { const d = eye.distanceTo(m.userData.mid); m.geometry.instanceCount = floor(m.userData.all * (m.userData.corn ? d < 100 ? 1 : d < 190 ? .72 : .4 : d < 60 ? 1 : d < 110 ? .5 : d < 190 ? .24 : .12)); }
   };
 }

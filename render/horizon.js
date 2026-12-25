@@ -3,6 +3,7 @@
 import * as T from '../three.module.min.js';
 import { bend } from './ridge.js';
 import { RIVER, SUN } from './ground.js';
+import { AIR } from './wind.js';
 
 const { sin, cos, abs, max, min, PI, hypot, atan2 } = Math;
 const sat = x => max(0, min(1, x)), smooth = x => x * x * (3 - 2 * x), step = (a, b, x) => smooth(sat((x - a) / (b - a)));
@@ -46,7 +47,7 @@ export function makeFarLand(scene, land, look, ground) {
     side: T.DoubleSide,
     uniforms: { ...ground.uniforms, green1: { value: v(p.green1) }, green2: { value: v(p.green2) }, straw: { value: v(p.straw) }, soil: { value: v(p.soil1) }, wood: { value: v(p.wood || [.05, .07, .025]) }, woods: { value: p.woods ?? .56 } },
     vertexShader: `varying vec3 p,N;${bend()} void main(){ p=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragmentShader: `varying vec3 p,N; uniform vec3 green1,green2,straw,soil,wood,key,shade,fogTint,sun; uniform float woods,day,fogNear,fogFar,t; uniform sampler2D grainL;
+    fragmentShader: `varying vec3 p,N; uniform vec3 green1,green2,straw,soil,wood,key,shade,fogTint,sun; uniform float woods,day,fogNear,fogFar,t; uniform sampler2D grainL;${AIR}
       float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){
@@ -57,8 +58,8 @@ export function makeFarLand(scene, land, look, ground) {
         float d=min(min(f.x,size.x-f.x),min(f.y,size.y-f.y)); col=mix(col,wood,(1.-smoothstep(1.6,3.4,d+cloth*1.6))*step(.3,h(c+4.))*.85);
         float forest=smoothstep(woods,woods+.05,n(p.xz*.0085+7.)*.72+n(p.xz*.035)*.28); col=mix(col,wood*(.55+1.0*texture2D(grainL,p.xz*.045).r),forest);
         col=mix(col,vec3(.13,.12,.08)*(.7+.6*cloth),smoothstep(.6,-.5,p.y));      // salt marsh and mud at the water's edge
-        float light=max(0.,dot(normalize(N),sun)), cloud=sin(p.x*.021+t*.05+sin(p.z*.017)*1.7)*sin(p.z*.026-t*.034);
-        col*=shade+key*light*1.12*(1.+.3*cloud); col*=mix(vec3(.2,.27,.44),vec3(1.),day)*(1.+.18*smoothstep(10.,50.,cameraPosition.y))*.82;
+        float light=max(0.,dot(normalize(N),sun)), cloud=cloudAt(p.xz);
+        col*=shade+key*light*1.12*cloud; col*=mix(vec3(.2,.27,.44),vec3(1.),day)*(1.+.18*smoothstep(10.,50.,cameraPosition.y))*.82;
         // Haze never quite closes over the skyline.
         gl_FragColor=vec4(mix(col,fogTint,min(.90,smoothstep(fogNear,fogFar*1.12,distance(cameraPosition,p)))),1.);
         #include <tonemapping_fragment>
@@ -79,7 +80,7 @@ export function makeWater(scene, land, ground, clock, [x0, x1, z0, z1], y, { tin
   const mat = new T.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { ...ground.uniforms, tint: { value: new T.Vector3(...tint) }, calm: { value: calm } },
     vertexShader: `attribute float deep; varying vec3 p; varying float d;${bend()} void main(){ p=vec3(position.x,position.y+ridge(position.z),position.z); d=deep; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragmentShader: `varying vec3 p; varying float d; uniform float t,fogNear,fogFar,day,calm; uniform vec3 tint,key,shade,skyLow,skyHigh,fogTint,sun; uniform vec4 area; uniform sampler2D paintB;
+    fragmentShader: `varying vec3 p; varying float d; uniform float t,fogNear,fogFar,day,calm; uniform vec3 tint,key,shade,skyLow,skyHigh,fogTint,sun; uniform vec4 area; uniform sampler2D paintB;${AIR}
       float h(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       vec2 wave(vec2 q,vec2 k,float s){ float a=dot(q,k)+t*s; return k*cos(a+sin(a*.37)*1.6)/length(k); }
@@ -87,15 +88,19 @@ export function makeWater(scene, land, ground, clock, [x0, x1, z0, z1], y, { tin
         vec2 q=p.xz; float slow=n(q*.045+t*.03+700.)*.6+n(q*.13-t*.05+300.)*.4, fine=n(q*.8+500.); q+=(slow-.5)*7.;
         float far=distance(cameraPosition,p), near_=1./(1.+far*.012);
         vec2 w=wave(q,vec2(.9,.35),1.1)*.30+wave(q,vec2(-.5,1.25),.9)*.26+wave(q,vec2(2.3,1.1),1.9)*.20*near_+wave(q,vec2(-1.7,2.9),2.3)*.16*near_+wave(q,vec2(5.1,-3.3),3.1)*.12*near_;
-        w*=calm*(.25+1.5*slow*slow); vec3 N=normalize(vec3(-w.x*.085,1.,-w.y*.085)), V=normalize(cameraPosition-p), R=reflect(-V,N);
+        float gust=gustAt(p.xz), cloud=cloudAt(p.xz); w*=calm*(.25+1.5*slow*slow+1.1*gust); vec3 N=normalize(vec3(-w.x*.085,1.,-w.y*.085)), V=normalize(cameraPosition-p), R=reflect(-V,N);
         float f=.03+.97*pow(1.-max(0.,dot(V,N)),4.2), depth=d+(fine-.5)*.22;
-        vec3 sky=mix(skyLow,skyHigh,smoothstep(.0,.42,R.y)); sky*=.86+.22*sin(R.x*7.+R.z*3.+t*.03);
+        vec3 sky=mix(skyLow,skyHigh,smoothstep(.0,.42,R.y)); // Torn cloud slides through it, and it is brighter than it should be, as painters have it.
+        vec2 up=R.xz/(R.y+.3)*3.4+p.xz*.035+vec2(t*.07,t*.03)+w*.35; float torn=smoothstep(.34,.70,n(up)*.62+n(up*2.3+9.)*.38);
+        sky=mix(sky,mix(skyHigh,skyLow,.6),torn*smoothstep(.1,.5,R.y))*mix(.56,1.,smoothstep(.0,.45,R.y))*(.84+.26*sin(R.x*7.+R.z*3.+slow*5.));
         vec2 uv=(p.xz-area.xy)/area.zw; float shadow=(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)?texture2D(paintB,uv).b:0.;
         vec3 under=mix(tint*2.6+vec3(.03,.024,.012),tint,smoothstep(.0,1.1,depth))*(shade+key*.5*(1.-.7*shadow));
-        vec3 c=mix(under+sky*.05,sky*(1.-.45*shadow),f*.92);
+        vec3 c=mix(under+sky*.05,sky*(1.-.45*shadow),min(.94,.22+.12*torn+f*.9-.12*gust));
         float glint=n(q*vec2(1.1,2.6)+vec2(t*.5,-t*.8));       // the hidden sun comes back as sparks, not as a disc
-        c+=pow(max(0.,dot(R,sun)),70.)*smoothstep(.62,.95,glint)*key*.34*near_*(1.-shadow)+pow(max(0.,dot(R,sun)),30.)*key*.02*(1.-shadow);
-        c+=smoothstep(.12,.0,abs(depth-.07))*.05*(shade+key*.4);                    // a pale line where it laps
+        c+=pow(max(0.,dot(R,sun)),70.)*smoothstep(.62,.95,glint)*key*(.34*near_+.5)*cloud*(1.-shadow)+pow(max(0.,dot(R,sun)),14.)*key*.05*cloud*(1.-shadow);
+        // It laps: two thin lines of foam ride in and draw back along the shore.
+        float lap=.10+.07*sin(t*.9+n(q*.25)*7.), edge_=smoothstep(.045,.0,abs(depth-lap))+.55*smoothstep(.04,.0,abs(depth-lap-.17-.05*sin(t*.7+q.x*.3)));
+        c+=edge_*smoothstep(.35,.7,n(q*2.1+t*.2))*.22*(shade+key*.4);
         c*=mix(vec3(.30,.36,.5),vec3(1.),day);
         gl_FragColor=vec4(mix(c,fogTint,min(.92,smoothstep(fogNear,fogFar,far))),smoothstep(-.02,.30,depth)*.95);
         #include <tonemapping_fragment>
