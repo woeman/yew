@@ -75,6 +75,13 @@ These models come from the Meshy community library, where shared models are CC0 
 
 The billman and the man-at-arms below were fitted to the Arrowstorm `Bill` skeleton, so they use its idle, walking and fighting clips. Each has a full-detail mesh with a normal map for close views, and a distant mesh of about 3k triangles that `palette` paints one colour per triangle from `*FarPaint.png`.
 
+## The title and the tutors
+
+- `title.js` and `title.css` are the painted title. It does not build the battlefield; while the player reads it, `fetchAhead()` quietly loads the files the first battle needs. That list is `FIRST_FIELD`, so keep it true when a model or texture is renamed.
+- `tutor.js` teaches while you play: one line at a time, with the right button lit and the battle slowed while it waits. What is taught, and when, is all in `data/tutor.js`. Each lesson is given once. The whole of the first battle at Harfleur is set out for a new player.
+- Adam Hayward, Robert Ashdown and Jean Vasseur are invented. Their jobs are real ones: a centenar led a hundred archers.
+- `node tests/title.test.mjs` checks the lessons and the files.
+
 ## Keeping it quick on phones
 
 - `tools/lighten.mjs` makes the light files: `*Mini.bytes` (men seen from high up, about 450 triangles), `StakeFar.bytes`, `MountFar.bytes`, and the `.webp` pictures. After changing or adding a man, horse or stake, run `npm i --no-save meshoptimizer sharp && node tools/lighten.mjs`. A crowd drawn with `palette` needs its `Mini` file.
@@ -83,3 +90,11 @@ The billman and the man-at-arms below were fitted to the Arrowstorm `Bill` skele
 - The dead share one pose (`still`), so a field full of them costs little.
 - `render/pace.js` watches the frame time. If it stays under 40 frames a second, the 3D picture is drawn with fewer pixels, and it goes back if that did not help. It also builds every shader before the loading screen lifts.
 - `play.html` lists every module for early loading. `tests/preload.test.mjs` fails if the list falls behind the imports.
+
+## Levels, medals and the chronicle
+
+- `data/levels.js` makes a harder or easier copy of any battle's data, and the battle of the day. Fair hands back the battle untouched, so balance is tuned there.
+- `data/honours.js` lists the medals and challenges. No challenge may ask for or reward the killing of the prisoners.
+- `data/chronicle.js` gathers the history already in the battles, the road and `data/history.js` into pages to collect. Correct a fact where it lives, not there.
+- `honours.js` keeps the record in the browser (`yew-honours-1`); `halls.js` and `halls.css` draw it.
+- `node tests/honours.test.mjs` plays the rules through.

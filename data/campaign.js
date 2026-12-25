@@ -43,8 +43,8 @@ export const ROADS = [
     { at: 'harfleur', date: '22 September', title: 'Harfleur surrenders', sick: true, text: 'The town is won, but dysentery has been in the camp for weeks. More than 1,300 sick men are sent home by ship.' },
     { at: 'harfleur', date: '8 October', title: 'What goes on the horses?', text: 'Most of the council tell Henry to sail home. He will march to Calais instead, and there is only so much room on the pack-horses.',
       choice: { key: 'load', options: [
-        { label: 'Bread for eight days', effect: 'Your archers keep their strength', do: { vigour: 1 } },
-        { label: 'Two thousand more arrows', effect: '+2,000 arrows, but hungry men tire sooner', do: { arrows: 2000, vigour: .8 } },
+        { label: 'Bread for eight days', effect: 'Fed men keep their full strength, so they shoot longer before their arms tire', do: { vigour: 1 } },
+        { label: 'Two thousand more arrows', effect: '+2,000 arrows, but hungry men have a fifth less strength in every battle from now on', do: { arrows: 2000, vigour: .8 } },
       ], after: 'Henry’s men carried food for eight days. The march took more than twice that.' } },
     { at: 'blanchetaque', via: ['arques', 'eu'], date: '13 October', title: 'The ford is held', text: 'Arques and Eu have given bread and wine to be left in peace. But the ford at Blanchetaque, which Edward III crossed in 1346, is full of sharpened stakes, and a prisoner says 6,000 men wait behind it. The army turns inland.' },
     { at: 'corbie', via: ['boves'], date: '17 October', title: 'Along the wrong bank', text: 'Every bridge is broken or guarded, and a French army keeps pace on the far side. Food is running short. Outside Corbie, horsemen ride out at the column.' },

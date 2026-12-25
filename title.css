@@ -1,0 +1,62 @@
+/* Yew • the painted title (title.js) and the tutor (tutor.js). The painting is ChatGPT's yew-ui-01. */
+#menu.screen{background:#1a130f;display:block}
+#menu .scene{position:absolute;inset:0;overflow:hidden;animation:dawn 1.6s ease-out both}
+#menu .scene img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+#menu .scene:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#120b08f2 0,#120b08b0 22%,#120b0800 42%)}
+@keyframes dawn{from{opacity:0;filter:brightness(.45)}}
+/* mist over the field, and the sun behind it */
+#menu .mist{position:absolute;left:-60%;top:44%;width:220%;height:16%;opacity:.5;filter:blur(9px);background:radial-gradient(ellipse 22% 50% at 25% 55%,#d9d3d5c0,#d9d3d500),radial-gradient(ellipse 26% 42% at 62% 45%,#cfc9cfb0,#cfc9cf00);animation:drift 38s ease-in-out infinite alternate}
+#menu .mist.two{top:49%;opacity:.34;animation-duration:57s;animation-direction:alternate-reverse}
+#menu .sun{position:absolute;left:68%;top:42.5vh;width:60vw;max-width:340px;aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,#ffc98066,#ffb65a22 35%,#ffb65a00 65%);mix-blend-mode:screen;animation:glow 7s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-12%)}to{transform:translateX(16%)}}
+@keyframes glow{from{opacity:.35}to{opacity:1}}
+#menu h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#menu .menu-box{display:flex;flex-direction:column;align-items:center;text-align:center;position:absolute;left:0;right:0;bottom:0;width:min(86%,400px);margin:0 auto;padding-bottom:calc(var(--bottom) + 10px);gap:10px;animation:rise-in .9s .35s ease-out both}
+@keyframes rise-in{from{opacity:0;transform:translateY(16px)}}
+/* painted buttons: the ends keep their shape, the middle stretches */
+.plaque{width:100%;min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 44px;border:0 solid transparent;color:#ffeed2;letter-spacing:.01em;
+  border-image:url(./assets/title/red.webp) 56 130 fill/28px 65px;clip-path:polygon(18px 0,calc(100% - 18px) 0,100% 17px,100% calc(100% - 17px),calc(100% - 18px) 100%,18px 100%,0 calc(100% - 17px),0 17px);text-shadow:0 2px 3px #2a0505}
+.plaque b{font:400 34px/1 Fell,Georgia,serif}
+.plaque small{font:italic 16px/1.15 Fell;letter-spacing:0;color:#ffe0b4;text-transform:none;margin-top:3px}
+.plaque.blue{min-height:58px;font:400 25px/1 Fell,Georgia,serif;border-image-source:url(./assets/title/blue.webp);text-shadow:0 2px 3px #050a2a}
+.plaque:disabled{opacity:.75}
+#menu .more{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;margin:0}
+#menu .more .plain{margin:0;padding:0 10px;font:17px/1.2 Fell;letter-spacing:.01em;color:#f7dfb4}
+@media (max-height:720px){#menu .more .plain,#menu.fresh .plaque.blue{min-height:37px}#menu .menu-box{gap:7px}}
+/* a first visit is asked one thing; the rest waits below it */
+#menu.fresh #honours-btn,#menu.fresh #level-btn{display:none}
+#menu.fresh .plaque.blue{order:3;width:auto;min-height:44px;padding:0 10px;border-image:none;clip-path:none;font-size:17px;color:#f7dfb4;text-shadow:0 2px 5px #070409}
+#menu.fresh .more{order:2}
+#menu .small{font:italic 15px Fell;color:#cdb79c;margin:2px 0 0}
+@media (min-aspect-ratio:3/4){
+  #menu .scene img{width:auto;height:100%;left:max(0px,calc(50% - 62vh));aspect-ratio:900/1950;object-fit:contain}
+  #menu .scene:before{content:'';position:absolute;inset:-30px;background:url(./assets/title/field.webp) 50% 45%/cover;filter:blur(18px) brightness(.5)}
+  #menu .scene:after,#menu .mist,#menu .sun{display:none}
+  #menu .menu-box{left:max(calc(46.2vh + 20px),calc(50% - 8vh));right:20px;margin:0;bottom:50%;transform:translateY(50%);padding:0;animation:none}
+}
+@media (max-height:480px){.plaque{min-height:62px}.plaque b{font-size:28px}.plaque.blue{min-height:48px;font-size:21px}#menu .menu-box{gap:6px}}
+
+/* the tutor: a slip of vellum under the numbers */
+#tutor{position:absolute;z-index:3;left:10px;right:10px;top:calc(var(--top) + 88px);margin:0 auto;max-width:460px;display:flex;gap:11px;align-items:flex-start;padding:9px 40px 10px 9px;pointer-events:auto;cursor:pointer;
+  color:#2e1d12;text-shadow:none;background:linear-gradient(100deg,#f1ddb9,#e6cc9f 60%,#ecd6ae);border:1px solid #8a6231;box-shadow:inset 0 0 0 3px #efd9b2,inset 0 0 0 4px #b98a43,0 6px 22px #000a;animation:tutor .35s ease-out}
+@keyframes tutor{from{opacity:0;transform:translateY(-10px)}}
+#tutor img{flex:0 0 58px;width:58px;height:58px;object-fit:cover;border:1px solid #8a6231;box-shadow:0 0 0 2px #e0b869}
+#tutor div{min-width:0}
+#tutor small{display:block;font:italic 15px/1.2 Fell;color:#7d1822}#tutor small b{font:inherit}
+#tutor p{font:17px/1.24 Fell;margin:1px 0 0}
+#tutor em{display:block;font:italic 14px/1.2 Fell;color:#6b4c30;margin-top:2px}
+#tutor button{position:absolute;right:0;top:0;width:44px;height:44px;padding:0;display:grid;place-items:center;color:#6b4c30;text-shadow:none}
+#tutor button svg{width:19px;height:19px}
+body[data-screen=council] #tutor,body[data-screen=deploy] #tutor{top:calc(var(--top) + 84px)}
+body.tutoring:not([data-screen=council]) #toast{top:calc(var(--top) + 206px)}
+body.tutoring #breath{top:calc(var(--top) + 206px)}
+body.cine #tutor,body.sight #tutor,body.watching #tutor{display:none}
+.lit{position:relative;z-index:2;animation:lit 1s ease-in-out infinite alternate!important}
+#stats.lit{position:absolute;animation:none!important;background:linear-gradient(90deg,#ffc45e00,#c98a2ec0 20% 80%,#ffc45e00)}
+/* the first battle is set out already, so there is one thing to do */
+body.taught[data-screen=deploy] #deploy .tools,body.taught[data-screen=deploy] #deploy-hint,body.taught[data-screen=deploy] #historical,body.tutoring #fp-hint{display:none}
+@keyframes lit{from{box-shadow:0 0 0 2px #ffd98a,0 0 10px 2px #ffc45e88}to{box-shadow:0 0 0 4px #ffd98a,0 0 26px 9px #ffc45ecc}}
+#tutor-mark{position:absolute;left:0;top:0;width:0;height:0}
+#tutor-mark:before{content:'';position:absolute;width:76px;height:76px;left:-38px;top:-38px;border-radius:50%;animation:lit 1s ease-in-out infinite alternate}
+@media (min-aspect-ratio:1/1){#tutor{left:14px;right:auto;width:min(400px,42vw)}}
+@media (prefers-reduced-motion:reduce){#menu .mist,#menu .sun,#menu .scene,#menu .menu-box,.lit,#tutor-mark:before{animation:none!important}.lit,#tutor-mark:before{box-shadow:0 0 0 4px #ffd98a}}

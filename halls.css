@@ -1,0 +1,72 @@
+/* Yew • medals, challenges, the chronicle, the level and the battle of the day (halls.js) */
+.over{z-index:6;pointer-events:auto}
+#levels,#leaf{display:grid;place-items:center;background:#0c0812c4;z-index:8}
+.levels{width:min(92%,430px);max-height:96%;overflow:auto;touch-action:pan-y}
+.levels h2{font-size:24px;margin:2px 0 12px}
+.levels button{display:flex;align-items:center;gap:13px;width:100%;margin-bottom:8px;padding:9px 12px;text-align:left;letter-spacing:0;background:#1b1220;border:1px solid #cc995555}
+.levels button.on{border-color:var(--gold);background:linear-gradient(105deg,#51202c,#64212d)}
+.levels button b{display:block;font-size:17px}.levels button small{display:block;font:16px/1.22 Fell;text-transform:none;color:#e6d3b8}
+.hint{font:italic 16px/1.3 Fell;color:#d8c4aa;margin:10px 0}
+.level-btn span{opacity:.75;font-weight:inherit}
+/* struck metal */
+.medal{flex:none;display:block;width:44px;height:44px;border-radius:50%;--a:#2c2431;--b:#1a141f;--ink:#8d7f8c;background:linear-gradient(145deg,var(--a),var(--b));box-shadow:0 2px 6px #0009,inset 0 1px 1px #ffffff55}
+.medal svg{display:block;width:100%;height:100%;color:var(--ink);stroke-width:1.9;filter:drop-shadow(0 1px 0 #ffffff40)}
+.medal .rim{stroke-width:1.4;opacity:.6}.medal .beads{stroke-width:1.5;stroke-dasharray:.1 3.05;opacity:.75}
+.medal.big{width:74px;height:74px}.medal.tiny{width:24px;height:24px}.medal.tiny .beads{display:none}
+.medal.m-1{box-shadow:inset 0 0 0 1px #ffffff14}.medal.m-1 svg{filter:none}
+.medal.m0{--a:#a9adb0;--b:#5f6468;--ink:#26292c}.medal.m1{--a:#d79763;--b:#7b4322;--ink:#35180a}
+.medal.m2{--a:#f7f9ff;--b:#98a3b8;--ink:#2a3346}.medal.m3{--a:#ffe9a0;--b:#c18a22;--ink:#4c2f05}
+/* the hall */
+#hall{display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 0,#33202e,#120c18 62%);text-align:center}
+#hall header{position:relative;flex:none;padding:calc(var(--top) + 4px) 0 0;border-bottom:1px solid #aa805266;background:#0c081266}
+#hall header h2{font-size:25px;line-height:44px}
+#hall .out{position:absolute;left:4px;top:calc(var(--top) + 4px);color:var(--gold)}
+#hall nav{display:grid;grid-template-columns:repeat(3,1fr);max-width:560px;margin:4px auto 0}
+#hall nav button{position:relative;min-height:54px;padding:4px 2px 7px;letter-spacing:0;color:#d8c4aa;border-bottom:3px solid transparent}
+#hall nav button[aria-current=true]{color:var(--paper);border-color:var(--gold)}
+#hall nav small{display:block;font:italic 15px/1.2 Fell;color:#cdb79c}
+#hall nav .new:after,.page.new:after,#honours-btn.new:after{content:'';display:inline-block;width:9px;height:9px;margin-left:7px;border-radius:50%;background:#e8604c;box-shadow:0 0 7px #e8604c}
+#hall nav .new:after{position:absolute;top:9px;right:7%}
+.hall-body{flex:1;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:14px max(16px,calc(50% - 270px)) calc(var(--bottom) + 20px)}
+.hall-body h3{font:600 17px var(--display);color:var(--gold);text-align:left;margin:20px 0 8px}
+.next{font:18px/1.3 Fell;padding:10px 14px;background:#0c081280;border:1px solid #cc995555}.next small{display:block;font:italic 15px Fell;color:var(--gold)}
+.medals{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 8px;margin:18px 0}
+.medals>div{display:flex;flex-direction:column;align-items:center;gap:2px}.medals b{font-size:14px;line-height:1.2;margin-top:6px}.medals small{font:italic 15px/1.15 Fell;color:#e6d3b8}
+.medals .unwon b{color:#cdb79c}.medals .unwon small{color:#b5a18a}
+.key{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;max-width:300px;margin:0 auto;font-size:16px;text-align:left}.key span{display:flex;align-items:center;gap:8px}
+.challenge{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:10px 12px;margin-bottom:7px;background:#1b122099;border:1px solid #cc995533}
+.challenge b{font-size:16px;line-height:1.25}.challenge p{font-size:16px;line-height:1.25;color:#d8c4aa}
+.tick{flex:none;width:26px;height:26px;margin-top:1px;border:1px solid #aa805288;border-radius:50%;display:grid;place-items:center}.tick svg{width:18px;height:18px;stroke-width:3;color:#2a1016}
+.challenge.done{border-color:#cc9955aa;background:linear-gradient(105deg,#3b1f2a,#241624)}.done .tick{background:var(--gold);border-color:var(--gold)}.challenge.done b{color:var(--gold)}
+.chapter{margin:0 0 20px}
+.chapter-head{position:relative;height:96px;overflow:hidden;border:1px solid #aa805266;display:flex;align-items:flex-end;justify-content:space-between;padding:8px 13px}
+.chapter-head img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.chapter-head:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0e0a13e8,#0e0a1322 75%)}
+.chapter-head h3,.chapter-head small{position:relative;z-index:1;margin:0}.chapter-head h3{font-size:21px;color:var(--paper)}.chapter-head small{font:italic 17px Fell;color:var(--gold)}
+.page{display:block;width:100%;text-align:left;letter-spacing:0;padding:11px 13px;border-bottom:1px solid #cc995533;background:#1b122077}
+.page b{font-size:16px}.page small{display:block;font:italic 15.5px/1.25 Fell;text-transform:none}.page small:empty{display:none}
+.page.shut{opacity:1;background:none}.page.shut b{color:#a8967f}.page.shut small{color:#b5a18a}
+/* one page, on parchment */
+.leaf{width:min(90%,440px);max-height:88%;overflow:auto;touch-action:pan-y;padding:26px 24px 12px;text-align:center;color:#2f2015;text-shadow:none;background:radial-gradient(ellipse at 50% 40%,#f3e4c3,#dfc698 78%,#c3a26d);box-shadow:0 14px 50px #000c,inset 0 0 40px #8a5f2f55;animation:in .25s ease}
+.leaf .over-name{font:italic 17px Fell;color:#7d1822}.leaf h2{font-size:25px;line-height:1.2;margin:3px 0 14px;color:#2f2015}
+.leaf .words{font-size:19.5px;line-height:1.42;text-align:left}.leaf .words:first-letter{font:600 46px/.86 var(--display);float:left;padding:4px 7px 0 0;color:#7d1822}
+.leaf cite{display:block;margin-top:14px;font:italic 15px/1.3 Fell;color:#5d452f;text-align:left}
+.leaf footer{display:flex;justify-content:space-between;align-items:center;margin-top:14px;border-top:1px solid #8a5f2f66;padding-top:6px}
+.leaf button{color:#5b1620;text-shadow:none}.leaf footer button:first-child,.leaf footer button:last-child{font-size:30px;min-width:56px}
+.leaf button:hover:enabled{color:#2f2015}
+/* the end of a battle */
+.spoils{margin:4px 0 14px;text-align:center;border-bottom:1px solid #aa805255;padding-bottom:4px}
+.spoils.lost{margin:14px 0 2px;border:0;border-top:1px solid #aa805255;padding:12px 0 0}
+#card-text .spoils .next{margin-bottom:10px}
+.spoils .level-btn{margin:0;width:100%;border:1px solid #cc995588;background:#1b1220}
+#card-text .spoils p{margin:0 0 8px}
+.won-medal{display:flex;flex-direction:column;align-items:center;gap:7px;margin-bottom:10px;font:600 16px/1.25 var(--display);color:var(--gold)}.won-medal .medal{animation:struck .6s cubic-bezier(.2,1.5,.5,1)}
+@keyframes struck{from{opacity:0;transform:scale(1.7) rotate(-12deg)}}
+.won-pages{width:100%;margin-bottom:10px;padding:10px 12px;letter-spacing:0;font-size:15px;color:#2f2015;text-shadow:none;background:linear-gradient(#f0dfba,#d8bd8a);border:1px solid #8a5f2f}
+.won-pages:hover:enabled{color:#2f2015}
+/* the battle of the day */
+.battle-card.daily{border-color:var(--gold);background:linear-gradient(115deg,#4a2230f0,#1b1220f5)}
+.week{grid-column:1/-1;display:flex;gap:7px;margin-top:9px}
+.battle-card .week i{grid-column:auto;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;font:14px Fell;font-style:normal;color:#cdb79c;border:1px solid #cc995555}
+.battle-card .week .today{border-color:var(--gold);color:var(--gold)}.battle-card .week .won{background:var(--gold);color:#2a1016}
+@media (min-aspect-ratio:1/1){.medals{grid-template-columns:repeat(5,1fr)}}
+@media (prefers-reduced-motion:reduce){.won-medal .medal,.leaf{animation:none}}

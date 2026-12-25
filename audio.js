@@ -58,6 +58,7 @@ export class Sound {
     this.shots = this.volleys = this.direct = this.distant = this.fibre = this.creaks = 0;
     this.pull = this.duck = this.air = this.quiet = this.busy = this.heavy = this.focus = 0;
     this.close = 0;
+    this.rain = 1;                 // how hard it is raining, 0 to 1
     this.next = .16;
     this.muted = this.paused = false;
     this.hidden = !!globalThis.document?.hidden;
@@ -197,7 +198,7 @@ export class Sound {
     }
     this.pull = pull;
     const space = (1-.38*pull)*(1-.69*this.duck);
-    this.layer(0,.111*space,1);
+    this.layer(0,.111*space*this.rain,1,.6);
     this.layer(1,(.037+.012*pull)*(1-.75*this.duck),1);
     this.layer(2,activeRiders>0 ? (.066+.154*near)*space : 0,.825+.175*near);
     this.layer(3,mass*(.067+.072*near)*space,.78+.185*near);
