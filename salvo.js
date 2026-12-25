@@ -194,7 +194,7 @@ export function makeSalvo(scene,line,impact){
       if(!s.alive)continue;
       active[live++]=s;
       if(s.wait>0)continue;
-      arrows.setMatrixAt(arrows.count++,matrix(s,s.hero?1.12:1.65));
+      arrows.setMatrixAt(arrows.count++,matrix(s,s.hero?1.12:api.fat));
       scale.setScalar(s.focus?1.5:s.hero?1.18:1);
       trails.setMatrixAt(trails.count,mat.compose(s.p,rot,scale));
       trails.setColorAt(trails.count++,s.focus?perfect:s.hero?bright:gold);
@@ -218,5 +218,7 @@ export function makeSalvo(scene,line,impact){
     for(let i=0;i<n;i++)launch(origins[i],ends[i],t*(.94+random()*.12),random()*.35,false,false,1,null);
     return n;
   }
-  return {reset,tick,fire,volley,shower};
+  // fat: how much thicker than life an arrow is drawn, so it can be seen from a distance.
+  const api={reset,tick,fire,volley,shower,fat:1.65};
+  return api;
 }

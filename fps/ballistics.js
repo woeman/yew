@@ -3,6 +3,7 @@
 // carries 220-250 m at a high angle; a short draw carries a good deal less.
 export const BOW = {
   drawTime: .95,        // seconds from rest to full draw
+  perfectFor: .6,       // loose within this long of reaching full draw for a perfect shot
   steadyFor: 1.8,       // a strong man holds full draw this long before the bow starts to shake
   letDownAt: 5.5,       // then the arm gives out and he lets the string down
   minDraw: .3,          // a release below this is a let-down, not a shot
@@ -54,38 +55,46 @@ export function strike(prev, s, nearby) {
   return best;
 }
 
-// Help for a thumb on a phone: if the sight's landing ring is on or near a man, bend the shot
-// onto him, leading him by the arrow's flight time. `men` are { x, z, vx, vz }. The ring is
-// generous at long range, as a real archer reads a crowd rather than one man. Returns
-// { yaw, pitch, man } or null when no one is near enough to help with.
-export function assist(men, x, z, yaw, pitch, draw) {
-  const land = predict(x, BOW.nock, z, yaw, pitch, draw);
-  const reach = 2.5 + land.range * .025;
-  let best = null, bestD = reach;
-  for (const m of men) {
-    const d = Math.hypot(m.x - land.x, m.z - land.z);
-    if (d < bestD) { bestD = d; best = m; }
-  }
-  if (!best) return null;
-  // Lead him: where he will be when the arrow arrives. Two passes settle the flight time.
-  let tx = best.x, tz = best.z, aim = null;
-  for (let pass = 0; pass < 2; pass++) {
-    const dist = Math.hypot(tx - x, tz - z);
-    const ny = Math.atan2(-(tx - x), -(tz - z));
-    // The low arc that carries this far: bisect the pitch, range rises with pitch below 40 degrees.
+// How to loose at a man so the arrow meets him: the yaw and the low arc that carry it to where he
+// will be when it lands. The archer judges the height; the player points at the man.
+// Returns { yaw, pitch, t, x, z } or null when he is out of reach at this draw.
+export function solve(x, z, man, draw) {
+  let tx = man.x, tz = man.z, aim = null;
+  for (let pass = 0; pass < 3; pass++) {
+    const dist = Math.hypot(tx - x, tz - z), yaw = Math.atan2(-(tx - x), -(tz - z));
     let lo = -.2, hi = .7, t = 0;
     for (let i = 0; i < 18; i++) {
-      const mid = (lo + hi) / 2, r = flight(x, z, ny, mid, draw);
+      const mid = (lo + hi) / 2, r = flight(x, z, yaw, mid, draw);
       if (r.range < dist) lo = mid; else hi = mid;
       t = r.t;
     }
-    if (flight(x, z, ny, hi, draw).range < dist - 1) return null;   // out of reach at this draw
-    aim = { yaw: ny, pitch: (lo + hi) / 2, man: best };
-    tx = best.x + (best.vx || 0) * t; tz = best.z + (best.vz || 0) * t;
+    if (flight(x, z, yaw, hi, draw).range < dist - 1) return null;
+    aim = { yaw, pitch: (lo + hi) / 2, t, x: tx, z: tz };
+    tx = man.x + (man.vx || 0) * t; tz = man.z + (man.vz || 0) * t;
   }
   return aim;
 }
-// Range and time of flight to a point at chest height, for the assist.
+
+// Which man is the player pointing at? The nearest to the middle of the view, with room for a
+// thumb. The man already chosen is kept a little longer, and a marked leader is easier to pick.
+export function pointedAt(men, x, z, yaw, pitch, held = null, leader = null) {
+  let best = null, bd = Infinity;
+  for (const m of men) {
+    const dx = m.x - x, dz = m.z - z, dist = Math.hypot(dx, dz);
+    if (dist < 3 || dist > 235) continue;
+    let dy = Math.atan2(-dx, -dz) - yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    if (Math.abs(dy) > .3) continue;
+    const dp = Math.atan2((m.mounted ? 1.5 : 1.1) - BOW.eye, dist) - pitch;
+    let d = Math.hypot(dy, dp * .8) / (.03 + (m.mounted ? 1.4 : .8) / dist);
+    if (m === held) d *= .7;
+    // In a crowd his own men stand all around him: near enough to him is him.
+    if (m === leader && d < .8) d -= 1;
+    if (d < 1 && d < bd) { bd = d; best = m; }
+  }
+  return best;
+}
+// Range and time of flight to a point at chest height, for the aim.
 function flight(x, z, yaw, pitch, draw) {
   const s = launch(x, BOW.nock, z, yaw, pitch, draw);
   let t = 0;

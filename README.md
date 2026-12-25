@@ -27,7 +27,10 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `sim/battle.js` is the whole battle simulation in plain JavaScript, with no drawing. Metres and seconds; the English line is at z = 0 and the French start at z = -260.
 - `data/agincourt.js` holds every number: arrowheads against armour, archery rates and beaten zones, soil and mud, cavalry gaits, morale, the French and English units, the default deployment and the six waves.
 - `render/battle3d.js` draws the simulation with the Arrowstorm assets: the rigged horses from `mount.js`, the longbowmen and billmen from `line.js` (now also used as free crowds), and the arrows from `salvo.js`.
-- `play.js` connects the simulation, the field and the HUD.
+- `render/fx.js` holds the mud, dust and sparks, and the soft shadows under men and horses.
+- `fps/` is your own bow. `ballistics.js` is the flight, the aiming and the hit test; `stand.js` is the archer's eyes and hands. The player points at a man and the archer judges the height. Loosing within `BOW.perfectFor` seconds of full draw is a perfect shot: it flies true, hits hardest, and the player's company looses with it.
+- `leaders` in each wave of `data/agincourt.js` names the men marked for the player's own bow. Bringing one down shakes the men behind him (`LEADERS`).
+- `play.js` connects the simulation, the field, the sound (`audio.js`) and the HUD. `ACTS` and `wanted` decide which two orders the phone shows at any moment; the rest are in the tray.
 - `node tests/sim.test.mjs` plays the whole battle headless with two bots. A careless bot that looses at everything should lose; a bot that holds on armour, volleys horses and charges tired men should win.
 
 Open `play.html?seed=7` to replay a particular battle.
