@@ -74,7 +74,7 @@ function makeField(def, r, routes = []) {
   const pool = new Uint8Array(cols * rows), track = new Float32Array(cols * rows).fill(99);
   if (routes.length && def.flood !== false) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const x = -half + (i + .5) * cell, z = zMin + (j + .5) * cell, k = j * cols + i;
-    if (z > -32) continue;  // the ground in front of the English line is open
+    if (z > -32 - (def.ragged ? 4 + 4 * sin(x * .13) + 3 * sin(x * .37) : 0)) continue;  // the ground in front of the English line is open
     let d = 99;
     for (const rt of routes) d = min(d, rt.project(x, z).d - rt.half);
     track[k] = d;
@@ -194,7 +194,7 @@ export function canPlace(b, unit, x, z, ignore = null) {
   const D = b.data.deploy, f = b.field;
   if (unit === 'stakes') {
     if (!b.stakeTotal) return 'The archers carry no stakes yet.';
-    if (z < D.stakeZone[0] || z > D.stakeZone[1]) return 'Stakes go in front of the line, between 60 m out and the line itself.';
+    if (z < D.stakeZone[0] || z > D.stakeZone[1]) return b.data.pits ? 'Pits go in front of the line, on the slope.' : 'Stakes go in front of the line, between 60 m out and the line itself.';
     if (abs(x) > f.halfWidth(z)) return 'That is in the woods.';
     return null;
   }
@@ -390,7 +390,9 @@ export function startWave(b) {
 }
 
 function spawnGroup(b, spec, attachTo) {
-  const def = FRENCH[spec.type];
+  let def = FRENCH[spec.type];
+  // `grit` makes tougher men of the same kind, for a battle that goes on past its history (data/endless.js).
+  if (spec.grit > 1) def = { ...def, skill: def.skill * spec.grit, wounds: Math.round(def.wounds * (1 + (spec.grit - 1) * .7)) };
   const g = {
     id: b.ids++, type: spec.type, def, mounted: def.mounted, agents: [], x: spec.x ?? (spec.rear ? b.data.baggage.x : 0), z: 0,
     cohesion: 1, gait: 0, gaitT: 0, speed: 0, broken: false, drift: 0, aim: spec.aim || 'auto', targetX: spec.x ?? 0,
@@ -839,8 +841,10 @@ export const isActive = a => a.state !== 'dead' && a.state !== 'gone' && a.state
 // ---------------------------------------------------------------- movement
 function soilSpeed(b, a) {
   const w = a.mounted ? 'horse' : a.def.weight === 'plate' ? 'plate' : 'light';
-  return SOIL.speed[w][b.field.soil(a.x, a.z)];
+  return SOIL.speed[w][b.field.soil(a.x, a.z)] * (climbing(b, a) ? b.data.hill.speed[w] : 1);
 }
+// On the slope below a ridge (`hill` in the battle's data), and going up it.
+const climbing = (b, a) => { const h = b.data.hill; return !!h && a.state !== 'rout' && a.z < h.top && a.z > h.foot; };
 
 function moveAgent(b, a, dt) {
   const g = a.group, f = b.field;
@@ -935,6 +939,7 @@ function moveAgent(b, a, dt) {
     if (!a.mounted && a.def.weight === 'plate') {
       let drain = SOIL.stamina[f.soil(a.x, a.z)] * moved;
       if (a.supp > .3) drain *= 1.5;
+      if (climbing(b, a)) drain += b.data.hill.breath * moved;
       a.stamina = max(0, a.stamina - drain);
     }
   }
@@ -968,9 +973,20 @@ function cavalryHazards(b, a, ox, oz) {
     }
     return;
   }
-  // Stakes.
+  if (b.data.rideDown && a.speed > CAVALRY.gaits[1] && a.state === 'advance') rideDown(b, a);
+  // Stakes, or the small pits dug at Crécy: a horse sees a stake and may refuse it, but never sees a pit.
   for (const s of b.stakeHash.near(a.x, a.z, 1.1, b._near2)) {
     if (!s.alive || a.state === 'refuse') continue;
+    if (b.data.pits) {
+      if (a.speed < CAVALRY.gaits[1] || a.state === 'rout' || a.lastPit === s.id) continue;
+      a.lastPit = s.id;
+      if (b.r() > b.data.pits.trip) continue;
+      if (++s.hits >= b.data.pits.fills) { s.alive = false; b.events.push({ type: 'stakeBroken', id: s.id }); }
+      b.stats.impaled++;
+      b.events.push({ type: 'impale', id: a.id, stake: s.id, x: a.x, z: a.z });
+      horseFalls(b, a, 'stake');
+      return;
+    }
     if (a.speed >= CAVALRY.stakeSpeed && a.state !== 'rout') {
       s.hits++; if (s.hits >= CAVALRY.stakeHits) { s.alive = false; b.events.push({ type: 'stakeBroken', id: s.id }); }
       b.stats.impaled++;
@@ -982,6 +998,33 @@ function cavalryHazards(b, a, ox, oz) {
     a.x = ox; a.z = oz;
     return;
   }
+}
+
+// Riders who come up behind their own foot go over them, and lose their order doing it.
+function rideDown(b, a) {
+  for (const o of b.hash.near(a.x, a.z, 1.5, b._near2)) {
+    if (o.mounted || !isActive(o) || o.type === 'thrown' || o.group === a.group || o.ridden === a.group.id) continue;
+    o.ridden = a.group.id;
+    a.group.cohesion = max(0, a.group.cohesion - CAVALRY.cohesionLossPerSwerve);
+    a.speed *= .8;
+    b.stats.ridden = (b.stats.ridden || 0) + 1;
+    b.events.push({ type: 'ridden', id: o.id, x: o.x, z: o.z });
+    if (b.r() < b.data.rideDown) woundMan(b, o, 'trampled');
+    if (isActive(o)) o.morale -= .5;
+  }
+}
+// A blow that falls on a patch of ground, such as a gun-stone: it hurts whoever is there and frightens far more.
+export function blast(b, x, z, { radius = 3, wounds = 2, fear = .3, reach = 14 } = {}) {
+  let hit = 0;
+  for (const a of b.agents) {
+    if (!isActive(a)) continue;
+    const d = hypot(a.x - x, a.z - z);
+    if (d < reach) { a.morale -= fear * (1 - d / reach) * (a.mounted ? 1.4 : 1); a.group.cohesion = max(0, a.group.cohesion - .01); }
+    if (d > radius) continue;
+    hit++;
+    if (a.mounted) { a.horseWounds = 1; woundHorse(b, a); } else for (let i = 0; i < wounds && a.state !== 'dead'; i++) woundMan(b, a, 'gun');
+  }
+  return hit;
 }
 
 // ---------------------------------------------------------------- contact and melee
@@ -1022,7 +1065,7 @@ function loseMen(b, c, n, cause) {
   if (n <= 0) return;
   c.men -= n;
   c.arrows = min(c.arrows, c.def.arrows ? c.men * quiverOf(c) : 0);
-  c.morale -= MORALE.casualtyToMorale * n / c.start * SEASONS[c.season || 0].nerve;
+  c.morale -= MORALE.casualtyToMorale * n / c.start * SEASONS[c.season || 0].nerve * (c.nerve ?? 1);
   b.stats.englishLost += n;
   if (c.state === 'melee' && b.rush) b.rush.lost += n;
   b.events.push({ type: 'englishDown', company: c.id, n, cause });
@@ -1302,7 +1345,7 @@ export function step(b, dt) {
 
 // When only a handful of a wave are left on the field, they see it and turn back.
 function loseHeart(b, dt) {
-  if (b.pending.length) { b.few = 0; return; }
+  if (b.pending.length || b.more || b.f || b.data.toTheLast) { b.few = 0; return; }   // the player's own French fight on
   const left = [];
   let sent = 0;
   for (const g of b.groups) if (g.wave === b.wave && !g.rear) sent += g.agents.length;
@@ -1335,7 +1378,7 @@ function checkEnd(b) {
   for (let s = 0; s < 3; s++) if (sectorBroken(b, s)) broken++;
   if (!b.standard.alive || broken >= 2 || !b.companies.some(c => !c.household && c.men > 0 && c.state !== 'broken')) return finish(b, false);
   const active = b.agents.some(a => isActive(a) && a.state !== 'rout');
-  if (!active && !b.pending.length && b.t - b.waveStart > 3) {
+  if (!active && !b.pending.length && !b.more && b.t - b.waveStart > 3) {
     for (const a of b.agents) if (a.state === 'rout') { a.state = 'gone'; a.group.alive--; b.stats.routed++; }
     if (b.wave >= b.data.waves.length - 1) return finish(b, true);
     b.phase = 'between';

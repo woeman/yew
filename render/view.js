@@ -1,6 +1,7 @@
 // Yew • what the camera can see this frame, and how large. Men and horses out of sight are not posed or
 // drawn, and those only a few dozen pixels tall use a light model with far fewer corners.
 import * as T from '../three.module.min.js';
+import { lift } from './ridge.js';
 
 export const UNSEEN = 0, FULL = 1, SMALL = 2;
 export const SMALL_STEP = 30;          // the least time between two poses of a small figure, in milliseconds
@@ -18,7 +19,7 @@ export function see(camera, pixels) {
 // It is small below `small` pixels.
 export function level(x, y, z, tall, reach, small) {
   if (!zoom) return FULL;
-  ball.center.set(x, y + tall / 2, z); ball.radius = reach;
+  ball.center.set(x, y + lift(z) + tall / 2, z); ball.radius = reach;
   if (!frustum.intersectsSphere(ball)) return UNSEEN;
   return zoom * tall < small * eye.distanceTo(ball.center) ? SMALL : FULL;
 }

@@ -31,6 +31,13 @@ export const MOODS = {
     M({ low: [.13, .14, .20], high: [.03, .045, .09], dark: [.018, .022, .042], horizon: [.095, .10, .155], glow: [.13, .09, .07], blush: [.012, .008, .014] },
       [.075, .085, .13], [0xa2b4dc, 0x3c4250, 1.55], [0xb4c4f0, 1.5], [0xc8d4ff, 1.9], { key: [.50, .55, .72], shade: [.42, .50, .76] }),
   ],
+  ridge: [
+    // Crécy: washed gold low in the west after a storm, slate cloud above. Then the night.
+    M({ low: [.92, .58, .28], high: [.13, .16, .25], dark: [.07, .07, .10], horizon: [.46, .36, .28], glow: [.75, .42, .16], blush: [.28, .037, .083] },
+      [.40, .33, .29], [0xe9dcc8, 0x74664e, 1.75], [0xffcf98, 3.3], [0xffecd6, 2.8], { key: [1.56, .98, .62], shade: [.61, .66, .88] }),
+    M({ low: [.06, .075, .13], high: [.012, .018, .045], dark: [.008, .01, .022], horizon: [.045, .058, .10], glow: [.05, .06, .10], blush: [.014, .002, .004] },
+      [.040, .052, .092], [0x8fa6d8, 0x262b3c, .8], [0x9db4e6, .85], [0xa9bce8, 1.05], { key: [1.56, .98, .62], shade: [.61, .66, .88] }),
+  ],
   agincourt: [
     // Cold first light after a night of rain.
     M({ low: [.50, .46, .40], high: [.12, .155, .21], dark: [.06, .072, .095], horizon: [.29, .295, .30], glow: [.46, .34, .18], blush: [.03, .022, .018] },
@@ -48,7 +55,8 @@ const RAIN = { dry: 0, drizzle: .42, heavy: 1 };
 const hex = h => new T.Color(h);
 
 // Holds the live values. Everything that is tinted by the sky keeps a reference to these and moves with them.
-export function makeMood(name) {
+// A battle whose data carries `light` (how much of the day is left as each wave comes) follows that instead.
+export function makeMood(name, b) {
   const set = MOODS[name] || MOODS.agincourt;
   const v = a => new T.Vector3(...a), stage = set.map(s => ({ ...Object.fromEntries(Object.entries(s.sky).map(([k, a]) => [k, v(a)])), mist: v(s.mist), key: v(s.ground.key), shade: v(s.ground.shade),
     hemi: hex(s.hemi[0]), under: hex(s.hemi[1]), hemiI: s.hemi[2], sun: hex(s.sun[0]), sunI: s.sun[1], fill: hex(s.fill[0]), fillI: s.fill[1] }));
@@ -57,20 +65,31 @@ export function makeMood(name) {
   let at = -1, wet = null;
   function mix(p) {
     const f = p * (stage.length - 1), i = min(stage.length - 2, floor(f)), u = f - i, a = stage[i], b = stage[i + 1];
-    for (const k in live) if (typeof live[k] === 'number') live[k] = a[k] + (b[k] - a[k]) * u; else live[k].copy(a[k]).lerp(b[k], u);
+    for (const k in a) if (typeof live[k] === 'number') live[k] = a[k] + (b[k] - a[k]) * u; else live[k].copy(a[k]).lerp(b[k], u);
   }
-  mix(0);
+  const lit = b.data.light, day = b => lit[min(lit.length - 1, max(0, b.phase === 'between' ? b.wave + 1 : b.wave))];
+  const dusk = k => min(1, (1 - k) * 1.2);
+  live.day = lit ? day(b) : 1;
+  mix(lit ? dusk(live.day) : 0);
+  // A battle without end runs through the day and back again.
+  const hour = b => { const n = b.data.endless ? 6 : b.data.waves.length, w = max(0, b.wave) % (2 * n - 2); return n > 1 ? min(w, 2 * n - 2 - w) / (n - 1) : 0; };
   return {
     live, rain: 0,
     // Returns true when the light has changed enough to be worth passing on.
     tick(b, dt) {
-      const n = b.data.waves.length, goal = n > 1 ? min(1, max(0, b.wave) / (n - 1)) : 0;
+      const goal = lit ? 0 : hour(b);
       const before = at;
       at = at < 0 ? goal : at + (goal - at) * (1 - exp(-dt * .12));      // a change takes about half a minute
       if (abs(at - goal) < .001) at = goal;
       const r = RAIN[b.weather] ?? 0;
       wet = wet === null ? r : wet + (r - wet) * (1 - exp(-dt * .25));
       this.rain = wet;
+      if (lit) {
+        const was = live.day;
+        live.day += max(-dt * .12, min(dt * .5, day(b) - was));
+        if (live.day === was) return false;
+        mix(dusk(live.day)); return true;
+      }
       if (at === before) return false;
       mix(at); return true;
     },
