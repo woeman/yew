@@ -19,7 +19,8 @@ export const CARRY = {
   wounded: .6,           // of the men who fall, the share who are only hurt and march on
   sickness: [2, 4],      // men each company loses to dysentery at Harfleur
   fadeBelow: 4,          // a company this small is broken up
-  shipArrows: 11000,     // arrows to hand when the army leaves Harfleur
+  shipArrows: 5500,      // arrows the ships add to what is left when the army leaves Harfleur
+  stragglers: 2, tries: 3,   // men who rejoin each company after a lost battle, for so many defeats
   wages: 60,             // crowns paid to the army for each battle won
   killsPerSeason: 25,    // Frenchmen brought down that count for as much as a battle come through
 };

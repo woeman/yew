@@ -58,6 +58,7 @@ export const MORALE = {
   waverAt: .4, breakAt: .12, waverRate: .67, standardRally: .12, standardRadius: 30, restRally: .03,
   casualtyToMorale: .9, armyBreakAt: .25,
   surrender: { radius: 25, staminaBelow: 30, chance: .25 },
+  few: { men: 2, share: .07, after: 5, chance: .5 },   // the last handful of a wave turn back after this many seconds
   spent: { stamina: 6, chance: .12 },   // per second, for a spent man in plate floundering out of the fight
   raidLoot: 12,                       // seconds a baggage raider plunders before he makes off
 };

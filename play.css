@@ -52,7 +52,11 @@ body.cine #stats,body.cine #cmd,body.cine #tray,body.cine #toast,body.cine .flan
 #tray button.on{background:linear-gradient(105deg,#51202c,#812f40 45%,#64212d);border-color:var(--gold)}
 .flank{position:absolute;top:46%;display:flex;align-items:center;gap:6px;pointer-events:auto;background:#64212de0;border:1px solid var(--gold);padding:6px 9px;font:600 24px/1 var(--display)}
 .flank span{font:italic 14px/1.1 Fell;letter-spacing:0;text-align:left}
+.flank b{font-weight:400}
 #flank-l{left:0}#flank-r{right:0}
+#flank-c{top:auto;bottom:calc(var(--bottom) + 96px);left:50%;transform:translateX(-50%);white-space:nowrap;animation:peril .7s ease-in-out infinite alternate}
+#td:has(#tray:not([hidden])) #flank-c{bottom:calc(var(--bottom) + 164px)}
+@keyframes peril{to{background:#a02c39;box-shadow:0 0 18px #ff9d6b88}}
 #floats{position:absolute;inset:0;overflow:hidden}
 #floats span{position:absolute;font:600 15px var(--display);white-space:nowrap;animation:rise 1.5s ease-out forwards}
 #floats .gold{color:#ffdc9b}
@@ -87,7 +91,7 @@ body[data-screen=council] #deploy-hint,#deploy #undo:disabled,#deploy #remove:di
 #menu .small{font:italic 13px Fell;color:#cdb79c;margin:10px 0 0}
 #menu .plain{margin-top:6px}
 /* pause, card buttons */
-#card .buttons{display:flex;flex-direction:column;align-items:center;gap:2px}
+#card .buttons{display:flex;flex-direction:column;align-items:center;gap:2px;position:sticky;bottom:-21px;margin:0 -21px -21px;padding:10px 21px 16px;background:linear-gradient(#100c1500,#130e19 14px)}
 #card .buttons .plain{margin-top:6px}
 #card .panel{max-height:96%;overflow:auto}
 @media (max-height:480px){#card .panel{width:min(94%,680px);padding:14px 20px}#card-text{margin:6px 0 10px;font-size:16px}#card .buttons{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 10px}#card .primary{min-height:46px;width:auto;margin:0 12px}#card h2{margin:2px auto;font-size:24px}}
@@ -100,6 +104,8 @@ body[data-screen=council] #deploy{background:#0f0a15fa;padding-top:0}
 #council-text{font-size:16px;line-height:1.28;margin:5px 0 10px}
 #council-text .sum{display:block;color:var(--gold);font-style:italic;margin-bottom:4px}
 #council-text .warn{color:#ffb38a}
+/* men or stakes still in hand: their buttons stand between the sheet and the horn */
+body.hands #council:not(.asking){bottom:calc(var(--bottom) + 114px);max-height:calc(100vh - 330px);overflow-y:auto}
 #council-text .lore{display:block;margin-top:7px;padding-left:9px;border-left:2px solid #aa8052;font-size:14px;line-height:1.28;color:#d8c4aa;font-style:italic}
 #council .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #council button{position:relative;background:#1b1220;border:1px solid #cc995569;font-size:12.5px;padding:7px 4px;text-align:center;letter-spacing:0}
@@ -149,7 +155,7 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #fp-bar button{background:#140d1bc4;border:1px solid #cc995569;font-size:13px;padding:0 14px;pointer-events:auto;min-width:112px}
 #fp-quiver{font:16px Fell;white-space:nowrap}
 #fp.riding #fp-sight,#fp.riding #fp-bar,#fp.riding #fp-hint{visibility:hidden}
-@media (prefers-reduced-motion:reduce){#bow-btn.call,#leader-pin i{animation:none}}
+@media (prefers-reduced-motion:reduce){#bow-btn.call,#leader-pin i,#flank-c{animation:none}}
 
 /* Loading screen: a painting from the art batches with one checked history fact (data/history.js). */
 #load.painted{background:#0e0a13;justify-content:flex-end;padding-bottom:max(7vh,env(safe-area-inset-bottom))}
