@@ -13,7 +13,7 @@ export const CHOICES = {
         { label: 'Keep the ground you have', effect: 'Fresh archers behind firm stakes, but every French rider will be in his saddle', do: {},
           roll: 'You kept your ground and let the French riders gather.' },
       ],
-      after: 'What happened: Henry moved first. The line walked into bowshot. The archers probably carried some stakes with them, though the chronicles do not say so plainly. Many French riders were away from their places, and perhaps half of them charged.',
+      after: 'What happened: Henry moved first. The line walked into bowshot. The archers probably carried some of their stakes, though one chronicler says they left them behind. Many French riders were away from their places, and perhaps half of them charged.',
       henry: 'Henry walked his line forward, probably with some of the stakes.',
     },
     5: {
@@ -26,8 +26,8 @@ export const CHOICES = {
         { label: 'Refuse, and set a guard', effect: 'Two archer companies leave the line to watch them. If the line gives way, the prisoners may take up arms', do: { guard: 2 },
           roll: 'You refused the order and set a guard over the prisoners.' },
       ],
-      after: 'What happened: Henry gave the order. The men who had taken prisoners would not do it, so he sent a squire with two hundred archers. How many died is not known. The rearguard never made its attack.',
-      henry: 'Henry ordered the prisoners killed. Few were willing to do it.',
+      after: 'What happened: Henry gave the order. One chronicler says the captors were unwilling, so a squire and two hundred archers were sent. How many died is not known. French writers called it pitiful, but blamed the Frenchmen who had rallied, not Henry.',
+      henry: 'Henry ordered the prisoners killed, fearing a new attack.',
     },
   },
 };
