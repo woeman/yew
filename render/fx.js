@@ -1,6 +1,7 @@
 // Yew • mud, dust and sparks for the battlefield, and the soft shadows that seat men and horses
 // on the ground. One draw call for the particles and one for the shadows.
 import * as T from '../three.module.min.js';
+import { bend } from './ridge.js';
 
 const { sin, cos, random, PI, max, min } = Math;
 const KIND = {
@@ -24,8 +25,8 @@ export function makeFx(scene, renderer) {
   const aPos = attr('position', pos, 3), aCol = attr('tone', col, 4), aSize = attr('size', size, 1);
   const mat = new T.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms: { h: { value: 800 } },
-    vertexShader: `attribute vec4 tone; attribute float size; varying vec4 c; uniform float h;
-      void main(){ c=tone; vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p;
+    vertexShader: `attribute vec4 tone; attribute float size; varying vec4 c; uniform float h;${bend()}
+      void main(){ c=tone; vec4 p=viewMatrix*vec4(position.x,position.y+ridge(position.z),position.z,1.); gl_Position=projectionMatrix*p;
         gl_PointSize=clamp(size*h*projectionMatrix[1][1]*.5/max(.1,-p.z),1.5,h*.12); }`,
     fragmentShader: `varying vec4 c; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.25,d)*c.a; if(a<.01)discard; gl_FragColor=vec4(c.rgb,a);
         #include <tonemapping_fragment>

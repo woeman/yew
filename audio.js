@@ -74,7 +74,7 @@ export class Sound {
 
   prepare() {
     if (this.loading || this.bank || this.clips || this.disposed) return;
-    this.loading = loadAsset(()=>fetch('./assets/sound/line.bin')
+    this.loading = loadAsset(()=>fetch('./assets/sound/line.bin',{priority:'low'})   // the field first
       .then(r => { if (!r.ok) throw Error('Sound bank unavailable'); return r.arrayBuffer(); }))
       .then(b => { if (!this.disposed) { this.bank = b; this.start(); } })
       .catch(() => { this.bank = null; }) // a later gesture can retry

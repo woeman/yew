@@ -9,14 +9,14 @@ const unit = t => Math.min(1, Math.max(0, t));
 const fract = t => t - Math.floor(t);
 const ease = x => x*x*(3 - 2*x);
 const files = [
-  'MountRig.bytes', 'MountGear.jpg', 'MountArms.jpg', 'StormBay.png',
-  'StormBlaze.png', 'StormBayFace.png', 'StormGrey.png', 'StormGreyFace.png',
-  'StormBayN.bytes', 'StormBlazeN.bytes'
+  'MountRig.bytes', 'MountGear.webp', 'MountArms.jpg', 'StormBay.webp',
+  'StormBlaze.webp', 'StormBayFace.webp', 'StormGrey.webp', 'StormGreyFace.webp',
+  'StormBayN.webp', 'StormBlazeN.webp'
 ];
 
 // Unity's frame is left handed. Undo the X reflection from the source bake,
 // including the quaternion axis and triangle winding. +Z is toward the player.
-function rig(buffer) {
+export function rig(buffer) {
   const data = new DataView(buffer);
   let at = 0;
   function byte(){ return data.getUint8(at++); }
@@ -91,7 +91,7 @@ function rig(buffer) {
   return {geometry,clips,joints,bind,stride};
 }
 
-function gearMaterial(map) {
+export function gearMaterial(map) {
   const m = new T.MeshStandardMaterial({name:'Plate, bridle and tack',map,vertexColors:true});
   m.onBeforeCompile = s => {
     s.vertexShader = 'attribute vec3 finish; varying vec3 vFinish;\n'+s.vertexShader
@@ -121,9 +121,9 @@ async function load(name) {
   const r = await fetch(uri);
   if(!r.ok) throw Error('Could not load '+name+' (HTTP '+r.status+')');
   if(name==='MountRig.bytes') return rig(await r.arrayBuffer());
-  const normal=name.endsWith('.bytes');
+  const normal=name.endsWith('N.webp');
   const url=URL.createObjectURL(new Blob([await r.arrayBuffer()], {
-    type:name.endsWith('.jpg')?'image/jpeg':'image/png'
+    type:name.endsWith('.jpg')?'image/jpeg':'image/webp'
   }));
   try {
     const texture=await new T.TextureLoader().loadAsync(url);
@@ -133,6 +133,54 @@ async function load(name) {
     return texture;
   } finally { URL.revokeObjectURL(url); }
 }
+
+// For the tower defence field. Sources for 1415 give the horses armour on the head, and good plate had
+// made the knight's shield rare, so: a steel chanfron, no shield, and a second horse for squires with
+// neither cloth nor chanfron. All three index the same vertices, so nothing is stored twice.
+const SHIELD_ARM=19, CLOTHS=[2,11], MUZZLE=32;
+export function outfits(geometry){
+  const P=geometry.attributes.position,N=geometry.attributes.normal,J=geometry.attributes.skinIndex,ix=geometry.index.array,[gear,cloth,body,face]=geometry.groups;
+  const tris=(g,keep)=>{const out=[];for(let i=g.start;i<g.start+g.count;i+=3)if(keep(ix[i],ix[i+1],ix[i+2]))out.push(ix[i],ix[i+1],ix[i+2]);return out;};
+  // The chanfron is the front of the horse's own face, raised a finger's breadth and turned to steel.
+  const eye=v=>Math.hypot(Math.abs(P.getX(v))-.105,P.getY(v)-1.80,P.getZ(v)-1.09)<.05;
+  const plate=tris(face,(a,b,c)=>[a,b,c].every(v=>J.getX(v)===MUZZLE&&N.getZ(v)>.22&&P.getY(v)>1.47&&P.getY(v)<1.97&&!eye(v)));
+  const base=P.count,map=new Map();
+  for(const v of plate)if(!map.has(v))map.set(v,base+map.size);
+  // Under the cloth the model has only a lining. On a squire's horse that lining is the horse's own back,
+  // so it takes the hide, laid on from the side.
+  const lining=v=>J.getX(v)===1&&P.getY(v)>1.02&&P.getY(v)<1.64&&(Math.abs(P.getZ(v))>.36||P.getY(v)<1.5);
+  const isBack=(a,b,c)=>lining(a)&&lining(b)&&lining(c)&&span(a,b,c)>.0016;
+  const span=(a,b,c)=>{const u=[0,1,2].map(k=>P.array[3*b+k]-P.array[3*a+k]),w=[0,1,2].map(k=>P.array[3*c+k]-P.array[3*a+k]);
+    return Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;};
+  const back=tris(gear,isBack),hide=new Map();
+  for(const v of back)if(!hide.has(v))hide.set(v,base+map.size+hide.size);
+  const total=base+map.size+hide.size, wide={};
+  for(const [name,a] of Object.entries(geometry.attributes)){
+    const n=a.itemSize,arr=new a.array.constructor(total*n);arr.set(a.array);
+    for(const part of [map,hide])for(const [v,w] of part)for(let k=0;k<n;k++)arr[w*n+k]=a.array[v*n+k];
+    wide[name]=new T.BufferAttribute(arr,n,a.normalized);
+  }
+  const steel=new T.Color(0x8d929c);
+  for(const [v,w] of map){
+    for(let k=0;k<3;k++)wide.position.array[3*w+k]+=N.array[3*v+k]*.016;
+    steel.toArray(wide.color.array,3*w);wide.finish.array.set([0,95,150],3*w);
+  }
+  for(const [v,w] of hide)wide.uv.array.set([.12+.3*(P.getZ(v)+1.05),.60+.5*(P.getY(v)-1.05)],2*w);
+  const make=(...parts)=>{const g=new T.BufferGeometry(),all=[];
+    for(const [name,a] of Object.entries(wide))g.setAttribute(name,a);
+    parts.forEach((p,i)=>{g.addGroup(all.length,p.length,i);for(const v of p)all.push(v);});g.setIndex(all);return g;};
+  const trapper=(a)=>CLOTHS.includes(J.getX(a));
+  // The straps and rim of the shield hang outside the forearm.
+  const shield=(a)=>J.getX(a)===SHIELD_ARM&&(P.getX(a)>.42||P.getY(a)>2.03||P.getY(a)<1.84);
+  const noShield=(a,b,c)=>!shield(a)&&!shield(b)&&!shield(c);
+  return {
+    knight:make([...tris(gear,noShield),...plate.map(v=>map.get(v))],tris(cloth,a=>J.getX(a)!==SHIELD_ARM),tris(body,()=>true),tris(face,()=>true)),
+    squire:make(tris(gear,(a,b,c)=>noShield(a,b,c)&&!trapper(a)&&!isBack(a,b,c)&&!(J.getX(a)===1&&P.getY(a)<1.02&&P.getY(b)<1.02)),tris(cloth,a=>J.getX(a)!==SHIELD_ARM&&J.getX(a)!==1&&!trapper(a)),[...tris(body,()=>true),...back.map(v=>hide.get(v))],tris(face,()=>true)),
+  };
+}
+
+// The horse's files, in the order of the list above. The battlefield paints its own household cloths.
+export const mountParts=()=>Promise.all(files.map(name=>name==='MountArms.jpg'?null:loadAsset(()=>load(name))));
 
 export async function loadMounts(){
   const [bank,gear,arms,bay,blaze,dark,grey,greyFace,normal,faceNormal]=await Promise.all(files.map(name=>loadAsset(()=>load(name))));

@@ -2,14 +2,22 @@
 // (sim/battle.js) and never changes it. World units are metres; the English
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
-import { loadMounts } from '../mount.js?v=3';
-import { loadCrowd, loadProp } from '../line.js?v=4';
-import { makeSalvo } from '../salvo.js?v=4';
-import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=4';
+import { loadCrowd, fetchCrowd, loadProp } from '../line.js?v=5';
+import { makeSalvo } from '../salvo.js?v=5';
+import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
 import { makeFx } from './fx.js';
+import { makeHorses, fetchHorses } from './horses.js';
+import { see, level, UNSEEN, SMALL } from './view.js';
+import { makePacer, warm } from './pace.js';
+import { weapon, bannerCloth, chargeAtlas, coatFor, woolFor, kitFor, paviseMesh, trapperSheet, ENGLISH } from './arms.js';
 import { lookOf, makeScenery, RIVER } from './scenery.js';
+import { makeMood } from './mood.js';
+import { MOAT } from './harfleur.js';
+import { bend, lift, setHill, slope } from './ridge.js';
+import { GROUND } from '../fps/ballistics.js';
+import { ancientArms } from './arms1346.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
 const sat = x => max(0, min(1, x));
@@ -28,6 +36,8 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
     const hill = n(65 + x * .041, 68 - z * .044);
     if (look.name === 'siege') {
       // The town's side of the field is flat; the flooded valley lies along both edges.
+      const out = z - (f.def.moatLine ?? -depth - 18);
+      if (out < MOAT.to + 3) return MOAT.floor * smooth(sat((out - MOAT.from + 2) / 2)) * smooth(sat((MOAT.to + 2 - out) / 2));
       const side = smooth(sat((abs(x) - hw + 2) / 14)), camp = smooth(sat((z - 40) / 30));
       return side * (1 - camp) * (-1.5 + 2.1 * hill * hill) + camp * (.6 + 2.2 * hill);
     }
@@ -38,7 +48,7 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
     if (look.name !== 'agincourt') return e * (.6 + 4.5 * hill);
     return e * (1.2 + 7 * hill) + .25 * sat(z / behind) * 2;
   }
-  const W = f.half + 60, z0 = -depth - 90, z1 = behind + 60;
+  const W = f.half + 60 + (look.wide || 0), z0 = -depth - 90, z1 = behind + 60;
   const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [], path = [];
   for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) {
     // The outermost columns reach far into the woods, so a wide screen never sees past the edge.
@@ -79,27 +89,34 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
   const mat = new T.ShaderMaterial({
     uniforms: { t: clock, clay: { value: soil }, ruts: { value: bump }, fogTint: { value: scene.fog.color }, churn: { value: wetTex },
       fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
-      grass: { value: look.grass }, meadow: { value: new T.Vector3(...(look.meadow || [0, 0, 0])) } },
+      key: { value: look.live.key }, shade: { value: look.live.shade },
+      day: { value: look.live.day }, brown: { value: look.brown || 0 }, grass: { value: look.grass }, meadow: { value: new T.Vector3(...(look.meadow || [0, 0, 0])) } },
     vertexShader: `
       attribute vec3 dye; attribute vec2 mudUv; attribute float path; varying float trod;
-      varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      void main(){ xyz=position; N=normal; coord=uv; pigment=dye; mc=mudUv; trod=path;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      varying vec3 xyz,N,pigment; varying vec2 coord,mc;${bend()}
+      void main(){ xyz=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; coord=uv; pigment=dye; mc=mudUv; trod=path;
+        gl_Position=projectionMatrix*viewMatrix*vec4(xyz,1.); }`,
     fragmentShader: `
       varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint,meadow; uniform float t,fogNear,fogFar,grass; varying float trod;
+      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint,meadow,key,shade; uniform float day,brown,t,fogNear,fogFar,grass; varying float trod;
       void main(){
         vec3 top=texture2D(clay,coord).rgb;
         vec3 wash=texture2D(clay,mat2(.38,-.21,.19,.36)*coord).rgb;
         vec2 relief=texture2D(ruts,coord).rg-.5;
-        vec2 fieldTex=texture2D(churn,mc).rg;
-        float field=fieldTex.r, flooded=smoothstep(.25,.75,fieldTex.g);
+        // The wetness grid is coarse, so its edge is broken up by the lie of the ground.
+        vec2 wander=vec2(sin(xyz.z*.31+sin(xyz.x*.23)*1.3),sin(xyz.x*.27+sin(xyz.z*.37)*1.6));
+        vec2 rim=mc+wander*.012+(wash.rg-.22)*.05;
+        vec2 edge=smoothstep(vec2(.01),vec2(.07,.13),rim)*smoothstep(vec2(.01),vec2(.07,.13),1.-rim);
+        vec2 fieldTex=texture2D(churn,mc+wander*.007+relief*.016+(wash.rg-.22)*.05).rg*edge.x*edge.y;
+        float field=fieldTex.r, flooded=smoothstep(.42,.60,fieldTex.g+.9*(.2-top.r)+.35*relief.x);
         float churned=smoothstep(.35,.95,field);
         float flood=pigment.g*.6+.12-1.68*top.r-.95*wash.r+.5*churned;
         float pool=max(smoothstep(.72,.82,flood)*.6,flooded*.92);
         float wet=max(smoothstep(.30,.72,flood),churned);
-        vec3 soil=mix(top,wash,.26)*vec3(.93,.98,1.15)*(.54+.78*pigment.r)*(1.-.38*wet);
+        vec3 clod=mix(top,wash,.26); clod=mix(vec3(dot(clod,vec3(.35,.5,.15))),clod,.45)*vec3(.98,1.02,.87);
+        vec3 soil=clod*(.54+.78*pigment.r)*(1.-.38*wet);
         soil*=1.-.32*churned;
+        soil=mix(soil,dot(soil,vec3(.5,.4,.1))*vec3(1.12,.98,.72),brown);      // chalk country, not red clay
         // Meadow and stubble, worn to earth where feet and hooves have gone.
         float green=grass*(1.-smoothstep(.3,.8,trod+.35*(top.r*2.-1.)))*(1.-.75*churned);
         float blade=texture2D(clay,coord*mat2(3.1,1.2,-1.4,2.9)).g, tuft=texture2D(ruts,coord*.31).r;
@@ -111,16 +128,19 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
         vec3 V=normalize(cameraPosition-xyz);
         vec3 L=normalize(vec3(-.25,.49,-1.));
         float light=clamp(dot(U,L),0.,1.);
-        vec3 colour=soil*(vec3(.61,.66,.98)+light*vec3(1.56,.85,.53));
-        colour+=pow(clamp(dot(U,normalize(V+L)),0.,1.),58.)*(.024+.066*wet)*vec3(1.,.6,.34);
+        // Cloud shadow drifting over the field.
+        float cloud=sin(xyz.x*.021+t*.05+sin(xyz.z*.017)*1.7)*sin(xyz.z*.026-t*.034+sin(xyz.x*.013)*2.1);
+        vec3 colour=soil*(shade+light*key*(1.+.28*cloud));
+        colour+=pow(clamp(dot(U,normalize(V+L)),0.,1.),58.)*(.024+.066*wet)*key;
         vec3 lake=normalize(vec3(relief.x*.38,1.,relief.y*.41+sin(xyz.z*6.+xyz.x*1.3+t*3.5)*.011));
         float streak=pow(clamp(dot(reflect(-V,lake),normalize(vec3(.062,.154,-1.))),0.,1.),114.);
         float grazing=1.-max(0.,dot(V,lake));
-        vec3 water=vec3(.06,.05,.07)+vec3(.09,.06,.08)*grazing*grazing+streak*vec3(.5,.2,.06);
+        vec3 water=fogTint*(.13+.62*grazing*grazing*grazing)+soil*.10+streak*.35*key;
         colour=mix(colour,water,.8*pool);
         colour*=.56+.44*pigment.b;
         // From high above, the field is lifted out of the dusk so men stand out against it.
         colour*=1.+.45*smoothstep(10.,50.,cameraPosition.y);
+        colour*=mix(vec3(.2,.27,.44),vec3(1.),day);      // night takes the light and leaves it blue
         float mist=smoothstep(fogNear,fogFar,distance(cameraPosition,xyz));
         gl_FragColor=vec4(mix(colour,fogTint,mist),1.);
         #include <tonemapping_fragment>
@@ -136,15 +156,23 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
 // Bare October woods along both edges, baked into one mesh.
 function makeWoods(scene, field, bank, r, look) {
   const timber = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const bark = [0x231b28, 0x36232c, 0x29202b, 0x402b32].map(c => new T.Color(c));
+  const bark = [0x2b2622, 0x3a312a, 0x302b28, 0x453a30].map(c => new T.Color(c));
   const wood = new Batch();
   const V = (x, y, z) => new T.Vector3(x, y, z);
+  // The last russet leaves of late October, a few flecks on each twig.
+  const leaf = [0x6b4a26, 0x7c5a2a, 0x59402a, 0x6d5f30].map(c => new T.Color(c));
+  function leaves(at, h) {
+    for (let i = 0; i < 2; i++) {
+      const c = leaf[floor(r(0, 4))], k = wood.p.length / 3, x = at.x + r(-.5, .5) * h, y = at.y + r(-.45, .3) * h, z = at.z + r(-.5, .5) * h, s = r(.25, .6);
+      wood.vertex(V(x - s, y, z + r(-s, s)), c); wood.vertex(V(x + s, y + r(-.2, .3), z + r(-s, s)), c); wood.vertex(V(x + r(-s, s), y + s * 1.3, z + r(-s, s)), c); wood.i.push(k, k + 1, k + 2);
+    }
+  }
   function branch(a, b, w, depth, col) {
     const d = b.clone().sub(a), h = d.length();
     const mid = a.clone().lerp(b, .54).add(V(r(-.3, .3), 0, r(-.3, .3)));
     wood.log(a, mid, w, w * .65, col, depth > 1 ? 5 : 3);
     wood.log(mid, b, w * .65, w * .24, col, depth > 1 ? 4 : 3);
-    if (depth === 0) return;
+    if (depth === 0) { if (r() < .75) leaves(b, h); return; }
     const side = r() < .5 ? -1 : 1;
     branch(mid, mid.clone().addScaledVector(d, .41).addScaledVector(V(side * r(.25, .65), r(.02, .25), r(-.36, .36)), h), w * .47, depth - 1, col);
     branch(b, b.clone().addScaledVector(d, .54).addScaledVector(V(-side * r(.19, .47), r(.05, .18), r(-.33, .33)), h), w * .34, depth - 1, col);
@@ -168,24 +196,50 @@ function makeWoods(scene, field, bank, r, look) {
 
 // ---------------------------------------------------------------- small props
 function makeStakes(scene, max, prop) {
-  // The stake model is a single sharpened pole from the Meshy community library (CC0), cut down to 1k triangles.
-  const mesh = new T.InstancedMesh(prop.geometry, prop.material, max);
-  mesh.castShadow = true;
-  mesh.name = 'Sharpened stakes';
-  mesh.count = 0; mesh.frustumCulled = false;
-  scene.add(mesh);
+  // The stake model is a single sharpened pole from the Meshy community library (CC0), cut down to 1k triangles,
+  // and to a hundred for stakes seen from high up.
+  const batch = (geometry, name) => {
+    const mesh = new T.InstancedMesh(geometry, prop.material, max);
+    mesh.name = name; mesh.count = 0; mesh.frustumCulled = false;
+    scene.add(mesh); return mesh;
+  };
+  const full = batch(prop.geometry, 'Sharpened stakes'), small = batch(prop.far, 'Sharpened stakes • small');
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3();
   return function update(stakes) {
-    let k = 0;
+    full.count = small.count = 0;
     for (const st of stakes) {
+      const seen = level(st.x, 0, st.z, 1.5, 2, 46);
+      if (seen === UNSEEN) continue;
       // Planted leaning towards the enemy, about 40 degrees off upright.
       e.set(-.7 + hash(st.id, 1) * .15, st.lean + (hash(st.id, 2) - .5) * .3, (hash(st.id, 3) - .5) * .12, 'YXZ');
       q.setFromEuler(e);
       m.compose(p.set(st.x, -.1, st.z), q, s.set(1, st.alive ? 1 : .35, 1));
-      mesh.setMatrixAt(k++, m);
+      const mesh = seen === SMALL ? small : full;
+      mesh.setMatrixAt(mesh.count++, m);
     }
-    mesh.count = k;
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [full, small]) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16); mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+}
+
+// The small pits dug on the slope at Crécy: a dark hole with the spoil thrown up on the uphill side.
+function makePits(scene, max) {
+  const hole = new T.InstancedMesh(new T.CircleGeometry(.62, 9).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0x0d0806 }), max);
+  const heap = new T.InstancedMesh(new T.ConeGeometry(.62, .3, 7).scale(1.25, 1, .6), new T.MeshLambertMaterial({ color: 0x5a4029, flatShading: true }), max);
+  hole.name = 'Pits'; hole.frustumCulled = heap.frustumCulled = false; hole.renderOrder = 1; scene.add(hole, heap);
+  const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+  return function update(pits) {
+    let k = 0;
+    for (const o of pits) {
+      if (k >= max) break;
+      const w = (.85 + .3 * hash(o.id, 1)) * (o.alive ? 1 : .55);
+      q.setFromAxisAngle(up, hash(o.id, 2) * 6);
+      hole.setMatrixAt(k, m.compose(p.set(o.x, .07, o.z), q, s.set(w, 1, w)));
+      heap.setMatrixAt(k++, m.compose(p.set(o.x + .1, .1, o.z + .85), q.setFromAxisAngle(up, (hash(o.id, 3) - .5) * .8), s.set(w, 1, w)));
+    }
+    hole.count = heap.count = k; hole.instanceMatrix.needsUpdate = heap.instanceMatrix.needsUpdate = true;
   };
 }
 
@@ -241,7 +295,7 @@ function makeBanners(scene, arms = {}, agincourt = true) {
       s.visible = true;
       s.material = g.wave === VANGUARD ? albret : french;
       const w = size * .8, h = w / s.material.userData.aspect;
-      s.position.set(x / n, 4 + h * .9, z / n);
+      s.position.set(x / n, 4 + h * .9 + lift(z / n), z / n);
       s.scale.set(w, h, 1);
     }
     for (let i = k; i < pool.length; i++) pool[i].visible = false;
@@ -255,62 +309,88 @@ function makeBanners(scene, arms = {}, agincourt = true) {
 
 // ---------------------------------------------------------------- the scene
 export async function makeBattlefield(canvas, b) {
+  setHill(b.data.hill); GROUND.lift = lift;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
   const scene = new T.Scene();
   const look = lookOf(b.data);
-  scene.fog = new T.Fog(0, ...look.fog); scene.fog.color.setRGB(...look.horizon, T.LinearSRGBColorSpace);
+  const mood = makeMood(look.name, b); look.live = mood.live;
+  scene.fog = new T.Fog(0, ...look.fog);
   const camera = new T.PerspectiveCamera(45, 1, .5, 1600);
   scene.add(camera);
   const hemi = new T.HemisphereLight(0xd3c9e7, 0x74515c, 1.53);
   const corona = new T.DirectionalLight(0xffbf8f, 3.24); corona.position.set(-.25, .54, -1);
   const fill = new T.DirectionalLight(0xffeedd, 2.7); fill.position.set(.54, .52, 1);
-  if (look.hemi) {
-    hemi.color.set(look.hemi[0]); hemi.groundColor.set(look.hemi[1]); hemi.intensity = look.hemi[2];
-    corona.color.set(look.sun[0]); corona.intensity = look.sun[1]; fill.color.set(look.fill[0]); fill.intensity = look.fill[1];
+  function daylight() {
+    const m = mood.live;
+    scene.fog.color.setRGB(m.mist.x, m.mist.y, m.mist.z, T.LinearSRGBColorSpace);
+    hemi.color.copy(m.hemi); hemi.groundColor.copy(m.under); hemi.intensity = m.hemiI;
+    corona.color.copy(m.sun); corona.intensity = m.sunI; fill.color.copy(m.fill); fill.intensity = m.fillI;
   }
+  daylight();
   const glow = new T.PointLight(0xffb66b, 0, 2.5, 1.6);
-  scene.add(hemi, corona, fill, glow);
+  scene.add(hemi, corona, fill);     // glow belongs to Arrowstorm's sparks. Here it never shines, so no shader need reckon with it
   const loader = new T.TextureLoader();
+  // Everything is asked for at once; each part is then built as soon as its files are in.
+  fetchCrowd('Longbow', true); fetchCrowd('Bill', false); fetchHorses();
+  for (const name of ['ManAtArms', 'Billman']) fetchCrowd(name, false, { palette: true });
+  const stakeModel = b.data.pits ? null : loadProp('Stake'), heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
+  const shields = Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
+  stakeModel?.catch(() => { /* reported where it is used */ });
   const [soil, bump] = await Promise.all([
-    loadAsset(() => loader.loadAsync(new URL('../assets/Soil.png', import.meta.url).href)),
-    loadAsset(() => loader.loadAsync(new URL('../assets/FallowBump.png', import.meta.url).href)),
+    loadAsset(() => loader.loadAsync(new URL('../assets/Soil.webp', import.meta.url).href)),
+    loadAsset(() => loader.loadAsync(new URL('../assets/FallowBump.webp', import.meta.url).href)),
   ]);
   soil.colorSpace = T.SRGBColorSpace;
   for (const map of [soil, bump]) { map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = min(4, renderer.capabilities.getMaxAnisotropy()); }
   const clock = { value: 0 }, noise = noiseMap();
   // No eclipse over the battle: the black sun is a painted mood, not an event of the day.
-  sky(scene, clock, noise.tex, { eclipse: 0, tone: look.sky });
-  const rain = storm(scene, glow, sampler(1326), look.rain);
+  sky(scene, clock, noise.tex, { eclipse: 0, tone: mood.live });
+  const rain = storm(scene, glow, sampler(1326));
   const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump, look, Object.values(b.routes));
   makeWoods(scene, b.field, terrain.bank, sampler(1415), look);
-  const stakes = makeStakes(scene, 400, await loadProp('Stake'));
-  const heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
-  const [france, albret, royalArms] = await Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
-  const banners = makeBanners(scene, { france, albret, royal: royalArms }, look.name === 'agincourt');
+  const stakes = b.data.pits ? makePits(scene, 500) : makeStakes(scene, 400, await stakeModel);
+  const [france, albret, royalArms] = await shields, old = b.data.arms === 'ancient';
+  const arms = old ? ancientArms(france, royalArms) : { france, albret, royal: royalArms };
+  const banners = makeBanners(scene, arms, look.name === 'agincourt');
 
   // Men and horses.
-  // Billman and Knight are Meshy community models (CC0) fitted to the Arrowstorm skeleton, so
-  // they share its idle, walk and fighting clips.
-  // The last two are the same men in full detail, for the few who stand right before the camera.
-  const [archers, english, french, frenchLight, fallen, fallenEnglish, mounts, knightsNear, lightNear] = await Promise.all([
+  // The man-at-arms (made with Meshy for Yew) and the billman (Meshy community, CC0) are fitted to the
+  // Arrowstorm skeleton, so they share its idle, walk and fighting clips.
+  const MAXH = 80;
+  const coat = chargeAtlas(old);
+  const flag = { geometry: bannerCloth(), map: arms.france, held: 'banner' };
+  const heavyKit = () => ({ lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}) });
+  const lightKit = () => Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)]));
+  const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
     loadCrowd('Longbow', true, 220),
-    loadCrowd('Billman', false, 60, { palette: true, normal: true, tint: new T.Color(0xa89c8a) }),
-    loadCrowd('Knight', false, 420, { palette: true, normal: true }),
-    loadCrowd('Billman', false, 320, { palette: true, normal: true, tint: new T.Color(0x8290b8) }),
-    loadCrowd('Knight', false, 300, { palette: true, normal: true, tint: new T.Color(0xb8b8b8) }),
-    loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0) }),
-    loadMounts(),
-    loadCrowd('Knight', false, NEAR, { near: true, normal: true }),
-    loadCrowd('Billman', false, NEAR, { near: true, normal: true, tint: new T.Color(0x8290b8) }),
+    loadCrowd('ManAtArms', false, 60, { palette: true, coat, kit: { lance: weapon('lance'), axe: weapon('axe') } }),
+    loadCrowd('ManAtArms', false, 420, { palette: true, coat, kit: heavyKit() }),
+    loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, kit: lightKit() }),
+    loadCrowd('ManAtArms', false, 300, { palette: true, coat, still: true }),
+    loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0), still: true }),
+    makeHorses(trapperSheet(old), MAXH),
   ]);
-  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish, knightsNear, lightNear]) scene.add(c.mesh);
+  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
+  // The same men in full detail, for the few who stand right before the camera. That can only happen once a
+  // battle is under way, so their pictures are fetched after the field has opened. Until then, or if they
+  // fail to come, the distant models serve.
+  let knightsNear = null, lightNear = null;
+  async function loadNear() {
+    const pair = await Promise.all([
+      loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat, kit: heavyKit() }),
+      loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit() }),
+    ]);
+    const wings = new T.Group(); for (const c of pair) wings.add(c.mesh);
+    await warm(renderer, wings, camera, scene);
+    scene.add(...pair.map(c => c.mesh)); [knightsNear, lightNear] = pair;
+  }
   const nearest = new Set(), byDistance = [];
   function pickNear(b) {
     nearest.clear(); byDistance.length = 0;
-    if (camera.position.y > 12) return;
+    if (!knightsNear || camera.position.y > 12) return;
     for (const a of b.agents) if (!a.mounted && isActive(a)) {
       const d = hypot(a.x - camera.position.x, a.z - camera.position.z);
       if (d < 26) byDistance.push([d, a]);
@@ -319,24 +399,22 @@ export async function makeBattlefield(canvas, b) {
     for (let i = 0; i < min(NEAR, byDistance.length); i++) nearest.add(byDistance[i][1]);
   }
   const HEAVY = new Set(['footMaa', 'banner', 'thrown']);
-  // Stand-in pavises: a painted board carried before each pavise-bearer.
-  const paviseMat = new T.MeshLambertMaterial({ color: 0x3a4f86 });
-  const pavises = new T.InstancedMesh(new T.BoxGeometry(.75, 1.35, .07).translate(0, .78, 0), paviseMat, 200);
-  pavises.count = 0; pavises.frustumCulled = false; scene.add(pavises);
+  const pavises = paviseMesh(200); scene.add(pavises);
   const pm = new T.Matrix4(), pq = new T.Quaternion(), pUp = new T.Vector3(0, 1, 0), pOne = new T.Vector3(1, 1, 1), pPos = new T.Vector3();
-  const pool = new Map(), spare = [], MAXH = 80;
+  scene.add(horses.root);
+  const pool = new Map(), spare = [];
   let made = 0;
-  function mountFor(id) {
+  function mountFor(id, squire) {
     let m = pool.get(id);
     if (m) return m;
     if (spare.length) m = spare.pop();
-    else if (made < MAXH) { m = mounts(made++); scene.add(m.root); }
+    else if (made < MAXH) m = horses.makeHorse(made++);
     else {
       // Out of horses: recycle the oldest corpse.
       for (const [k, v] of pool) if (v.dead) { pool.delete(k); m = v; break; }
       if (!m) return null;
     }
-    m.dist = 0; m.dead = 0; m.root.visible = true;
+    m.dist = 0; m.dead = 0; m.dress(floor(id / 5), squire);
     pool.set(id, m);
     return m;
   }
@@ -386,7 +464,7 @@ export async function makeBattlefield(canvas, b) {
         const c = b.companies.find(k => k.id === e.company);
         if (c) for (let i = 0; i < e.n; i++) { const x = c.x + (Math.random() - .5) * c.front, z = c.z - Math.random() * 2; deadMen.push([x, z, PI + Math.random() - .5, 0, 0]); fx.burst('mud', x, .3, z, 2, .7); }
       } else if (e.type === 'death') {
-        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0]);
+        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0, coatFor(b.agents.find(o => o.id === e.id) || e)]);
         fx.burst('mud', e.x, .3, e.z, 4, .8);
       } else if (e.type === 'land') {
         const f = e.flight, d = max(1, f.range), ux = (f.x - f.sx) / d, uz = (f.z - f.sz) / d;
@@ -419,6 +497,7 @@ export async function makeBattlefield(canvas, b) {
     const hide = api.hideSlot;
     for (const c of b.companies) {
       companySlots(c, slots);
+      const stride = b.march && c.z - c.homeZ > .05 ? 1 : 0;   // the line walking forward
       const shooting = c.unit === 'archers' && c.state === 'line' && b.t - c.lastShot < 3;
       for (let i = 0; i < slots.length; i++) {
         // The player stands in this place: the camera is his eyes, so he is not drawn.
@@ -432,14 +511,15 @@ export async function makeBattlefield(canvas, b) {
           if (shooting) {
             const ph = frac(t / (c.order === 'rapid' ? 4 : 6) + off);
             archers.animate(ka, floor(off * 5), t / 4 + off, 5 + floor(hash(id, 4) * 3), ph, 1);
-          } else archers.animate(ka, floor(off * 5), t / 5 + off, 5, 0, 0);
+          } else archers.animate(ka, floor(off * 5), t / 5 + off, 5, stride ? frac(t * .6 + off) : 0, stride);
           ka++;
         } else {
           if (ke >= english.max) continue;
+          english.dress(ke, ENGLISH); english.arm(ke, i % 3 ? 'axe' : 'lance');
           english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big);
           fx.shadow(s.x, s.z + .35 * big, 1.05 * big, 1.8 * big);
           const fighting = c.engaged > 0;
-          english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : 0, fighting ? 1 : 0);
+          english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : stride ? frac(t * .6 + off) : 0, fighting ? 1 : stride);
           ke++;
         }
       }
@@ -454,14 +534,12 @@ export async function makeBattlefield(canvas, b) {
     for (const a of b.agents) {
       if (!isActive(a)) continue;
       if (a.mounted) {
-        const m = mountFor(a.id);
+        const m = mountFor(a.id, a.type === 'varlet');
         if (!m) continue;
         seen.add(a.id);
         m.dist += a.speed * dt;
         const w = place(a), hurt = a.hit ? max(0, 1 - (b.t - a.hit) * 2.2) : 0;
-        m.root.position.set(w.x, 0, w.z);
-        m.root.rotation.y = a.face;
-        m.root.scale.setScalar(1 + (big - 1) * .8);
+        m.place(w.x, w.z, a.face, 1 + (big - 1) * .8);
         m.pose(m.dist, t, a.speed, max(a.state === 'refuse' ? 1 : 0, hurt), 0);
         fx.shadow(w.x, w.z + .3, 1.5 * big, 3.4 * big, a.face);
         // Hooves throw up the wet plough.
@@ -472,6 +550,8 @@ export async function makeBattlefield(canvas, b) {
       const crowd = close ? (heavy ? knightsNear : lightNear) : heavy ? french : frenchLight, k = close ? (heavy ? nf : nl) : heavy ? kf : kl;
       if (k >= crowd.max) continue;
       const off = hash(a.id, 1);
+      if (heavy) crowd.dress(k, coatFor(a)); else crowd.colour(k, woolFor(a));
+      crowd.arm(k, kitFor(a));
       const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
       // A man thrown or beaten down rises again as he finds his feet.
       a.lie = (a.lie || 0) + ((a.state === 'down' ? .9 : 0) - (a.lie || 0)) * api.turn;
@@ -488,7 +568,7 @@ export async function makeBattlefield(canvas, b) {
       }
       if (close) { if (heavy) nf++; else nl++; } else if (heavy) kf++; else kl++;
     }
-    french.commit(kf); frenchLight.commit(kl); knightsNear.commit(nf); lightNear.commit(nl);
+    french.commit(kf); frenchLight.commit(kl); knightsNear?.commit(nf); lightNear?.commit(nl);
     pavises.count = kp; pavises.instanceMatrix.needsUpdate = true;
     // Horses that fell stay where they fell.
     for (const c of b.corpses) {
@@ -496,12 +576,13 @@ export async function makeBattlefield(canvas, b) {
       const m = pool.get(c.id) || mountFor(c.id);
       if (!m) continue;
       seen.add(c.id);
-      if (!m.dead) { m.dead = .001; m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.heading; }
-      m.root.scale.setScalar(1 + (big - 1) * .8);
+      if (!m.dead) m.dead = .001;
+      m.place(c.x, c.z, c.heading, 1 + (big - 1) * .8);
       m.dead = min(1.3, m.dead + dt);
       m.pose(m.dist, t, 0, 0, min(1, m.dead / 1.3));
     }
-    for (const [id, m] of pool) if (!seen.has(id)) { m.root.visible = false; pool.delete(id); spare.push(m); }
+    for (const [id, m] of pool) if (!seen.has(id)) { pool.delete(id); spare.push(m); }
+    horses.commit(pool.values());
   }
 
   function drawDead(dt) {
@@ -512,8 +593,8 @@ export async function makeBattlefield(canvas, b) {
       const fell = min(1, man[4] / .5);
       const crowd = fr ? fallen : fallenEnglish, i = fr ? k : ke;
       if (i >= crowd.max) continue;
+      if (fr) crowd.dress(i, man[5]);
       crowd.place(i, x, .05, z, yaw, big, fell * fell);
-      crowd.animate(i, 0, 0, 5, 0, 0);
       if (fr) k++; else ke++;
     }
     fallen.commit(k); fallenEnglish.commit(ke);
@@ -525,7 +606,7 @@ export async function makeBattlefield(canvas, b) {
   const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3(), ndc = new T.Vector2();
   function clampView(v) {
     v.x = max(-90, min(90, v.x)); v.z = max(-b.field.def.depth - 30, min(60, v.z));
-    v.dist = max(22, min(320, v.dist)); v.yaw = max(-.55, min(.55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
+    v.dist = max(22, min(320, v.dist)); v.yaw = max((v.base || 0) - .55, min((v.base || 0) + .55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
   }
   let fpOn = false, swoop = 0, swoopFor = 1, shakeT = 0;
   const fromP = new T.Vector3(), fromQ = new T.Quaternion(), toP = new T.Vector3(), toQ = new T.Quaternion();
@@ -553,7 +634,7 @@ export async function makeBattlefield(canvas, b) {
     lens(fov, camera.position.y < 12 ? .03 : .5, 1600);
     camera.updateMatrixWorld();
     // 1 at a man's height, up to about half as large again from high over the field.
-    big = api.fp ? 1 : 1 + .5 * sat((camera.position.y - 6) / 45);
+    big = api.fp ? 1 : 1 + .5 * sat((camera.position.y - lift(camera.position.z) - 6) / 45);
   }
   function placeCamera(dt) {
     const fp = api.fp, shot = api.shot;
@@ -562,8 +643,8 @@ export async function makeBattlefield(canvas, b) {
       const s = fp || shot;
       if (!!fp !== fpOn && fp) fly(.65);
       fpOn = !!fp;
-      camera.position.set(s.x, s.y, s.z);
-      camera.rotation.set(s.pitch, s.yaw, s.roll || 0, 'YXZ');
+      camera.position.set(s.x, s.y + lift(s.z), s.z);
+      camera.rotation.set(s.pitch + (fp ? (s.snap ? slope(s.z) : 0) : slope(s.z) * cos(s.yaw)), s.yaw, s.roll || 0, 'YXZ');
       finish(dt, s.fov);
       return;
     }
@@ -572,15 +653,15 @@ export async function makeBattlefield(canvas, b) {
     const k = 1 - exp(-dt * 10);
     for (const key of ['x', 'z', 'yaw', 'pitch', 'dist']) view[key] += (goal[key] - view[key]) * k;
     const h = sin(view.pitch) * view.dist, back = cos(view.pitch) * view.dist;
-    camera.position.set(view.x + sin(view.yaw) * back, h, view.z + cos(view.yaw) * back);
-    camera.lookAt(view.x, 0, view.z);
+    camera.position.set(view.x + sin(view.yaw) * back, h + lift(view.z), view.z + cos(view.yaw) * back);
+    camera.lookAt(view.x, lift(view.z), view.z);
     finish(dt, tdFov());
   }
   const tdFov = () => (camera.aspect < .9 ? 55 : 42);
   // Where a point in the world falls on the page, for labels. Null when it is behind the eye.
   const proj = new T.Vector3();
   function screen(x, y, z) {
-    proj.set(x, y, z).project(camera);
+    proj.set(x, y + lift(z), z).project(camera);
     if (proj.z > 1) return null;
     return { x: (proj.x + 1) / 2 * canvas.clientWidth, y: (1 - proj.y) / 2 * canvas.clientHeight };
   }
@@ -588,7 +669,11 @@ export async function makeBattlefield(canvas, b) {
     const r = canvas.getBoundingClientRect();
     ndc.set((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null;
+    plane.constant = 0;
+    let on = ray.ray.intersectPlane(plane, hit);
+    // On a slope, step to where the ray meets the ground at that height.
+    if (b.data.hill) for (let i = 0; on && i < 8; i++) { plane.constant = -lift(hit.z); on = ray.ray.intersectPlane(plane, hit); }
+    return on ? { x: hit.x, z: hit.z } : null;
   }
   // The beaten zone preview, painted on the ground.
   const ring = new T.Mesh(new T.RingGeometry(.92, 1, 48).rotateX(-PI / 2),
@@ -693,19 +778,25 @@ export async function makeBattlefield(canvas, b) {
 
   function size() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))));
+    renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))) * pacer.sharpness);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     if (!api.fp) camera.fov = w / h < .9 ? 55 : 42;
     camera.updateProjectionMatrix();
   }
+  const pacer = makePacer(() => size());
   let mudT = 0;
   function render(b, dt, t, real = dt) {
+    pacer.tick(real);
     api.turn = 1 - exp(-real * 9);
     clock.value = t;
     readEvents(b);
     salvo.fat = api.fp ? .8 : 1.9;
     salvo.tick(dt, []);
+    // The camera first: what it cannot see is neither posed nor drawn.
+    if (api.beforeCamera) api.beforeCamera();
+    placeCamera(real);
+    see(camera, canvas.height);
     drawEnglish(b, t);
     drawFrench(b, t, dt);
     drawDead(dt);
@@ -714,9 +805,10 @@ export async function makeBattlefield(canvas, b) {
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
-    if (api.beforeCamera) api.beforeCamera();
-    placeCamera(real);
     banners(b, camera);
+    if (mood.tick(b, dt)) { daylight(); terrain.mat.uniforms.day.value = mood.live.day; }
+    rain.amount = mood.rain; scene.fog.far = look.fog[1] * (1 - .3 * mood.rain);
+    terrain.mat.uniforms.fogFar.value = scene.fog.far;
     rain.tick(t, dt, camera);
     mudT -= dt;
     if (mudT <= 0) { terrain.upload(); mudT = .5; }
@@ -726,5 +818,8 @@ export async function makeBattlefield(canvas, b) {
   const api = { look, scenery: place3d, renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fx, screen, fly, at: between,
     fp: null, shot: null, hideSlot: null, beforeCamera: null, between: 1, turn: 1, shake: 0, settled: true };
   size();
+  api.pacer = pacer;
+  await warm(renderer, scene, camera);
+  loadNear().catch(() => { /* the distant models serve */ });
   return api;
 }

@@ -47,6 +47,9 @@ export const CAVALRY = {
 export const MELEE = {
   interval: .75, crowdDensity: 1.2, crowdDrain: 1.4, chargeUnlock: 40,
   staminaFloor: .33,
+  // Archers who leave the line against men in plate who can still breathe: past `from` stamina, over `over` more,
+  // the knight strikes harder and is harder to pull down.
+  breath: { from: 22, over: 14, hits: 3, saves: .75 },
 };
 
 export const MORALE = {
@@ -55,6 +58,7 @@ export const MORALE = {
   waverAt: .4, breakAt: .12, waverRate: .67, standardRally: .12, standardRadius: 30, restRally: .03,
   casualtyToMorale: .9, armyBreakAt: .25,
   surrender: { radius: 25, staminaBelow: 30, chance: .25 },
+  few: { men: 2, share: .07, after: 5, chance: .5 },   // the last handful of a wave turn back after this many seconds
   spent: { stamina: 6, chance: .12 },   // per second, for a spent man in plate floundering out of the fight
   raidLoot: 12,                       // seconds a baggage raider plunders before he makes off
 };
@@ -67,11 +71,14 @@ export const FRENCH = {
   banner:     { name: 'Banner lord', one: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 2.2, ransom: 150, rally: true },
   crossbow:   { name: 'Crossbowmen', one: 'Crossbowman', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .25, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 125, reload: 6, killChance: .03, shots: 6 } },
+  genoese:    { name: 'Genoese crossbowmen', one: 'Genoese crossbowman', mounted: false, armour: 'mail', wounds: 2, skill: .12, guard: .3, weight: 'light', walk: 1.9, ransom: 3,
+                shoot: { range: 120, reload: 7, killChance: .025, shots: 5 } },
   archer:     { name: 'French archers', one: 'French archer', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 145, reload: 7, killChance: .03, shots: 6 } },
   raider:     { name: 'Baggage raiders', one: 'Raider', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
   torch:      { name: 'Men with fire', one: 'Man with fire', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.4, ransom: 4, burner: true },
   thrown:     { name: 'Unhorsed man-at-arms', one: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
+  risen:      { name: 'Risen prisoners', one: 'Risen prisoner', mounted: false, armour: 'mail', wounds: 2, skill: .15, guard: .35, weight: 'light', walk: 2, ransom: 0 },
   coutilier:  { name: 'Coutiliers', one: 'Coutilier', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
   pavisier:   { name: 'Pavise-bearers', one: 'Pavise-bearer', mounted: false, armour: 'jack', pavise: .25, wounds: 2, skill: .12, guard: .35, weight: 'light', walk: 1.5, ransom: 6 },
 };
@@ -139,6 +146,8 @@ export const AGINCOURT = {
   carts: [{ x: -30, z: 30 }, { x: 30, z: 30 }],
   standard: { x: 0, z: 16, label: 'The royal standard and the king\'s household', fell: 'The royal standard has fallen.' },
   baggage: { x: 0, z: 55 },
+  contactKills: 2.2,                // picked riders on the best horses: a charge that gets past the stakes goes deep
+  mud: true,                        // the breath of men in plate is shown as they cross it (sim/choices.js, press)
   stakeGap: 5,
   deploy: { pool: { archers: 7, menAtArms: 2, cart: 2 }, zone: [-40, 60], stakeZone: [-60, 5], gap: 1.5, stakeSpacing: 1.1 },                       // stakes stand this far in front of each archer company
   // The French come down three winding tracks of firmer ground. Either side the ploughland
@@ -154,18 +163,18 @@ export const AGINCOURT = {
   // about 100 m from our line or more, beyond the range at which plate is worth shooting, and
   // men in plate who enter further down have already spent stamina getting there (SOIL.slog).
   waves: [
-    { name: 'The provocation', history: 'From the chronicles: for hours that morning neither army moved. Then Henry ordered the line forward into bowshot to provoke the French. The archers pulled up their stakes, walked forward, and drove them in again.', herald: 'Crossbowmen and archers come down the middle track to shoot at us, and lightly armed coutiliers with long knives run down both side tracks. Their arrows do little at long range, and neither do ours. Broadheads cut down men without armour.',
+    { name: 'The provocation', history: 'From the chronicles: for hours that morning neither army moved. Then Henry ordered the line forward into bowshot to provoke the French. The archers probably carried at least some of their stakes with them, though one chronicler says they left them behind.', herald: 'Crossbowmen and archers come down the middle track to shoot at us, and lightly armed coutiliers with long knives run down both side tracks. Their arrows do little at long range, and neither do ours. Broadheads cut down men without armour.',
       leaders: [{ type: 'crossbow', name: 'Captain of crossbows', why: 'Drop him and his men lose heart.' }],
       groups: [{ type: 'crossbow', count: 26, route: 'centre', from: 52, delay: 0 }, { type: 'archer', count: 20, route: 'centre', from: 52, delay: 5 },
                { type: 'coutilier', count: 22, route: 'left', from: 40, delay: 6 }, { type: 'coutilier', count: 22, route: 'right', from: 40, delay: 9 }] },
     { name: 'The wing charges', history: 'From the chronicles: on the march from Harfleur, Henry heard that the French meant to ride down his archers with horsemen. He ordered every archer to cut a stake about six feet long, sharpened at both ends.', herald: 'Mounted men-at-arms on both wings. They mean to ride down the archers. Trust the stakes.',
       leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'mountedMaa', route: 'right', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
       groups: [{ type: 'mountedMaa', count: 22, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 22, route: 'right', delay: 3, aim: 'right' }] },
-    { name: 'The vanguard on foot', history: 'From the chronicles: rain had fallen all night on newly sown ploughland. The French men-at-arms walked to the English line through mud their own horses had churned, and arrived exhausted.', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
+    { name: 'The vanguard on foot', history: 'From the chronicles: rain had fallen for most of the night on newly sown ploughland. The French men-at-arms walked to the English line through mud their own horses had churned, and arrived exhausted.', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
       leaders: [{ type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }, { type: 'banner', name: 'Banner lord', why: 'Another lord takes up the advance.' }],
       groups: [{ type: 'footMaa', count: 80, route: 'centre', from: 95, delay: 0, aim: 'centre' }, { type: 'banner', count: 3, delay: 0, attach: 0 },
                { type: 'coutilier', count: 22, route: 'right', from: 30, delay: 8 }] },
-    { name: 'Riders behind the line', history: "From the chronicles: local lords, among them Isambard d'Azincourt, led a raid on the English baggage during the battle and carried off royal treasures.", herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
+    { name: 'Riders behind the line', history: "From the chronicles: local lords, among them Isambard d'Azincourt, led a raid on the English baggage and carried off royal treasures. The king’s chaplain, who was with the baggage, says it came as the fighting began.", herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
       leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }],
       groups: [{ type: 'mountedMaa', count: 18, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 62, route: 'centre', from: 124, delay: 5, aim: 'centre' },
                { type: 'banner', count: 2, delay: 5, attach: 0 }, { type: 'raider', count: 14, delay: 20, rear: true }] },
@@ -174,7 +183,7 @@ export const AGINCOURT = {
       groups: [{ type: 'footMaa', count: 70, route: 'centre', from: 124, delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
                { type: 'footMaa', count: 25, route: 'left', from: 95, delay: 4 }, { type: 'footMaa', count: 25, route: 'right', from: 95, delay: 4 },
                { type: 'pavisier', count: 22, route: 'centre', from: 82, delay: 6 }, { type: 'crossbow', count: 28, route: 'centre', from: 82, delay: 10 }] },
-    { name: 'The rearguard', history: 'From the chronicles: late in the day, fearing a fresh French attack while many prisoners were still on the field, Henry ordered the prisoners killed. Chroniclers on both sides recorded it.', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
+    { name: 'The rearguard', history: 'From the chronicles: late in the battle, fearing a fresh French attack while many prisoners were still on the field, Henry ordered them killed. French writers called it pitiful, but blamed the Frenchmen who had rallied, not Henry.', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
       leaders: [{ type: 'varlet', name: 'Lead rider', why: 'Drop him and the riders scatter.' }, { type: 'banner', name: 'Banner lord', why: 'The last lord still leading men forward.' }],
       groups: [{ type: 'varlet', count: 28, route: 'left', delay: 0 }, { type: 'varlet', count: 28, route: 'right', delay: 2 },
                { type: 'footMaa', count: 55, route: 'centre', from: 124, delay: 4, aim: 'centre' }, { type: 'banner', count: 2, delay: 4, attach: 2 },

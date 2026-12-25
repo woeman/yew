@@ -91,12 +91,17 @@ check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fightin
   check(planted > 20 && S.stakesLeft(b) === b.stakeTotal - planted, `a drawn line plants stakes from the budget (${planted})`);
   S.removePiece(b, c);
   check(b.pool.archers === 7, 'removing a company returns it to the pool');
-  const hist = [1, 2, 3].map(seed => play({ seed, brain: smart, shopper: shop, setup: S.historicalDeployment }).s);
-  const bare = [1, 2, 3].map(seed => play({ seed, brain: smart, shopper: shop, setup: b => { S.historicalDeployment(b); S.removeStakes(b, [...b.stakes]); } }).s);
+  // A few battles say little about odds, so each layout is fought twelve times.
+  const twelve = Array.from({ length: 12 }, (_, i) => i + 1);
+  const hist = twelve.map(seed => play({ seed, brain: smart, shopper: shop, setup: S.historicalDeployment }).s);
+  const bare = twelve.map(seed => play({ seed, brain: smart, shopper: shop, setup: b => { S.historicalDeployment(b); S.removeStakes(b, [...b.stakes]); } }).s);
   console.log('       historical layout wins', avg(hist, 'result').toFixed(2), 'eng lost', avg(hist, 'englishLost').toFixed(0),
     '| no stakes wins', avg(bare, 'result').toFixed(2), 'eng lost', avg(bare, 'englishLost').toFixed(0));
   check(avg(hist, 'result') >= .66, 'the historical layout, placed by hand, usually wins');
   check(avg(bare, 'result') < avg(hist, 'result'), 'leaving out the stakes loses battles');
+  // Battles lost early end the count early, so losses are weighed against the French beaten for them.
+  const price = rows => avg(rows, 'englishLost') / avg(rows, 'frenchLost');
+  check(price(bare) > price(hist), `and costs more men for each Frenchman beaten (${price(hist).toFixed(3)} with, ${price(bare).toFixed(3)} without)`);
 }
 // 7. The council: ransoms pay for arrows and better bowmen, but never during a wave.
 {

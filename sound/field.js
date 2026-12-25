@@ -1,56 +1,50 @@
-// Yew • everything heard on the field beyond the bow: the French on the march, hand-to-hand fighting,
-// crossbows, fire and water, the captains, and the music. It shares the audio device that
-// audio.js opens, and reads the battle without changing it.
-import { MAKES, RATE } from './makes.js';
-import { LINES, RECORDED, MUSIC } from '../data/voices.js';
-import { ROLL } from '../data/campaign.js';
+// Yew • everything heard on the field beyond your own bow: men on the march, hand-to-hand fighting,
+// crossbows, guns, fire, water and weather. It shares the audio device that audio.js opens, and reads
+// the battle without changing it.
+import { MAKES, RATE, needed } from './makes.js';
 
-const KEY = 'yew-volumes', FULL = { battle: 1, music: .7, voices: 1 };
 const clamp = x => Math.max(0, Math.min(1, x));
-const RAIN = { rain: 1, drizzle: .55 };          // how much of the recorded storm each weather lets through; dry leaves a breath of wind
-const REST = { any: 5, same: 14 };               // seconds before a captain speaks again: any of them, or the same man
-const URGENT = { broken: 3, charge: 2, close: 1, won: 1 };
-const FADE = 3;                                  // seconds the end of a piece overlaps its beginning
+const RAIN = { rain: 1, heavy: 1, drizzle: .55 };     // how much of the recorded storm each weather lets through; dry leaves a breath of wind
 
-export function makeField(sound, { onSay = () => {} } = {}) {
-  let vol = { ...FULL };
-  try { vol = { ...FULL, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* closed, or not ours */ }
-  const clips = {}, loops = {}, lastPlay = {}, used = {}, spokeAt = {};
-  let bus = null, now = 0, spoke = -99, rank = 0, shown = 0, talking = null, muffle = 1, piece = null, wanted = null;
-  let level = { march: 0, melee: 0, fire: 0, river: 0 };
+export function makeField(sound, b, S) {
+  const D = b.data, french = D.side === 'french', ridge = D.look === 'ridge';
+  const made = {}, clips = {}, loops = {}, last = {};
+  let bus = null, now = 0, rumble = 1.5, wet = null;
 
-  // ---- the device
+  // The sounds are made in a worker while the battlefield loads, or here one at a time where that is not allowed.
+  const slowly = () => {
+    const jobs = needed(D.look).filter(k => !made[k] && !clips[k]);
+    const next = () => { const k = jobs.shift(); if (!k || sound.disposed) return; made[k] = MAKES[k](); setTimeout(next, 60); };
+    setTimeout(next, 400);
+  };
+  try {
+    const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    w.onmessage = e => { if (e.data) made[e.data[0]] = e.data[1]; else w.terminate(); };
+    w.onerror = () => { w.terminate(); slowly(); };
+    w.postMessage(D.look);
+  } catch { slowly(); }
+
   function open() {
     const c = sound.ctx;
     if (!c || !sound.master) return false;
-    if (bus) return true;
-    const gain = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
-    // Battle and voices stop with the pause card; music only sinks, so it hangs beside the master.
-    bus = { battle: gain(vol.battle, sound.master), voices: gain(vol.voices, sound.master), music: gain(0, c.destination) };
-    const jobs = Object.keys(MAKES);
-    // One sound at a time, so the battlefield never stutters while they are made.
-    const next = () => {
-      const k = jobs.shift();
-      if (!k || sound.disposed) return;
-      const x = MAKES[k](), clip = c.createBuffer(1, x.length, RATE);
-      clip.getChannelData(0).set(x); clips[k] = clip;
-      setTimeout(next, 40);
-    };
-    setTimeout(next, 400);
+    if (!bus) { bus = c.createGain(); bus.connect(sound.master); }
+    for (const k in made) {
+      const clip = clips[k] = c.createBuffer(1, made[k].length, RATE);
+      clip.getChannelData(0).set(made[k]); delete made[k];
+    }
     return true;
   }
-  const set = (g, v, s = .1) => g.gain.setTargetAtTime(v, sound.ctx.currentTime, s);
 
   // One sound, once. `gap` keeps a crowd of the same event from becoming noise.
   function hit(name, v, pan = 0, gap = .05, pitch = 1) {
-    if (!bus || !clips[name] || sound.silent || vol.battle <= 0) return false;
+    if (!bus || !clips[name] || sound.silent) return false;
     const kind = name.replace(/\d$/, '');
-    if (now - (lastPlay[kind] ?? -9) < gap) return false;
-    lastPlay[kind] = now;
+    if (now - (last[kind] ?? -9) < gap) return false;
+    last[kind] = now;
     const c = sound.ctx, src = c.createBufferSource(), g = c.createGain(), side = c.createStereoPanner ? c.createStereoPanner() : null;
     src.buffer = clips[name]; src.playbackRate.value = pitch * (.94 + Math.random() * .12); g.gain.value = v;
     src.connect(g);
-    if (side) { side.pan.value = Math.max(-.85, Math.min(.85, pan)); g.connect(side); side.connect(bus.battle); } else g.connect(bus.battle);
+    if (side) { side.pan.value = Math.max(-.85, Math.min(.85, pan || 0)); g.connect(side); side.connect(bus); } else g.connect(bus);
     src.onended = () => { src.disconnect(); g.disconnect(); side?.disconnect(); };
     src.start();
     return true;
@@ -58,159 +52,76 @@ export function makeField(sound, { onSay = () => {} } = {}) {
   const either = (name, n) => name + (Math.random() * n | 0);
 
   function loop(name, v) {
-    level[name] = v;
-    if (!bus || !clips[name]) return;
+    if (!clips[name]) return;
     let l = loops[name];
     if (!l) {
       if (v < .004) return;
       const src = sound.ctx.createBufferSource(), g = sound.ctx.createGain();
-      src.buffer = clips[name]; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(bus.battle);
+      src.buffer = clips[name]; src.loop = true; g.gain.value = 0; src.connect(g); g.connect(bus);
       src.start(0, Math.random() * clips[name].duration);
       l = loops[name] = { g, v: 0 };
     }
-    if (Math.abs(l.v - v) > .003 || (v === 0 && l.v)) { l.v = v; set(l.g, v, .35); }
+    if (Math.abs(l.v - v) > .003 || (v === 0 && l.v)) { l.v = v; l.g.gain.setTargetAtTime(v, sound.ctx.currentTime, .35); }
   }
 
-  // ---- the captains
-  // In a battle outside the campaign the companies have no names, so they take them from the roll in order.
-  function captainOf(b, c) {
-    if (!c) return null;
-    const key = c.from?.key;
-    if (key) return ROLL.find(k => k.key === key) || null;
-    const men = ROLL.filter(k => k.unit === c.unit);
-    return men[b.companies.filter(o => o.unit === c.unit).indexOf(c)] || null;
-  }
-  const able = b => b.companies.filter(c => c.men > 0 && (c.unit === 'archers' || c.unit === 'menAtArms') && c.state !== 'broken' && captainOf(b, c));
-  function say(b, kind, c = null) {
-    if (!c) { const list = able(b); c = list[Math.random() * list.length | 0]; }
-    const who = captainOf(b, c), text = who && LINES[who.key]?.[kind], u = URGENT[kind] || 0;
-    if (!text) return false;
-    // A more pressing call may break in on the wait, never on the same man repeating himself.
-    if (now - spoke < (u > rank ? 1.2 : REST.any) || now - (spokeAt[who.key] ?? -99) < (u > 1 ? 4 : REST.same)) return false;
-    const id = `${b.wave}.${who.key}.${kind}`;
-    if (used[id]) return false;
-    used[id] = true; spoke = now; rank = u; spokeAt[who.key] = now;
-    shown = Math.max(2.4, text.length * .062 + 1);
-    onSay(who, text); voice(who.key, kind);
-    return true;
-  }
-  const tapes = {};
-  async function tape(key) {
-    if (!RECORDED[key] || !sound.ctx) return null;
-    return tapes[key] ||= fetch('./assets/voice/' + RECORDED[key].file).then(r => { if (!r.ok) throw Error('No recording'); return r.arrayBuffer(); })
-      .then(a => sound.ctx.decodeAudioData(a)).catch(() => { delete tapes[key]; return null; });
-  }
-  async function voice(key, kind) {
-    const cut = RECORDED[key]?.cuts[kind], asked = now;
-    if (!cut || !bus || vol.voices <= 0) return;
-    const clip = await tape(key);
-    if (!clip || sound.silent || now - asked > .8) return;   // too late to make sense
-    try { talking?.stop(); } catch { /* already over */ }
-    const src = talking = sound.ctx.createBufferSource();
-    src.buffer = clip; src.connect(bus.voices); src.start(0, cut[0], cut[1] - cut[0]);
-    muffle = .45;
-    src.onended = () => { src.disconnect(); if (talking === src) { talking = null; muffle = 1; } };
+  // Rain is heard as hard as it falls. At Crécy the storm has just gone over: it thins out before the first
+  // wave, and thunder is heard going away until the second.
+  function weather(screen, dt) {
+    const away = screen === 'menu' || screen === 'road', before = b.wave < 0;
+    const rain = away ? .55 : ridge && !D.endless ? (before ? .5 : .15) : RAIN[b.weather] ?? .2;
+    if (wet === null) wet = rain;
+    wet += (rain - wet) * Math.min(1, dt * .5); sound.rain = wet;
+    if (!ridge || away || D.endless || b.wave > 0 || !clips.thunder0) return;
+    if ((rumble -= dt) > 0) return;
+    rumble = 11 + Math.random() * 9;
+    hit(either('thunder', 2), before ? .4 : .2, Math.random() * 1.2 - .6, 5, before ? 1 : .86);
   }
 
-  // ---- music: each piece runs over its own beginning, so it goes round without a gap
-  async function start(name) {
-    const mine = piece = { name, next: 0, clip: null, live: [] };
-    try {
-      const r = await fetch('./assets/music/' + MUSIC[name]);
-      if (!r.ok) throw Error('No music');
-      const clip = await sound.ctx.decodeAudioData(await r.arrayBuffer());
-      if (piece === mine) mine.clip = clip;
-    } catch { /* the game plays without music */ }
-  }
-  function stopMusic() {
-    if (!piece) return;
-    const t = sound.ctx.currentTime;
-    for (const { src, g } of piece.live) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .5); src.stop(t + 2.5); }
-    piece = null;
-  }
-  function musicTick() {
-    const name = MUSIC[wanted] ? wanted : null;
-    if (vol.music <= 0 || !name) { if (piece) stopMusic(); return; }
-    if (piece?.name !== name) { stopMusic(); start(name); }
-    const p = piece, c = sound.ctx, t = c.currentTime;
-    if (!p.clip || t < p.next - 1) return;
-    const at = Math.max(t + .05, p.next), src = c.createBufferSource(), g = c.createGain(), len = p.clip.duration, fade = Math.min(FADE, len / 4);
-    src.buffer = p.clip; src.connect(g); g.connect(bus.music);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + fade);
-    g.gain.setValueAtTime(1, at + len - fade); g.gain.linearRampToValueAtTime(0, at + len);
-    src.start(at); p.next = at + len - fade;
-    const one = { src, g }; p.live.push(one);
-    src.onended = () => { src.disconnect(); g.disconnect(); p.live = p.live.filter(l => l !== one); };
-  }
-
-  // ---- the battle, read once a frame
-  function tick(b, screen, dt, S) {
-    if (sound.paused || sound.hidden) dt = 0;
+  // The battle, read once a frame.
+  function tick(screen, dt) {
+    if (sound.paused || sound.hidden) return;
     now += dt;
-    if (shown > 0 && (shown -= dt) <= 0) onSay(null);
-    wanted = screen === 'menu' || screen === 'road' ? 'title' : b.data.id || 'agincourt';
-    sound.rain = screen === 'menu' || screen === 'road' ? .55 : RAIN[b.weather] ?? .2;
-    if (!open()) return;
-    // Muted, hidden or paused: audio.js silences the master, the music follows its own rule.
-    set(bus.music, sound.muted || sound.hidden ? 0 : vol.music * .34 * (sound.paused ? .45 : 1) * muffle * (screen === 'battle' ? .8 : 1), .3);
-    set(bus.battle, vol.battle * (talking ? .7 : 1)); set(bus.voices, vol.voices);
-    if (!sound.muted) musicTick();
+    const live = open(), fight = screen === 'battle';
+    weather(screen, dt);
+    if (!live) return;
     let walk = 0, near = 999, blows = 0, torches = 0;
-    if (screen === 'battle') for (const a of b.agents) {
+    if (fight) for (const a of b.agents) {
       if (!S.isActive(a)) continue;
       if (a.state === 'melee') blows++;
       else if (!a.mounted && a.speed > .3) { walk++; near = Math.min(near, -a.z); }
       if (a.type === 'torch') torches++;
     }
-    loop('march', walk ? .2 * Math.sqrt(clamp(walk / 50)) * (.25 + .75 * clamp(1 - near / 150)) : 0);
+    // From the French side the marching men are your own, and close from the start.
+    loop('march', walk ? .2 * Math.sqrt(clamp(walk / 50)) * (french ? .8 : .25 + .75 * clamp(1 - near / 150)) : 0);
     loop('melee', blows ? .13 + .2 * clamp(blows / 18) : 0);
     loop('fire', torches ? .05 + .09 * clamp(torches / 20) : 0);
-    loop('river', b.data.look === 'river' && screen !== 'menu' && screen !== 'road' ? (screen === 'battle' ? .045 : .09) : 0);
+    loop('river', screen !== 'menu' && screen !== 'road' ? (fight ? .045 : .09) : 0);
+    const light = D.light ? D.light[Math.min(D.light.length - 1, Math.max(0, b.wave + (fight ? 0 : 1)))] : 1;
+    loop('crickets', light < .4 && screen !== 'menu' ? (fight ? .012 : .035) : 0);
   }
 
   // `pan` puts a place on the field between the ears.
-  function event(e, b, pan) {
+  function event(e, pan) {
     const at = () => pan(e.x, e.z) / 5;
-    const company = id => b.companies.find(c => c.id === id);
-    if (e.type === 'contact') { hit(either('clash', 4), .42, 0, .07); say(b, 'close', company(e.company)); }
+    if (e.type === 'contact') hit(either('clash', 4), .42, 0, .07);
     else if (e.type === 'englishDown') { if (e.cause === 'melee') hit(either('clash', 4), .2, 0, .22, .9); }
     else if (e.type === 'death') { if (e.plate) hit(either('fall', 2), .22, at(), .09); }
-    else if (e.type === 'bolt') { if (e.from !== undefined) hit(either('latch', 2), .16, at(), .06); }     // the same word is used for a horse that bolts
-    else if (e.type === 'companyBroken') say(b, 'broken', company(e.id));
-    else if (e.type === 'charge') { hit(either('roar', 2), .42, 0, 2); say(b, 'charge', b.companies.find(c => c.state === 'melee')); }
-    else if (e.type === 'waveOver') { hit(either('roar', 2), .34, 0, 2, 1.06); say(b, 'won'); }
-    else if (e.type === 'over') { if (e.won) hit('roar0', .45, 0, 2, 1.06); }
-  }
-  // The French shout as they come on, and a captain answers.
-  function waveOpens(b) {
-    const types = b.data.waves[b.wave].groups.map(g => g.type), horse = types.some(t => t === 'mountedMaa' || t === 'varlet');
-    hit(either('roar', 2), .3, 0, 2, .86);
-    return () => say(b, horse ? 'horse' : types[0] === 'footMaa' ? 'plate' : 'come');
-  }
-  // Called now and then: a company with little left to shoot says so.
-  function watchQuivers(b) {
-    const c = b.companies.find(c => c.unit === 'archers' && c.men > 0 && c.state === 'line' && c.arrows < c.men * 5);
-    if (c) say(b, 'short', c);
+    else if (e.type === 'ridden') hit(either('fall', 2), .3, at(), .12, .85);
+    else if (e.type === 'impale') { if (D.pits) hit(either('pit', 2), .5, at(), .1); }
+    else if (e.type === 'bolt') { if (e.from !== undefined) hit(either(ridge ? 'hornbow' : 'latch', 2), ridge ? .19 : .16, at(), .06); }     // the same word is used for a horse that bolts
+    else if (e.type === 'charge') hit(either('roar', 2), .42, 0, 2);
+    else if (e.type === 'rally') hit(either('roar', 2), .46, 0, 2, .92);
+    else if (e.type === 'sent') hit(either('roar', 2), .24, 0, 2, .88);
+    else if (e.type === 'rising') hit(either('roar', 2), .4, 0, 2, .8);
+    else if (e.type === 'planted') [0, .2, .45, .6].forEach((t, i) => setTimeout(() => hit('mallet', .28, i % 2 ? .4 : -.4, .1), t * 1000));
+    else if (e.type === 'waveOver') hit(either('roar', 2), french ? .2 : .34, 0, 2, 1.06);     // the English cheer
+    else if (e.type === 'over' && e.won) hit('roar0', french ? .25 : .45, 0, 2, 1.06);
   }
   return {
-    tick, event, waveOpens, watchQuivers, say, hit,
-    get volumes() { return { ...vol }; },
-    setVolume(k, v) { vol[k] = clamp(v); try { localStorage.setItem(KEY, JSON.stringify(vol)); } catch { /* private window */ } },
-    state: () => ({ clips: Object.keys(clips).length, level: { ...level }, music: piece?.name || null, playing: piece?.live.length || 0, wanted, talking: !!talking }),
+    tick, event, hit,
+    waveOpens: () => hit(either('roar', 2), .3, 0, 2, .86),          // the French shout as they come on
+    dig: () => hit(D.pits ? 'spade' : 'mallet', D.pits ? .4 : .3, 0, .1),
+    gun: pan => hit(either('smallgun', 3), .62, pan, .05) || sound.boom(pan, .5),
+    state: () => ({ clips: Object.keys(clips), loops: Object.fromEntries(Object.entries(loops).map(([k, l]) => [k, +l.v.toFixed(3)])), rain: sound.rain }),
   };
-}
-
-// Three sliders for the pause card and the title.
-export function volumeSliders(field) {
-  const box = document.createElement('div');
-  box.className = 'volumes';
-  for (const [k, label] of [['battle', 'Battle'], ['music', 'Music'], ['voices', 'Voices']]) {
-    if (k === 'music' && !Object.keys(MUSIC).length || k === 'voices' && !Object.keys(RECORDED).length) continue;
-    const row = document.createElement('label'), name = document.createElement('span'), input = document.createElement('input');
-    name.textContent = label;
-    Object.assign(input, { type: 'range', min: 0, max: 100, step: 5, value: Math.round(field.volumes[k] * 100) });
-    input.oninput = () => field.setVolume(k, input.value / 100);
-    row.append(name, input); box.append(row);
-  }
-  return box;
 }

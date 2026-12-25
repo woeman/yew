@@ -66,6 +66,11 @@ check(good.every(r => r.rows[0].won), 'the first battle is winnable for a thinki
   check(c.companies.some(k => k.season >= 2), 'companies grow seasoned on the way: ' + c.companies.map(k => `${k.name} ${k.men}/${k.start} s${k.season} k${k.kills}`).join(', '));
   check(r.rows.length < 2 || r.rows[1].men < r.rows[0].men, 'losses and sickness are carried on the road');
 }
+{
+  const c = C.newCampaign(2), b = S.createBattle(BATTLES.harfleur, { seed: 1, deploy: true, host: C.hostOf(c) });
+  S.historicalDeployment(b); S.removePiece(b, b.carts[0]); const had = c.arrows; b.phase = 'over'; C.settle(c, b);
+  check(had - c.arrows < 5, `a cart left out of the battle keeps its arrows (${had} -> ${c.arrows})`);
+}
 // Rules of the road.
 {
   const c = C.newCampaign(3), st = ROADS[1].steps[0];
@@ -82,6 +87,33 @@ check(good.every(r => r.rows[0].won), 'the first battle is winnable for a thinki
   c.chapter = 2;
   const w = S.createBattle(BATTLES.bethencourt, { seed: 1, deploy: true, host: C.hostOf(c) });
   check(w.stakeTotal > 100 && w.pool.menAtArms === 0 && w.late.menAtArms.length === 2, 'on the far bank there are stakes, but the men-at-arms are still across the river');
+}
+// What the playtests asked for: thrift that counts, help after a defeat, and an early call that is not a trap.
+{
+  const land = arrows => { const c = C.newCampaign(3); c.chapter = 1; c.arrows = arrows; C.arrive(c, ROADS[1].steps[0]); return c.arrows; };
+  check(land(6000) - land(3000) === 3000, 'arrows saved at Harfleur are still there on the march');
+  const c = C.newCampaign(3); for (const k of c.companies) k.men -= 5;
+  const back = [C.regroup(c), C.regroup(c), C.regroup(c), C.regroup(c)];
+  check(back[0] === 18 && back[3] === 0 && c.companies.every(k => k.men <= k.start), `stragglers join after a defeat, but not for ever (${back})`);
+}
+{
+  const upTo = (data, host, n, seed = 2) => {
+    const b = S.createBattle(data, { seed, deploy: true, host }); S.historicalDeployment(b); S.startWave(b);
+    while (b.phase === 'battle' && b.agents.filter(a => S.isActive(a) && a.state !== 'rout').length + b.pending.length * 99 > n) S.step(b, .05);
+    return b;
+  };
+  const b = upTo(BATTLES.harfleur, C.hostOf(C.newCampaign(1)), 12), gold = b.gold, arrows = S.summary(b).arrowsLeft;
+  check(S.canCallEarly(b) && S.startWave(b) && b.gold - gold === 60 && S.summary(b).arrowsLeft > arrows, 'calling a wave early still pays for the wave held and brings the spent arrows in');
+  const w = upTo(BATTLES.bethencourt, C.hostOf(C.newCampaign(1)), 6);
+  check(w.phase === 'battle' && !S.canCallEarly(w), 'no early call while the men-at-arms are about to join');
+}
+{
+  const b = S.createBattle(BATTLES.corbie, { seed: 1, deploy: true, host: C.hostOf(C.newCampaign(1)) }); S.historicalDeployment(b); S.startWave(b);
+  while (b.pending.length) S.step(b, .05);
+  b.agents.slice(2).forEach(a => { a.state = 'gone'; a.group.alive--; });
+  const t = b.t; while (b.phase === 'battle' && b.t < t + 60) S.step(b, .05);
+  check(b.phase !== 'battle' && b.t - t < 20, `the last two of a wave turn back instead of dragging it out (${(b.t - t).toFixed(0)} s)`);
+  check(S.danger(b).line.length === 3 && S.danger(b).standard === 0, 'the page can ask how near the battle is to being lost');
 }
 for (const d of Object.values(BATTLES)) for (const w of d.waves) {
   if (!(w.leaders || []).every(l => w.groups.some(g => g.type === l.type && (!l.route || g.route === l.route)))) check(false, `leader missing in ${d.id}: ${w.name}`);

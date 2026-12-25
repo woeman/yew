@@ -107,7 +107,68 @@ export function roar(seed = 1, sec = 2.6, men = 28) {
   for (let i = 0; i < RATE * .4; i++) x[x.length - 1 - i] *= i / (RATE * .4);
   return level(x, .9);
 }
+// ---- Crécy, 1346
+// A bow of horn and sinew, as crossbowmen carried before steel ones were common: a duller knock than `latch`.
+export function hornbow(seed = 1) {
+  const x = low(hiss(.3, seed), 1300), r = dice(seed), f = 118 + r() * 34;
+  for (let i = 0; i < x.length; i++) { const t = i / RATE; x[i] = x[i] * 3.4 * exp(-t * 62) + .8 * exp(-t * 30) * sin(TAU * f * t * (1 - t * .7)) + .22 * exp(-t * 80) * sin(TAU * 610 * t); }
+  return level(x, .85);
+}
+// A small gun: the powder spits, then a hard flat crack with little weight behind it.
+export function smallgun(seed = 1) {
+  const x = blank(1.9), spit = band(hiss(.16, seed), 4200, .8), crack = hiss(1.6, seed + 1), body = low(hiss(1.6, seed + 2), 700), r = dice(seed), f = 105 + r() * 25;
+  for (let i = 0; i < spit.length; i++) spit[i] *= min(1, i / RATE * 30) * (.5 + .5 * r());
+  lay(x, spit, 0, .5);
+  const shot = blank(1.6);
+  for (let i = 0; i < shot.length; i++) {
+    const t = i / RATE;
+    shot[i] = tanh(crack[i] * 2.2 * exp(-t * 48) + body[i] * 5 * exp(-t * 9) + 1.5 * exp(-t * 13) * sin(TAU * f * t * exp(-t * 2.2)));
+  }
+  lay(x, shot, .15, 1);
+  lay(x, low(shot, 900), .34, .22); lay(x, low(shot, 500), .58, .13);      // back from the far slope
+  for (let i = 0; i < RATE * .3; i++) x[x.length - 1 - i] *= i / (RATE * .3);
+  return level(x, .92);
+}
+// The storm that broke over both armies, going away: a long uneven roll with no crack to it.
+export function thunder(seed = 1) {
+  const sec = 6.5, a = low(hiss(sec, seed), 95), c = low(hiss(sec, seed + 1), 330), r = dice(seed), x = blank(sec), peals = [];
+  for (let k = 0; k < 8; k++) peals.push([.15 + r() * 3.6, .4 + r() * .6, 1.4 + r() * 2.4]);
+  for (let i = 0; i < x.length; i++) {
+    const t = i / RATE; let e = 0;
+    for (const [at, g, d] of peals) if (t > at) e += g * min(1, (t - at) * 7) * exp(-(t - at) * d);
+    x[i] = tanh((a[i] * 7 + c[i] * 2.2 * exp(-t * .5)) * e) * min(1, (sec - t) * .9);
+  }
+  return level(x, .9);
+}
+// A horse and rider going down into a pit: the drop, the weight, the harness after it.
+export function pit(seed = 1) {
+  const x = blank(.95), r = dice(seed), n = low(hiss(.6, seed), 380);
+  for (let i = 0; i < n.length; i++) { const t = i / RATE; n[i] = n[i] * 6 * exp(-t * 11) + 1.1 * exp(-t * 14) * sin(TAU * (58 - 20 * t) * t); }
+  lay(x, n, 0, 1); lay(x, n, .16, .55);
+  for (let k = 0; k < 3; k++) lay(x, low(clash(seed * 5 + k), 2600), .06 + r() * .3, .12 + r() * .1);
+  for (let i = 0; i < 1200; i++) x[x.length - 1 - i] *= i / 1200;
+  return level(x, .9);
+}
+// A spade into turf and the clod thrown out.
+export function spade(seed = 1) {
+  const x = blank(.55), cut = band(hiss(.16, seed), 1900, .7), clod = low(hiss(.2, seed + 1), 480);
+  for (let i = 0; i < cut.length; i++) { const t = i / RATE; cut[i] *= min(1, t * 90) * exp(-t * 26); }
+  for (let i = 0; i < clod.length; i++) clod[i] *= exp(-i / RATE * 30);
+  lay(x, level(cut, 1), 0, .6); lay(x, level(clod, 1), .3, .8);
+  return level(x, .8);
+}
+
 // ---- loops
+// August crickets, for the slope after dark.
+export function crickets(seed = 14) {
+  const x = blank(6), r = dice(seed);
+  for (let c = 0; c < 7; c++) {
+    const f = 3900 + r() * 1300, every = 6 / (5 + floor(r() * 5)), off = r() * 6, g = .2 + r() * .8, chirp = blank(.16);
+    for (let i = 0; i < chirp.length; i++) { const t = i / RATE; chirp[i] = t < .12 ? sin(TAU * f * t) * sin(PI * (t / .04)) ** 2 : 0; }
+    for (let t = 0; t < 5.999; t += every) lay(x, chirp, (off + t) % 6, g, true);
+  }
+  return level(x, .7);
+}
 // Hundreds of men walking in harness over wet ground.
 export function march(seed = 4) {
   const x = blank(4), r = dice(seed), feet = [], ring = [];
@@ -164,5 +225,11 @@ export const MAKES = {
   fall0: () => fall(3), fall1: () => fall(9), latch0: () => latch(2), latch1: () => latch(5),
   mallet: () => mallet(4),
   roar0: () => roar(5), roar1: () => roar(17, 2.2, 20),
-  melee: () => melee(), march: () => march(), fire: () => fire(), river: () => river(),
+  hornbow0: () => hornbow(2), hornbow1: () => hornbow(7), smallgun0: () => smallgun(3), smallgun1: () => smallgun(8), smallgun2: () => smallgun(15),
+  thunder0: () => thunder(4), thunder1: () => thunder(21), pit0: () => pit(3), pit1: () => pit(10), spade: () => spade(5),
+  melee: () => melee(), march: () => march(), fire: () => fire(), river: () => river(), crickets: () => crickets(),
 };
+export const LOOPS = ['march', 'melee', 'fire', 'river', 'crickets'];
+// Sounds that belong to one kind of ground (`look` in the battle data). The rest are made for every battle.
+const ONLY = { hornbow: 'ridge', smallgun: 'ridge', thunder: 'ridge', pit: 'ridge', spade: 'ridge', crickets: 'ridge', river: 'river', fire: 'siege' };
+export const needed = look => Object.keys(MAKES).filter(k => (ONLY[k.replace(/\d$/, '')] || look) === look);

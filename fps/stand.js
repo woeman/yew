@@ -3,7 +3,7 @@
 // are in ballistics.js; the sim decides what a hit does (playerLoose and playerHit).
 import * as T from '../three.module.min.js';
 import { makeBow } from '../bow.js';
-import { BOW, fly, launch, pointedAt, solve, strike } from './ballistics.js';
+import { BOW, GROUND, fly, launch, pointedAt, solve, strike } from './ballistics.js';
 import { companySlots, companyVolley, isActive, playerLoose, playerHit } from '../sim/battle.js';
 
 const { sin, cos, tan, max, min, hypot, atan2, exp, PI } = Math;
@@ -39,7 +39,7 @@ export function makeStand(field) {
   bow.pose(0, -1, false);
   // The bow hangs in a frame of its own, so narrowing the view on the target does not blow up the hands.
   const frame = new T.Group();
-  camera.add(frame); frame.add(bow.root);
+  camera.add(frame); frame.add(bow.root); frame.visible = false;   // drawn only while the player holds it
 
   // Arrows in flight and arrows stuck in the mud.
   const MAX = 48;
@@ -74,6 +74,8 @@ export function makeStand(field) {
     since: 9, kick: 0, zoom: 90,
   };
 
+  // A man with a sure arrow already on its way is left to it: the next is for someone else.
+  const spoken = a => flying.some(s => s.man === a);
   const aimable = a => isActive(a) && a.state !== 'rout' && a.state !== 'bolt';
   function eye() {
     const c = st.company;
@@ -83,7 +85,7 @@ export function makeStand(field) {
   }
   const lookAt = a => {
     const d = hypot(a.x - st.x, a.z - st.z);
-    return { yaw: atan2(-(a.x - st.x), -(a.z - st.z)), pitch: atan2((a.mounted ? 1.5 : 1.1) - BOW.eye, d), d };
+    return { yaw: atan2(-(a.x - st.x), -(a.z - st.z)), pitch: atan2((a.mounted ? 1.5 : 1.1) - BOW.eye + GROUND.lift(a.z) - GROUND.lift(st.z), d), d };
   };
   // Face the marked leader, or the nearest Frenchman.
   function faceNearest(b) {
@@ -101,7 +103,7 @@ export function makeStand(field) {
 
   function enter(b, c) {
     if (!c) return false;
-    st.active = true; st.company = c;
+    st.active = true; st.company = c; frame.visible = true;
     // The middle of the front rank.
     st.slot = Math.floor((Math.ceil(c.start / c.def.ranks) - 1) / 2);
     st.base = c.face || 0;
@@ -112,7 +114,7 @@ export function makeStand(field) {
     return true;
   }
   function exit() {
-    st.active = false; st.drawing = false; st.draw = 0; st.lock = null; st.follow = null; st.followT = 0;
+    st.active = false; frame.visible = false; st.drawing = false; st.draw = 0; st.lock = null; st.follow = null; st.followT = 0;
     field.hideSlot = null; field.fp = null;
     bow.pose(0, -1, false);
   }
@@ -140,7 +142,7 @@ export function makeStand(field) {
     if (d < BOW.minDraw) return { shot: 'letdown' };
     if (!playerLoose(b, st.company)) return { shot: 'empty' };
     let yaw = st.yaw + swayYaw(), pitch = null, land = null;
-    const men = b.agents.filter(aimable);
+    const men = b.agents.filter(a => aimable(a) && !spoken(a));
     const man = pointedAt(men, st.x, st.z, yaw, st.pitch + swayPitch(), st.lock, b.leader);
     if (man) {
       land = solve(st.x, st.z, man, d);
@@ -149,7 +151,8 @@ export function makeStand(field) {
     if (pitch === null) {
       // No one there: shoot at the ground under the sight, as far as this draw carries.
       const look = st.pitch + swayPitch();
-      let far = look < -.007 ? BOW.eye / tan(-look) : 200;
+      let far = 10;
+      while (far < 200 && BOW.eye + far * tan(look) + GROUND.lift(st.z) > GROUND.lift(st.z - cos(yaw) * far)) far += 2;
       while (!land && far > 8) { land = solve(st.x, st.z, { x: st.x - sin(yaw) * far, z: st.z - cos(yaw) * far }, d); far *= .85; }
       pitch = land ? land.pitch : .1;
     }
@@ -194,8 +197,15 @@ export function makeStand(field) {
           if (st.held > BOW.letDownAt) { st.drawing = false; st.draw = 0; st.held = 0; onHit && onHit({ result: 'tired' }); }
         } else st.held = max(0, st.held - real * 2);
         st.sway = st.drawing ? clamp((st.held - BOW.steadyFor) * .012, 0, .035) : 0;
-        st.lock = pointedAt(b.agents.filter(aimable), st.x, st.z, st.yaw + swayYaw(), st.pitch + swayPitch(), st.lock, b.leader);
+        st.lock = pointedAt(b.agents.filter(a => aimable(a) && !spoken(a)), st.x, st.z, st.yaw + swayYaw(), st.pitch + swayPitch(), st.lock, b.leader);
         if (st.lock) st.zoom += (hypot(st.lock.x - st.x, st.lock.z - st.z) - st.zoom) * min(1, real * 5);
+        // Nobody in view and the thumb at rest: the archer looks round for the nearest Frenchman.
+        if (!st.lock && !st.drawing && st.since > .9) {
+          let to = null, bd = 235;
+          for (const a of b.agents) if (aimable(a) && !spoken(a)) { const l = lookAt(a); if (l.d < bd && l.d > 3 && Math.abs(l.yaw - st.base) < 1.35) { bd = l.d; to = l; } }
+          st.idle = to ? 0 : (st.idle || 0) + real;
+          if (to) { const k = min(1, real * 2.6); st.yaw += (to.yaw - st.yaw) * k; st.pitch += (to.pitch - st.pitch) * k; }
+        } else st.idle = 0;
         // Once drawn, the archer's eye goes with his man, so the thumb only has to correct it.
         // It also stays on a marked leader while the thumb rests.
         if (st.lock && (st.drawing || (st.lock === b.leader && st.since > .3))) {
