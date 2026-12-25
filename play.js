@@ -15,6 +15,8 @@ import { tidy } from './data/endless.js';
 import { frenchSide } from './french.js';
 import { atLevel, FAIR } from './data/levels.js';
 import * as honours from './honours.js';
+import { makeTutor, firstLesson, teachAgain } from './tutor.js';
+import { showTitle } from './title.js';
 import { hallButton, levelButton, openHall, spoils } from './halls.js';
 
 const $ = id => document.getElementById(id);
@@ -50,13 +52,15 @@ const said = new Set();
 const EARLY_AT = 12;   // French still fighting when the next wave may be called early
 // At Crécy the archers dug pits where the stakes would stand. The rules treat them alike; the words do not.
 const PITS = !!D.pits;
+const TAUGHT = !!camp && firstLesson(D);     // the first battle, set out for the player and led by the hand
+let tutor = null, did = {};      // the tutor (tutor.js), and what the player has done that a lesson may wait for
 let french = null;      // the French side's own screens (french.js), when that is the battle
 const NAMES = { archers: 'Archer company', menAtArms: 'Men-at-arms', cart: 'Arrow cart' };
 
 function toast(text, t = 3, key = text) {
   // From your own bow only what concerns the shot is said; the rest would cover the target.
   if (stand?.state.active && key && !String(key).startsWith('fp-')) return;
-  if (key && said.has(key)) return;
+  if (key && (tutor?.speaking() || said.has(key))) return;      // the tutor is not talked over
   if (key) said.add(key);
   set('toast', text); $('toast').hidden = false; toastT = t;
 }
@@ -78,17 +82,15 @@ function card(over, title, html, ...buttons) {
 // ---------------------------------------------------------------- title menu
 function showMenu() {
   screen = 'menu';
-  $('menu').hidden = false; $('td').hidden = true;
+  $('td').hidden = true;
   const c = C.load(), road = c && C.roadOf(c);
-  set('play', !c ? 'March with Henry, 1415' : road ? 'Continue the march' : 'The roll of the campaign');
-  set('menu-note', c && road ? `Next: ${C.battleOf(c).name}, ${C.battleOf(c).date} · ${C.armySize(c)} men` : 'Four battles, one army · best with sound on');
+  showTitle({ fresh: !c && !honours.honours().battles,
+    label: !c ? 'Play' : road ? 'Continue' : 'The roll of 1415',
+    note: !c ? 'Harfleur to Agincourt, 1415' : road ? `${C.battleOf(c).name}, ${C.battleOf(c).date} · ${C.armySize(c)} men` : 'Harfleur to Calais' });
   $('again').hidden = !c;
   honours.catchUp(c, bestOf);
   hallButton($('honours-btn'), () => { $('menu').hidden = true; openHall('medals', () => { $('menu').hidden = false; hallButton($('honours-btn'), $('honours-btn').onclick); }); });
   levelButton($('level-btn'));
-  S.historicalDeployment(b);           // the army as it stood, behind the title
-  field.overlay.routes = true;
-  Object.assign(field.view, { x: 0, z: -60, dist: 120, pitch: .62, yaw: .5 });
 }
 function howTo(back) {
   card('How to play', 'Field of Stakes',
@@ -97,7 +99,8 @@ function howTo(back) {
      <p><b>The mud</b> is deep off the tracks and pools in the hollows. Men who leave the tracks tire and slow.</p>
      <p><b>Between waves</b>, ransoms and plunder pay for arrows, stakes, new companies and better bowmen. Lose the royal standard, or two of the three parts of the line, and the battle is lost.</p>
      <p>Two fingers move the camera: drag, pinch and twist.</p>`,
-    ['Back', back]);
+    ['Back', back], ['Teach me again', () => { teachAgain(); back(); }]);
+  $('card-text').insertAdjacentHTML('beforeend', '<p><i>Teach me again brings the tutors back, in each battle as you come to it. The first battle at Harfleur teaches the most.</i></p>');
 }
 
 // ---------------------------------------------------------------- placing the army
@@ -121,6 +124,7 @@ function startDeploy() {
   $('deploy').hidden = false; $('cmd').hidden = true; $('council').hidden = true;
   $('historical').hidden = false; $('remove').hidden = false;
   set('ready', 'Ready');
+  if (TAUGHT) { document.body.classList.add('taught'); S.historicalDeployment(b); }
   field.overlay.zones = true; field.overlay.routes = true;
   Object.assign(field.view, { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
   set('wave-name', 'Place the army'); set('wave-count', D.date);
@@ -213,6 +217,7 @@ function bindDeploy() {
     }
     b.phase = 'between';
     openCouncil();
+    if (TAUGHT) soundHorn();        // nothing to buy or mend yet, so the first lesson is the fight
   };
 }
 function ghostFor(p) {
@@ -320,7 +325,7 @@ function refreshCouncil() {
   };
   for (const u of S.upgradesFor(b, c)) {
     add(`${u.name} <em>${u.cost}</em><small>${u.blurb}</small>`, u.afford,
-      () => { if (S.upgrade(b, c, u.id)) { toast(`Trained as ${u.name.toLowerCase()}.`, 2, null); refreshDeploy(); } });
+      () => { if (S.upgrade(b, c, u.id)) { count('trained'); toast(`Trained as ${u.name.toLowerCase()}.`, 2, null); refreshDeploy(); } });
   }
   const cost = S.reinforceCost(b, c);
   if (cost) add(`Fill the ranks <em>${cost}</em><small>${c.start - c.men} fresh men from the baggage guard.</small>`, b.gold >= cost,
@@ -334,6 +339,7 @@ function refillAll() {
     const before = c.men;
     if (S.reinforceCost(b, c) && S.buy(b, 'reinforce', c)) men += c.men - before;
   }
+  if (men) count('refill');
   toast(men ? `${men} fresh men from the baggage guard fill the ranks.` : 'Not enough crowns.', 2.5, null);
   refreshDeploy();
 }
@@ -393,7 +399,7 @@ function endSight() {
   if (!sight) return;
   sight = null; field.shot = null; field.fly(1.4); field.overlay.zones = field.overlay.routes = true;
   document.body.classList.remove('cine', 'sight'); $('banner').classList.remove('on');
-  toast(D.hint, 5);
+  if (!TAUGHT) toast(D.hint, 5);
 }
 function sightFrame(dt) {
   if (!sight) return;
@@ -652,6 +658,7 @@ function suggest(s) {
     const btn = document.querySelectorAll('#now .act')[i], a = ACTS[next];
     btn.hidden = !a;
     if (!a) return;
+    btn.dataset.act = next;
     btn.querySelector('b').textContent = a.label; btn.querySelector('small').textContent = a.why;
     btn.classList.toggle('hot', !!a.hot);
     btn.style.animation = 'none'; void btn.offsetWidth; btn.style.animation = '';
@@ -661,6 +668,7 @@ function act(i) {
   const slot = acts[i];
   if (!slot.key || tick - slot.since < .3) return;
   const go = ACTS[slot.key].go;
+  count(slot.key);
   slot.key = null; slot.since = tick - 1;
   document.querySelectorAll('#now .act')[i].hidden = true;
   sound.cue(0); buzz(15);
@@ -771,7 +779,7 @@ function events() {
     if (e.type === 'captured') float(`Ransom +${Math.max(1, Math.round(e.ransom * ECONOMY.perCapture))}`, e.x, 2, e.z, 'gold');
     else if (e.type === 'leader' && !watching) {
       const spec = b.leader?.leader;
-      if (spec && !stand.state.active) { toast(`${spec.name} in bowshot. ${spec.why}`, 4, null); buzz([20, 60, 20]); sound.cue(4); }
+      if (spec && !stand.state.active) { if (!tutor?.speaking()) toast(`${spec.name} in bowshot. ${spec.why}`, 4, null); buzz([20, 60, 20]); sound.cue(4); }
     } else if (e.type === 'leaderDown' && e.own) {
       banner('By your own bow', `${e.name} down`, `His men lose heart. +${e.crowns} crowns`, 2.8); buzz([40, 40, 80]); sound.cue(2);
     }
@@ -838,7 +846,7 @@ function bindOrders() {
   $('play').onclick = () => goTo('road');
   $('again').onclick = () => card('A new campaign', 'Start again at Harfleur?', '<p>The army you have now will be forgotten.</p>', ['Start again', () => { C.forget(); goTo('road'); }], ['Keep my army', () => {}]);
   $('battles-btn').onclick = () => { $('menu').hidden = true; showBattles(m => goTo(m), () => { $('menu').hidden = false; }); };
-  $('watch-btn').onclick = startWatch;
+  $('watch-btn').onclick = () => goTo('watch');
   $('how-btn').onclick = () => { $('menu').hidden = true; howTo(() => { $('menu').hidden = false; }); };
 }
 function zoneAt(p) {
@@ -1277,9 +1285,8 @@ function frame(now) {
   keysTick(dt);
   const live = $('card').hidden && !paused;
   // The battle slows for the eye: at full draw, beside a followed arrow, and as each wave opens.
-  const want = b.phase !== 'battle' ? 1 : cine ? 1 : speed * stand.pace();
+  const want = b.phase !== 'battle' ? 1 : cine ? 1 : speed * stand.pace() * (tutor?.pace() ?? 1);
   pace += (want - pace) * Math.min(1, dt * 14);
-  if (screen === 'menu') field.view.yaw += dt * .04;
   if (live && b.phase === 'battle') {
     acc += dt * pace;
     const h = 1 / 20;
@@ -1293,7 +1300,7 @@ function frame(now) {
   field.between = live && b.phase === 'battle' ? Math.min(1, acc * 20) : 1;
   const rate = live ? pace : 0;
   clock += dt * rate;
-  if (live) { sightFrame(dt); cineFrame(dt); walkFrame(dt); leaderFrame(); }
+  if (live) { tutor?.tick(dt); sightFrame(dt); cineFrame(dt); walkFrame(dt); leaderFrame(); }
   stand.tick(b, dt * rate, bowHit, live ? dt : 0);
   field.render(b, dt * rate, clock, dt);
   soundFrame(dt);
@@ -1316,9 +1323,34 @@ function frame(now) {
 
 const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
+// What a lesson may ask about the battle (data/tutor.js).
+const count = key => { did[key] = (did[key] || 0) + 1; };
+function lessons() {
+  const foes = () => b.agents.filter(a => S.isActive(a) && a.state !== 'rout' && a.state !== 'down');
+  const shown = q => { const e = document.querySelector(q); return e && e.offsetParent ? e : null; };
+  return {
+    // Whatever the game was saying makes way for the tutor.
+    hush: () => { toastT = 0; $('toast').hidden = true; },
+    did, pits: PITS, shown: q => !!shown(q), enabled: q => { const e = shown(q); return !!e && !e.disabled; },
+    place: () => (sight || cine || walking || document.body.classList.contains('asking') ? null : stand.state.active ? 'bow' : screen === 'battle' && b.phase !== 'battle' ? null : ['deploy', 'council', 'battle'].includes(screen) ? screen : null),
+    acts: () => acts.map(a => a.key).filter(Boolean),
+    loosed: () => b.stats.arrows > 0, enemies: () => foes().length, near: () => foes().reduce((m, a) => Math.min(m, -a.z), 999),
+    breath: () => { const f = foes(); return f.length ? f.reduce((n, a) => n + a.stamina, 0) / f.length : 100; },
+    placed: () => b.companies.some(c => !c.household), wave: () => b.wave, stakes: () => S.stakesLeft(b), tool: () => tool, selected: () => selected, shots: () => stand.state.shots, hand: () => b.f?.hand.length || 0,
+    company: () => archerCompanies().filter(c => { const p = field.screen(c.x, 1, c.z); return p && p.x > 40 && p.x < innerWidth - 40 && p.y < innerHeight - 150; })[0], screen: (x, y, z) => field.screen(x, y, z),
+  };
+}
+
 async function boot() {
   const canvas = $('view');
   let road = null;
+  if (!mode && !params.get('play') && !params.get('watch')) {
+    // The title is a painting. The battlefield is not built until there is a battle.
+    bindOrders();
+    window.Yew = { C, goTo, sound };
+    $('load').hidden = true;
+    return showMenu();
+  }
   if (camp && camp.stage !== 'battle') {
     // The road is read while its battlefield is built behind it.
     $('load').hidden = true;
@@ -1331,16 +1363,16 @@ async function boot() {
   field.beforeCamera = () => stand.pose();
   addEventListener('resize', field.size);
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
+  if (mode !== 'watch' && !params.get('watch')) tutor = makeTutor(D, lessons(), $('td'));
   keysTick = bindPointer(canvas);
-  window.Yew = { camp, C, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
+  window.Yew = { tutor, camp, C, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   if (road) { screen = 'road'; road.ready(); }
   else if (camp) startDeploy();
   else if (D.side) startFrench();
   else if (isMode(mode)) opening();
   else if (params.get('play') || mode === 'play') startDeploy();
-  else if (params.get('watch') || mode === 'watch') startWatch();
-  else showMenu();
+  else startWatch();
   requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); set('loading', 'Could not load the battlefield: ' + e.message); });

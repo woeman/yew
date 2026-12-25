@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./play.css">
 <link rel="stylesheet" href="./halls.css">
+<link rel="stylesheet" href="./title.css">
+<link rel="preload" as="image" href="./assets/title/field.webp">
 <!-- Everything play.js imports, so a phone asks for it all at once and not one layer at a time.
      tests/preload.test.mjs keeps the list true. -->
 <link rel="modulepreload" href="./play.js">
@@ -62,6 +64,9 @@
 <link rel="modulepreload" href="./data/chronicle.js">
 <link rel="modulepreload" href="./honours.js">
 <link rel="modulepreload" href="./halls.js">
+<link rel="modulepreload" href="./tutor.js">
+<link rel="modulepreload" href="./data/tutor.js">
+<link rel="modulepreload" href="./title.js">
 </head>
 <body>
 <main id="game">
@@ -76,15 +81,13 @@
   </section>
 
   <section id="menu" class="screen" hidden>
+    <div class="scene"><img src="./assets/title/field.webp" alt="A longbow stands in the mud at dawn, with stakes beside it and French banners in the mist." decoding="async"><i class="mist"></i><i class="mist two"></i><i class="sun"></i></div>
     <div class="menu-box">
-      <div class="overline">Harfleur to Agincourt · 1415</div>
       <h1>Yew</h1>
-      <p class="blurb">Take nine companies of Henry V’s army from the guns of Harfleur to the mud of Agincourt. Every man you lose and every arrow you spend is missed at the next battle.</p>
-      <button class="primary" id="play">March with Henry, 1415</button>
-      <p class="small" id="menu-note"></p>
+      <button class="plaque" id="play" disabled><b id="play-label">Play</b><small id="menu-note">Harfleur to Agincourt, 1415</small></button>
+      <button class="plaque blue" id="battles-btn">Battles</button>
       <div class="more">
         <button id="honours-btn" class="plain">Honours</button><button id="level-btn" class="plain"></button>
-        <button id="battles-btn" class="plain">More battles</button>
         <button id="watch-btn" class="plain">Watch a battle</button>
         <button id="how-btn" class="plain">How to play</button>
         <button id="again" class="plain" hidden>New campaign</button>

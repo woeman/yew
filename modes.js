@@ -42,9 +42,9 @@ const CARDS = [
 ];
 export function showBattles(goTo, back) {
   const box = document.createElement('section');
-  box.id = 'battles'; box.className = 'screen'; box.setAttribute('aria-label', 'More battles');
+  box.id = 'battles'; box.className = 'screen'; box.setAttribute('aria-label', 'Battles');
   const list = document.createElement('div'); list.className = 'battle-list';
-  const h = document.createElement('h2'); h.textContent = 'More battles'; list.append(h, dailyCard(goTo));
+  const h = document.createElement('h2'); h.textContent = 'Battles'; list.append(h, dailyCard(goTo));
   list.append(levelButton(undefined, () => { box.remove(); showBattles(goTo, back); }));
   for (const c of CARDS) {
     const btn = document.createElement('button'); btn.className = 'battle-card'; btn.dataset.mode = c.mode;
