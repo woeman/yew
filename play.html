@@ -6,6 +6,13 @@
 <meta name="theme-color" content="#120d18">
 <meta name="robots" content="noindex">
 <title>Yew • Agincourt (development build)</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/icon/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Yew">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./play.css">
 </head>
@@ -30,6 +37,8 @@
       <button class="primary" id="play">Fight the battle</button>
       <button id="watch-btn" class="plain">Watch a battle</button>
       <button id="how-btn" class="plain">How to play</button>
+      <button id="install-btn" class="plain" hidden>Install on this phone</button>
+      <p id="install-how" class="small" role="status" hidden></p>
       <p class="small">About ten minutes · best with sound on</p>
     </div>
   </section>
@@ -131,4 +140,5 @@
 </main>
 <script type="module" src="./loading.js"></script>
 <script type="module" src="./play.js"></script>
+<script type="module" src="./install.js"></script>
 </body></html>
