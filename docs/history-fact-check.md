@@ -76,3 +76,16 @@ Checked and kept: "several thousand" French dead (chronicles run from about 3,00
 Not opened: Curry's 2005 book, *The Great Warbow*, Pugh and Allmand. What they say comes from other writers quoting them. The card on the claim to France is the standard account but was not checked against a text.
 
 Main texts: the *Gesta* ([Latin](https://archive.org/details/henriciquintiang00bord), [English in Nicolas, 1833](https://archive.org/details/historyofbattl00nico)), [Waurin](https://archive.org/details/collectionofchro02wavr), [Monstrelet](https://deremilitari.org/2013/02/battle-of-agincourt-1415/), [Wylie](https://archive.org/details/reignofhenryfift02wyliuoft), Barker, *Agincourt* (2005), Mortimer, *1415* (2009), the [Mary Rose Trust](https://maryrose.org/discover/collections/the-weaponry-of-the-mary-rose/longbows-and-arrows/) and [Bradmore](https://www.medievalists.net/2023/08/prince-hal-head-wound/).
+
+# The claim to France (25 Dec 2026)
+
+The card left open above was checked for the history collection.
+
+| Was | Problem | Now |
+| --- | --- | --- |
+| French lawyers answered that the crown could not pass through a woman | No such reply to Henry's envoys was found. Women were passed over from 1316 and Edward's line in 1328; Salic law was argued by royal writers only later. | The French had passed over women, and their sons, since the early 1300s |
+| Demanded the crown, then the Angevin lands and a dowry | Right order, thin detail | Crown, then Normandy, Anjou and other lands, with Catherine and a dowry |
+| The French offer was missing | | They offered less land and less money. No figure is given: sources differ between 800,000 and 840,000 crowns. |
+| Troyes named without saying what it did | | Heir and regent, not king. Charles VI kept the crown. |
+
+Read: [Tyler vol. 2](https://gutenberg.org/files/20489/20489-h/20489-h.htm), Guizot [vol. 2](https://www.gutenberg.org/files/11952/11952-h/11952-h.htm) and [vol. 3](https://www.gutenberg.org/files/11953/11953-h/11953-h.htm), [Velde on the Salic law](https://www.heraldica.org/topics/france/salic.htm). Tyler and Guizot are old works. The *Gesta*, Rymer, Curry and a full text of Troyes were not opened for this.

@@ -9,10 +9,13 @@ import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
 import { Sound } from './audio.js?v=4';
 import { LOADING_FACTS, pick } from './data/history.js';
-import { battleFor, isMode, showBattles, keepBest } from './modes.js';
+import { battleFor, isMode, showBattles, keepBest, bestOf } from './modes.js';
 import { gunsReady, fireGuns } from './sim/guns.js';
 import { tidy } from './data/endless.js';
 import { frenchSide } from './french.js';
+import { atLevel, FAIR } from './data/levels.js';
+import * as honours from './honours.js';
+import { hallButton, levelButton, openHall, spoils } from './halls.js';
 
 const $ = id => document.getElementById(id);
 const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
@@ -28,7 +31,8 @@ const mode = (() => {
 })();
 const camp = mode === 'road' ? C.load() || C.newCampaign(Date.now() % 100000) : null;
 const seed = +params.get('seed') || (Date.now() % 100000);
-const D = camp ? C.battleOf(camp) : battleFor(mode, seed);
+// The title and a watched battle are always at the level the game was tuned for.
+const D = atLevel(camp ? C.battleOf(camp) : battleFor(mode, seed), mode && mode !== 'watch' ? honours.level() : FAIR);
 const b = S.createBattle(D, { seed, deploy: !D.side });
 const WAVES = D.waves.length;
 const sound = new Sound();
@@ -79,6 +83,9 @@ function showMenu() {
   set('play', !c ? 'March with Henry, 1415' : road ? 'Continue the march' : 'The roll of the campaign');
   set('menu-note', c && road ? `Next: ${C.battleOf(c).name}, ${C.battleOf(c).date} · ${C.armySize(c)} men` : 'Four battles, one army · best with sound on');
   $('again').hidden = !c;
+  honours.catchUp(c, bestOf);
+  hallButton($('honours-btn'), () => { $('menu').hidden = true; openHall('medals', () => { $('menu').hidden = false; hallButton($('honours-btn'), $('honours-btn').onclick); }); });
+  levelButton($('level-btn'));
   S.historicalDeployment(b);           // the army as it stood, behind the title
   field.overlay.routes = true;
   Object.assign(field.view, { x: 0, z: -60, dist: 120, pitch: .62, yaw: .5 });
@@ -442,8 +449,19 @@ function finish() {
   leaveBow();
   screen = 'end'; document.body.dataset.screen = 'end'; endCine(true);
   const s = S.summary(b), won = b.result === 'victory';
-  if (camp) return finishRoad(s, won);
-  if (D.endless) return finishEndless(s);
+  if (camp) finishRoad(s, won);
+  else if (D.endless) finishEndless(s);
+  else finishAlone(s, won);
+  earned(s, !won && !D.endless);
+}
+// What the battle earned, on its last card (honours.js, halls.js): first after a win, last after a defeat.
+function earned(s, lost) {
+  if (watching) return;
+  const got = honours.record(b, { s, own: stand.state, mode, camp });
+  if (camp) C.save(camp);
+  $('card-text')[lost ? 'append' : 'prepend'](spoils(got, lost));
+}
+function finishAlone(s, won) {
   card(won ? `Victory · ${D.date}` : 'Defeat', won ? 'The French army is broken' : 'The line is broken',
     `${won ? '' : why()}<p>${won ? `All ${WAVES} waves beaten.` : `You held through ${b.wave} of ${WAVES} waves.`}
      ${s.frenchLost} of ${s.frenchStart} French killed, routed or captured, ${s.captured} of them held for ransom.
@@ -462,7 +480,7 @@ function why() {
 }
 // A battle without end is always lost at last. What counts is how long the line stood.
 function finishEndless(s) {
-  const score = { waves: b.wave, felled: s.frenchLost }, beat = keepBest(mode, score);
+  const score = { waves: b.wave, felled: s.frenchLost }, beat = keepBest(mode, score, D.level);
   card(D.name + ' without end', beat ? (beat.waves ? 'Your best yet' : 'The line is broken') : 'The line is broken',
     `<p class="score"><b>${score.waves}</b> ${score.waves === 1 ? 'wave' : 'waves'} held</p>
      <p>${s.frenchLost} French beaten, ${s.captured} of them held for ransom. You lost ${s.englishLost} men and loosed ${Math.round(s.arrowsUsed).toLocaleString()} arrows.${beat?.waves ? ` Your best before was ${beat.waves}.` : ''}</p>
@@ -748,6 +766,7 @@ function rushed() {
 function events() {
   for (const e of b.events) {
     soundEvent(e);
+    if (!watching && (e.type === 'wave' || e.type === 'waveOver')) honours.note(b);
     if (french) { frenchEvent(e); continue; }
     if (e.type === 'captured') float(`Ransom +${Math.max(1, Math.round(e.ransom * ECONOMY.perCapture))}`, e.x, 2, e.z, 'gold');
     else if (e.type === 'leader' && !watching) {
@@ -783,7 +802,7 @@ function events() {
 function frenchEvent(e) {
   french.event(e);
   if (e.type === 'waveOver') { french.waveOver(); later(2.4, () => { screen = 'council'; french.muster(); }); }
-  else if (e.type === 'over') { sound.cue(e.won ? 3 : 2); later(1.8, () => { screen = 'end'; document.body.dataset.screen = 'end'; french.finish(); }); }
+  else if (e.type === 'over') { sound.cue(e.won ? 3 : 2); later(1.8, () => { screen = 'end'; document.body.dataset.screen = 'end'; french.finish(); earned(S.summary(b), b.result === 'victory'); }); }
 }
 function startFrench() {
   screen = 'council'; $('menu').hidden = true; $('td').hidden = false; document.body.classList.add('french');

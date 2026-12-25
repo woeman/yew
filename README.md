@@ -81,3 +81,11 @@ The billman and the man-at-arms below were fitted to the Arrowstorm `Bill` skele
 - The dead share one pose (`still`), so a field full of them costs little.
 - `render/pace.js` watches the frame time. If it stays under 40 frames a second, the 3D picture is drawn with fewer pixels, and it goes back if that did not help. It also builds every shader before the loading screen lifts.
 - `play.html` lists every module for early loading. `tests/preload.test.mjs` fails if the list falls behind the imports.
+
+## Levels, medals and the chronicle
+
+- `data/levels.js` makes a harder or easier copy of any battle's data, and the battle of the day. Fair hands back the battle untouched, so balance is tuned there.
+- `data/honours.js` lists the medals and challenges. No challenge may ask for or reward the killing of the prisoners.
+- `data/chronicle.js` gathers the history already in the battles, the road and `data/history.js` into pages to collect. Correct a fact where it lives, not there.
+- `honours.js` keeps the record in the browser (`yew-honours-1`); `halls.js` and `halls.css` draw it.
+- `node tests/honours.test.mjs` plays the rules through.
