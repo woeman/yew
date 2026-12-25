@@ -40,7 +40,7 @@ export const OPENINGS = {
         path: [[74, 40, -214, 6, 6, -158], [48, 30, -196, 0, 6, -150], [30, 21, -160, -6, 4, -120]] },
       { sec: 4.4, say: 'Today the garrison comes out by the Leure gate, with fire for the siege works.',
         path: [[15, 2.6, -108, 2, 3.4, -146], [8, 2.4, -112, 0, 3.4, -146], [1, 3, -115, -2, 3.6, -146]] },
-      { sec: 6, guns: .5, say: 'Your companies stand between them and the guns.',
+      { sec: 6, guns: 2.6, say: 'Your companies stand between them and the guns.',
         path: [[-30, 4.5, 30, 0, 2, 12], [-20, 5, 35, 4, 2.4, 0], [2, 8, 42, 0, 2, -30]] },
     ],
   },
