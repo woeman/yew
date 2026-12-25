@@ -13,8 +13,8 @@ export const CHOICES = {
         { label: 'Keep the ground you have', effect: 'Fresh archers behind firm stakes, but every French rider will be in his saddle', do: {},
           roll: 'You kept your ground and let the French riders gather.' },
       ],
-      after: 'What happened: Henry moved first. The archers carried their stakes to within bowshot and planted them again. Many French riders were away from their places, and perhaps half of them charged.',
-      henry: 'Henry walked his line forward, stakes and all.',
+      after: 'What happened: Henry moved first. The line walked into bowshot. The archers probably carried some stakes with them, though the chronicles do not say so plainly. Many French riders were away from their places, and perhaps half of them charged.',
+      henry: 'Henry walked his line forward, probably with some of the stakes.',
     },
     5: {
       key: 'prisoners', title: 'The prisoners', solemn: true, needs: 'captured',

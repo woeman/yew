@@ -26,7 +26,7 @@ Text is in `data/choices.js`. Sources: Juliet Barker, *Agincourt* (2005), chapte
 
 | In the game | On record |
 | --- | --- |
-| Walk forward with the stakes, or wait | Henry advanced into bowshot after hours of waiting, and the archers replanted their stakes. |
+| Walk forward with the stakes, or wait | Henry advanced into bowshot after hours of waiting. That the archers replanted their stakes is a modern inference: the *Gesta* has French horses hitting stakes later, but Pseudo-Elmham says they were left behind. The game says "probably". |
 | Walking forward thins the French charge to about half | Barker: 800 to 1,200 riders should have gathered, and perhaps 420 did. Monstrelet gives far fewer. |
 | The French lose breath as they wade in, and archers who charge too early are cut down | French writers describe men in plate sunk to the knees and worn out before they fought. The archers then threw down their bows and went in with swords, hatchets and mallets. |
 | The prisoners | Henry ordered them killed when he feared a new attack. Le Fèvre says the captors were unwilling, so a squire and 200 archers were sent. The greatest lords were kept. The number killed is not known. |
