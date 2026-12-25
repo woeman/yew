@@ -3,6 +3,7 @@
 import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=5';
 import { loadCrowd } from '../line.js?v=5';
+import { makeMan, tread } from './gait.js';
 import { folk, headOf, loadHeads } from './folk.js';
 import { makeTown, houses, church, planks, wallTexture, MOAT } from './harfleur.js';
 import { ridgeScenery } from './crecy.js';
@@ -114,7 +115,9 @@ async function river(scene, b, r, bank, fx, look, clock) {
   houses(scene, r, 12, i => { let x, z; do { x = (i % 2 ? 1 : -1) * r(16, 80); z = r(76, 104); } while (flown('river', x, z, 3)); return [x, bank(x, z), z, .9]; }, { wall: 0xa89a86, roof: 0x7a6440 });
   // The army crossing: it waits on the far side until the break is mended, then never stops coming.
   const N = 48, men = await loadCrowd('Longbow', true, N, { folk: folk('Longbow', true), kit: (await loadHeads())('Longbow') });
-  for (let i = 0; i < N; i++) { men.is(i, 9000 + i); men.cap(i, headOf(9000 + i, 'archer')); }
+  const column = [];
+  for (let i = 0; i < N; i++) { men.is(i, 9000 + i); men.walk(i, column[i] = makeMan(9000 + i)); column[i].slope = 0; men.cap(i, headOf(9000 + i, 'archer')); }
+  const doing = { run: 0, flee: false, fight: 0, tired: .5, mud: .2, duck: 0, ready: 0 };
   men.mesh.name = 'The army crossing'; scene.add(men.mesh);
   let walked = 0, over = false;
   return {
@@ -129,9 +132,10 @@ async function river(scene, b, r, bank, fx, look, clock) {
         if (open) { const span = 82; z = 101 - ((walked + (N - i) * .62 + 8) % span); go = 1; if (z < 27) x += (27 - z) * (i % 4 < 2 ? 1.5 : -1.5); }
         else z += 0;
         const y = z > z0 && z < z1 ? .5 : max(0, bank(x, z));
-        men.place(i, x, y, z, PI + (go && z < 27 ? (i % 4 < 2 ? -.9 : .9) : 0), (.97 + .06 * off) * big);
+        const man = column[i], size = (.97 + .06 * off) * big;
+        if (men.place(i, x, y, z, man.yaw, size)) { tread(man, x, z, PI + (go && z < 27 ? (i % 4 < 2 ? -.9 : .9) : 0), size, t, 1, doing); men.place(i, x, y, z, man.yaw, size); }
         fx.shadow(x, z, big);
-        if (go) men.animate(i, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), .8); else men.animate(i, floor(off * 5), t / 5 + off, 5, 0, 0);
+        men.animate(i, floor(off * 4), t / 5 + off, 5, 0, 0);
       }
       men.commit(N);
     },
