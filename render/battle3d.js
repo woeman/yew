@@ -17,6 +17,7 @@ import { makeMood } from './mood.js';
 import { MOAT } from './harfleur.js';
 import { bend, lift, setHill, slope } from './ridge.js';
 import { GROUND } from '../fps/ballistics.js';
+import { helmOf, loadHelms } from './helms1346.js';
 import { ancientArms, banners1346, coat1346, genoeseCoat, heater, houseOf, lordsAtlas, makeReins, paintTrapper } from './arms1346.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
@@ -363,16 +364,17 @@ export async function makeBattlefield(canvas, b) {
   const coat = chargeAtlas(old), lords = old ? lordsAtlas() : coat, mail = old;
   const dressOf = a => (old ? coat1346(a, b) : coatFor(a));
   const flag = { geometry: bannerCloth(), map: arms.france, held: 'banner' };
-  const heavyKit = () => ({ lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
-  const lightKit = () => ({ ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
+  const helms = old ? await loadHelms() : null, headgear = close => (old ? helms.foot(close) : {});
+  const heavyKit = close => ({ ...headgear(close), lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
+  const lightKit = close => ({ ...headgear(close), ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
   const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
     loadCrowd('Longbow', true, 220),
-    loadCrowd('ManAtArms', false, 60, { palette: true, coat, mail, kit: { lance: weapon('lance'), axe: weapon('axe') } }),
+    loadCrowd('ManAtArms', false, 60, { palette: true, coat, mail, kit: { ...headgear(), lance: weapon('lance'), axe: weapon('axe') } }),
     loadCrowd('ManAtArms', false, 420, { palette: true, coat: lords, mail, kit: heavyKit() }),
     loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, kit: lightKit() }),
-    loadCrowd('ManAtArms', false, 300, { palette: true, coat: lords, mail, still: true }),
+    loadCrowd('ManAtArms', false, 300, { palette: true, coat: lords, mail, still: true, kit: headgear() }),
     loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0), still: true }),
-    makeHorses(trapperSheet(old ? paintTrapper : null), MAXH, old),
+    makeHorses(trapperSheet(old ? paintTrapper : null), MAXH, old, helms?.rider()),
   ]);
   for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
   // The same men in full detail, for the few who stand right before the camera. That can only happen once a
@@ -381,8 +383,8 @@ export async function makeBattlefield(canvas, b) {
   let knightsNear = null, lightNear = null;
   async function loadNear() {
     const pair = await Promise.all([
-      loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat: lords, mail, kit: heavyKit() }),
-      loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit() }),
+      loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat: lords, mail, kit: heavyKit(true) }),
+      loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit(true) }),
     ]);
     const wings = new T.Group(); for (const c of pair) wings.add(c.mesh);
     await warm(renderer, wings, camera, scene);
@@ -468,7 +470,8 @@ export async function makeBattlefield(canvas, b) {
         const c = b.companies.find(k => k.id === e.company);
         if (c) for (let i = 0; i < e.n; i++) { const x = c.x + (Math.random() - .5) * c.front, z = c.z - Math.random() * 2; deadMen.push([x, z, PI + Math.random() - .5, 0, 0]); fx.burst('mud', x, .3, z, 2, .7); }
       } else if (e.type === 'death') {
-        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0, dressOf(b.agents.find(o => o.id === e.id) || e)]);
+        const man = b.agents.find(o => o.id === e.id) || e;
+        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0, dressOf(man), old && helmOf(man).replace('king', 'bascinet')]);
         fx.burst('mud', e.x, .3, e.z, 4, .8);
       } else if (e.type === 'land') {
         const f = e.flight, d = max(1, f.range), ux = (f.x - f.sx) / d, uz = (f.z - f.sz) / d;
@@ -520,7 +523,7 @@ export async function makeBattlefield(canvas, b) {
           ka++;
         } else {
           if (ke >= english.max) continue;
-          english.dress(ke, ENGLISH); english.arm(ke, i % 3 ? 'axe' : 'lance');
+          english.dress(ke, ENGLISH); english.arm(ke, i % 3 ? 'axe' : 'lance'); if (old) english.cap(ke, i % 4 ? 'bascinet' : 'kettle');
           english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big);
           fx.shadow(s.x, s.z + .35 * big, 1.05 * big, 1.8 * big);
           const fighting = c.engaged > 0;
@@ -550,6 +553,7 @@ export async function makeBattlefield(canvas, b) {
         const m = mountFor(a.id, a.type === 'varlet', old ? houseOf(a, b) : undefined);
         if (!m) continue;
         seen.add(a.id);
+        if (old) m.helm = helmOf(a);
         m.dist += a.speed * dt;
         const w = place(a), hurt = a.hit ? max(0, 1 - (b.t - a.hit) * 2.2) : 0;
         m.place(w.x, w.z, a.face, 1 + (big - 1) * .8);
@@ -564,7 +568,7 @@ export async function makeBattlefield(canvas, b) {
       if (k >= crowd.max) continue;
       const off = hash(a.id, 1);
       if (heavy) crowd.dress(k, dressOf(a)); else crowd.colour(k, a.type === 'genoese' ? genoeseCoat(a) : woolFor(a));
-      crowd.arm(k, kitFor(a));
+      crowd.arm(k, kitFor(a)); if (old) crowd.cap(k, helmOf(a));
       const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
       // A man thrown or beaten down rises again as he finds his feet.
       a.lie = (a.lie || 0) + ((a.state === 'down' ? .9 : 0) - (a.lie || 0)) * api.turn;
@@ -611,7 +615,7 @@ export async function makeBattlefield(canvas, b) {
       const fell = min(1, man[4] / .5);
       const crowd = fr ? fallen : fallenEnglish, i = fr ? k : ke;
       if (i >= crowd.max) continue;
-      if (fr) crowd.dress(i, man[5]);
+      if (fr) { crowd.dress(i, man[5]); if (old) crowd.cap(i, man[6]); }
       crowd.place(i, x, .05, z, yaw, big, fell * fell);
       if (fr) k++; else ke++;
     }
