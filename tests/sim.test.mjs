@@ -99,7 +99,9 @@ check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fightin
     '| no stakes wins', avg(bare, 'result').toFixed(2), 'eng lost', avg(bare, 'englishLost').toFixed(0));
   check(avg(hist, 'result') >= .66, 'the historical layout, placed by hand, usually wins');
   check(avg(bare, 'result') < avg(hist, 'result'), 'leaving out the stakes loses battles');
-  check(avg(bare, 'englishLost') > avg(hist, 'englishLost'), 'and costs more men');
+  // Battles lost early end the count early, so losses are weighed against the French beaten for them.
+  const price = rows => avg(rows, 'englishLost') / avg(rows, 'frenchLost');
+  check(price(bare) > price(hist), `and costs more men for each Frenchman beaten (${price(hist).toFixed(3)} with, ${price(bare).toFixed(3)} without)`);
 }
 // 7. The council: ransoms pay for arrows and better bowmen, but never during a wave.
 {

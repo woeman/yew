@@ -74,6 +74,8 @@ export function makeStand(field) {
     since: 9, kick: 0, zoom: 90,
   };
 
+  // A man with a sure arrow already on its way is left to it: the next is for someone else.
+  const spoken = a => flying.some(s => s.man === a);
   const aimable = a => isActive(a) && a.state !== 'rout' && a.state !== 'bolt';
   function eye() {
     const c = st.company;
@@ -140,7 +142,7 @@ export function makeStand(field) {
     if (d < BOW.minDraw) return { shot: 'letdown' };
     if (!playerLoose(b, st.company)) return { shot: 'empty' };
     let yaw = st.yaw + swayYaw(), pitch = null, land = null;
-    const men = b.agents.filter(aimable);
+    const men = b.agents.filter(a => aimable(a) && !spoken(a));
     const man = pointedAt(men, st.x, st.z, yaw, st.pitch + swayPitch(), st.lock, b.leader);
     if (man) {
       land = solve(st.x, st.z, man, d);
@@ -194,8 +196,15 @@ export function makeStand(field) {
           if (st.held > BOW.letDownAt) { st.drawing = false; st.draw = 0; st.held = 0; onHit && onHit({ result: 'tired' }); }
         } else st.held = max(0, st.held - real * 2);
         st.sway = st.drawing ? clamp((st.held - BOW.steadyFor) * .012, 0, .035) : 0;
-        st.lock = pointedAt(b.agents.filter(aimable), st.x, st.z, st.yaw + swayYaw(), st.pitch + swayPitch(), st.lock, b.leader);
+        st.lock = pointedAt(b.agents.filter(a => aimable(a) && !spoken(a)), st.x, st.z, st.yaw + swayYaw(), st.pitch + swayPitch(), st.lock, b.leader);
         if (st.lock) st.zoom += (hypot(st.lock.x - st.x, st.lock.z - st.z) - st.zoom) * min(1, real * 5);
+        // Nobody in view and the thumb at rest: the archer looks round for the nearest Frenchman.
+        if (!st.lock && !st.drawing && st.since > .9) {
+          let to = null, bd = 235;
+          for (const a of b.agents) if (aimable(a) && !spoken(a)) { const l = lookAt(a); if (l.d < bd && l.d > 3 && Math.abs(l.yaw - st.base) < 1.35) { bd = l.d; to = l; } }
+          st.idle = to ? 0 : (st.idle || 0) + real;
+          if (to) { const k = min(1, real * 2.6); st.yaw += (to.yaw - st.yaw) * k; st.pitch += (to.pitch - st.pitch) * k; }
+        } else st.idle = 0;
         // Once drawn, the archer's eye goes with his man, so the thumb only has to correct it.
         // It also stays on a marked leader while the thumb rests.
         if (st.lock && (st.drawing || (st.lock === b.leader && st.since > .3))) {
