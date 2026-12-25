@@ -50,6 +50,24 @@ function clothe(material, file, cross) {
   return material;
 }
 
+// The French light men keep the paint and the tint of their coats. Their hose are dyed apart, and some coats are better kept.
+function hosed(material) {
+  const before = material.onBeforeCompile;
+  material.customProgramCacheKey = () => 'yew-folk-hosed-v1';
+  material.onBeforeCompile = s => {
+    before(s);
+    s.vertexShader = `attribute vec4 who; varying vec3 vHose,vRest; varying vec2 vWorn; ${table('HOSE', HOSE)}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vRest=position; vWorn=vec2((${any(PARTS.Bill.leg)})?1.:0.,fract(who.x*37.)); vHose=${from('HOSE', HOSE, 'who.y')}*(.85+.4*fract(who.y*53.));`);
+    s.fragmentShader = `varying vec3 vHose,vRest; varying vec2 vWorn;\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)), hose=step(.5,vWorn.x)*step(.12,vRest.y)*(1.-smoothstep(.50,.53,vRest.y));
+      diffuseColor.rgb*=.95+.75*vWorn.y;`).replace('#include <color_fragment>', `#include <color_fragment>
+      diffuseColor.rgb=mix(diffuseColor.rgb,vHose*clamp(lum/.035,.55,1.5),hose);
+      float dirt=smoothstep(.55,.04,vRest.y+.12*sin(vRest.x*61.+vWorn.y*40.)*sin(vRest.y*47.+vRest.z*53.))*(.25+.5*vWorn.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.095,.062,.038),dirt);`);
+  };
+  return material;
+}
+
 // The head: the archer's own face, made broader or longer, darker or fairer, bearded or shaved.
 const FOLK = {
   head(s) {
@@ -126,4 +144,4 @@ const HEADS = { archer: [['kettle', .42], ['cap', .64], ['hood', .82], ['bascine
 export const headOf = (id, kind) => { const n = pick(id, 15); return HEADS[kind].find(([, to]) => n < to)[0]; };
 const wide = id => .95 + .12 * pick(id, 16);
 
-export const folk = (file, cross) => ({ numbers, girth: wide, clothe: file && (m => clothe(m, file, cross)) });      // for loadCrowd
+export const folk = (file, cross) => ({ numbers, girth: wide, clothe: m => file ? clothe(m, file, cross) : hosed(m) });      // for loadCrowd
