@@ -2,8 +2,8 @@
 // (sim/battle.js) and never changes it. World units are metres; the English
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
-import { loadCrowd, fetchCrowd, loadProp, SPRAWLS } from '../line.js?v=5';
-import { makeSalvo } from '../salvo.js?v=5';
+import { loadCrowd, fetchCrowd, loadProp, SPRAWLS } from '../line.js?v=6';
+import { makeSalvo } from '../salvo.js?v=6';
 import { sky, storm, noiseMap, sampler } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
@@ -12,6 +12,7 @@ import { setGrade } from './grade.js';
 import { makeRain } from './rain.js';
 import { armsMaterial, makeBanners } from './banners.js';
 import { makeHorses, fetchHorses } from './horses.js';
+import { makeMan, tread, spar, rest, shoot } from './gait.js';
 import { see, level, UNSEEN, SMALL } from './view.js';
 import { makePacer, warm } from './pace.js';
 import { folk, headOf, loadHeads } from './folk.js';
@@ -146,7 +147,7 @@ export async function makeBattlefield(canvas, b) {
   const heavyKit = close => ({ ...headgear(close), lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
   const lightKit = close => ({ ...(old ? headgear(close) : heads('Billman')), ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
   const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
-    loadCrowd('Longbow', true, 220, { folk: folk('Longbow', true), kit: heads('Longbow') }),
+    loadCrowd('Longbow', true, 220, { folk: folk('Longbow', true), kit: { ...heads('Longbow'), sidearm: weapon('sidearm') } }),
     loadCrowd('ManAtArms', false, 60, { palette: true, coat, mail, kit: { ...headgear(), lance: weapon('lance'), axe: weapon('axe') } }),
     loadCrowd('ManAtArms', false, 420, { palette: true, coat: lords, mail, kit: heavyKit() }),
     loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, folk: folk(), kit: lightKit() }),
@@ -209,7 +210,7 @@ export async function makeBattlefield(canvas, b) {
   const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {}, { capacity: 760, ground: 900, plain: true, landed: (x, z) => fx.arrow(x, z, wetAt(x, z)) });
   const deadMen = [];       // [x, z, yaw, french, seconds since he fell]
   // The sim steps 20 times a second. Men and horses are drawn part-way between their last two
-  // places, so they glide, most of all beside a slowed arrow.
+  // places, so they move smoothly, most of all beside a slowed arrow.
   const at = { x: 0, z: 0 };
   const between = a => {
     const k = api.between;
@@ -219,11 +220,12 @@ export async function makeBattlefield(canvas, b) {
   const place = a => {
     between(a);
     let d = a.heading - (a.face ?? a.heading); d = atan2(sin(d), cos(d));
+    if (a.mounted) d = max(-.55, min(.55, d));      // a horse comes about in its own length, but not in an instant
     a.face = (a.face ?? a.heading) + d * api.turn;
     return at;
   };
   // From high above, men and horses are drawn a little larger than life so the fight can be read on a phone.
-  let big = 1;
+  let big = 1, hurry = 1;      // hurry: the battle is often shown faster than life
   const slots = [];
   const tmpA = [], tmpB = [];
   let lastWave = -1;
@@ -282,12 +284,15 @@ export async function makeBattlefield(canvas, b) {
   }
 
   // Archers draw and loose in a ragged rhythm while their company shoots.
-  function drawEnglish(b, t) {
+  // What each man is doing, for his gait (render/gait.js): one set of numbers, filled in afresh for every man.
+  const doing = { run: 0, flee: false, fight: 0, tired: 0, mud: 0, duck: 0, ready: 0 };
+  const company = new Map();
+  const englishman = (id, kind) => { let m = company.get(id); if (!m || m.kind !== kind) company.set(id, m = makeMan(id, kind)); return m; };
+  function drawEnglish(b, t, dt) {
     let ka = 0, ke = 0;
     const hide = api.hideSlot;
     for (const c of b.companies) {
       companySlots(c, slots);
-      const stride = b.march && c.z - c.homeZ > .05 ? 1 : 0;   // the line walking forward
       const shooting = c.unit === 'archers' && c.state === 'line' && b.t - c.lastShot < 3;
       for (let i = 0; i < slots.length; i++) {
         // The player stands in this place: the camera is his eyes, so he is not drawn.
@@ -297,21 +302,29 @@ export async function makeBattlefield(canvas, b) {
         const off = hash(id, 1);
         if (c.unit === 'archers') {
           if (ka >= archers.max) continue;
+          const man = englishman(id, 'light'), size = (.96 + .08 * off) * big;
           archers.is(ka, id); archers.cap(ka, headOf(id, 'archer'));
-          archers.place(ka, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.96 + .08 * off) * big);
-          fx.shadow(s.x, s.z, big);
-          if (shooting) {
-            const ph = frac(t / (c.order === 'rapid' ? 4 : 6) + off);
-            archers.animate(ka, floor(off * 5), t / 4 + off, 5 + floor(hash(id, 4) * 3), ph, 1);
-          } else archers.animate(ka, floor(off * 5), t / 5 + off, 5, stride ? frac(t * .6 + off) : 0, stride);
+          // Hand to hand they drop the bow's work and lay about them with sword and mallet.
+          const hand = c.engaged > 0; if (hand) { man.bow = false; spar(man, t); } else rest(man, dt);
+          man.raise += ((hand ? man.swung : 0) - man.raise) * (1 - exp(-dt * 24)); archers.arm(ka, hand || man.raise > .02 ? 'sidearm' : null);
+          const x = s.x - sin(c.face) * man.blow * .4 + cos(c.face) * man.aside, z = s.z - cos(c.face) * man.blow * .4 - sin(c.face) * man.aside;
+          shoot(man, shooting && !hand, t, dt, c.order === 'rapid' ? 4 : 6);
+          doing.fight = hand ? 1 : 0; doing.tired = sat(1 - (c.stamina ?? 100) / 100) * .8; doing.ready = 0; man.slope = 0;
+          if (archers.place(ka, x, 0, z, man.yaw, size)) tread(man, x, z, c.face + PI + (off - .5) * .1, size, t, hurry, doing);
+          fx.shadow(x, z, big);
+          if (hand && Math.random() < dt * .5) man.flinch = .8;
+          archers.walk(ka, man); archers.animate(ka, floor(off * 4), t / 5 + off, man.clip, man.shot, man.act);
           ka++;
         } else {
           if (ke >= english.max) continue;
           english.dress(ke, ENGLISH); english.arm(ke, i % 3 ? 'axe' : 'lance'); if (old) english.cap(ke, i % 4 ? 'bascinet' : 'kettle');
-          const fighting = c.engaged > 0, blow = fighting ? lunge(t, off) : 0;
-          english.place(ke, s.x - sin(c.face) * blow * .5, 0, s.z - cos(c.face) * blow * .5, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big, blow * .16);
-          fx.shadow(s.x, s.z, big);
-          english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : stride ? frac(t * .6 + off) : 0, fighting ? 1 : stride);
+          const man = englishman(id, 'plate'), size = (.98 + .06 * off) * big, fighting = c.engaged > 0;
+          doing.fight = fighting ? 1 : 0; doing.tired = sat(1 - (c.stamina ?? 100) / 100); doing.ready = fighting || man.cut > .01 ? 1 : 0;
+          if (fighting && man.ready > .9) { spar(man, t); if (Math.random() < dt * .5) man.flinch = .7; } else rest(man, dt);
+          const x = s.x - sin(c.face) * man.blow * .45 + cos(c.face) * man.aside, z = s.z - cos(c.face) * man.blow * .45 - sin(c.face) * man.aside;
+          if (english.place(ke, x, 0, z, man.yaw, size)) tread(man, x, z, c.face + PI + (off - .5) * .1, size, t, hurry, doing);
+          fx.shadow(x, z, big);
+          fight(english, ke, man, t, off);
           ke++;
         }
       }
@@ -319,8 +332,13 @@ export async function makeBattlefield(canvas, b) {
     archers.commit(ka); english.commit(ke);
   }
 
-  // A man fighting throws his weight in behind each blow and steps back out of reach.
-  const lunge = (t, off) => { const u = frac(t * .5 + off); return u < .3 ? smooth(u / .3) : u < .75 ? 1 - smooth((u - .3) / .45) : -.35 * sin((u - .75) * 4 * PI); };
+  // Weapon in hand: carried on the march, brought down to the guard as he nears the enemy, and swung in the fight.
+  function fight(crowd, k, m, t, off) {
+    m.act = max(m.cut, m.ready);
+    crowd.walk(k, m);
+    if (m.cut > .01) crowd.animate(k, 5, t / 2.6 + off, m.clip, m.hit, m.cut);
+    else crowd.animate(k, floor(off * 4), t / 4 + off, 5, frac(t / 2.6 + off), m.ready);
+  }
 
   // From your own bow: a comrade or a cart right in front of the eye would hide the field, so it is left out.
   function inTheWay(x, z, reach) {
@@ -333,6 +351,7 @@ export async function makeBattlefield(canvas, b) {
   // An arrow has just found this man or horse.
   function struck(a, w) {
     if (a.hit === a.shown) return;
+    if (a.hit && a.man) a.man.flinch = 1;
     a.shown = a.hit;
     if (a.hit) { if (a.def.armour === 'plate') fx.steel(w.x, (a.mounted ? 1.9 : 1.25) * big, w.z + .3, 5, 1); else fx.burst('chip', w.x, 1.1 * big, w.z + .3, 3, .5); }
   }
@@ -364,20 +383,24 @@ export async function makeBattlefield(canvas, b) {
       const off = hash(a.id, 1);
       if (heavy) crowd.dress(k, dressOf(a)); else { crowd.is(k, a.id); crowd.colour(k, a.type === 'genoese' ? genoeseCoat(a) : woolFor(a)); }
       crowd.arm(k, kitFor(a)); if (old) crowd.cap(k, helmOf(a)); else if (!heavy) crowd.cap(k, headOf(a.id, 'foot'));
-      const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
+      const w = place(a), man = a.man ??= makeMan(a.id, heavy ? 'plate' : 'light'), melee = a.state === 'melee', rout = a.state === 'rout';
       // A man thrown or beaten down rises again as he finds his feet.
       a.lie = (a.lie || 0) + ((a.state === 'down' ? .9 : 0) - (a.lie || 0)) * api.turn;
-      const flinch = a.hit ? max(0, .4 - (b.t - a.hit)) * .9 : 0, melee = a.state === 'melee', going = sat(a.speed / 1.2), blow = melee ? lunge(t, off) : 0;
-      // On the march they lean into the mud and roll with each heavy step. A blow or an arrow rocks them back.
-      const step = frac(t * .6 + off) * 2 * PI, lean = a.lie * (1 - going * .1) + going * (.05 + .035 * sin(step * 2)) + blow * .16 - flinch;
-      crowd.place(k, w.x, a.lie * .13, w.z + blow * .5, yaw, (.97 + .07 * off) * big, lean, going * sin(step) * (heavy ? .07 : .045));
-      fx.shadow(w.x, w.z, big, a.lie > .4 ? LYING : MAN, yaw);
+      // On the march they labour in the mud, stoop under the arrows, and bring their weapons down as they come close.
+      const size = (.97 + .07 * off) * big, close3 = a.z > -30 - 16 * off && !a.def.shoot && !a.group.rear, soil = b.field.soil(w.x, w.z), going = sat(a.speed / 1.2);
+      doing.run = rout ? (heavy ? .35 : 1) : a.group.rear || a.def.burner ? .6 : 0; doing.flee = rout; doing.fight = melee ? 1 : 0;
+      doing.tired = heavy ? sat(1 - (a.stamina ?? 100) / 85) : .15; doing.mud = wetAt(w.x, w.z) ? 1 : soil / 3; doing.duck = sat((a.supp || 0) * .8); doing.ready = melee || man.cut > .01 || (close3 && !rout) ? 1 : 0;
+      if (a.type === 'banner' || a.type === 'torch' || a.type === 'pavisier' || a.def.shoot) man.slope = 0;
+      if (a.type === 'banner' || a.type === 'torch') doing.ready = melee || man.cut > .01 ? 1 : 0;
+      if (melee && man.ready > .9) spar(man, t); else rest(man, dt);
+      const x = w.x + man.aside, z = w.z + man.blow * .45;
+      if (crowd.place(k, x, a.lie * .13, z, man.yaw, size, a.lie)) tread(man, x, z, melee ? (off - .5) * .5 : a.face, size, t, hurry, doing);
+      fx.shadow(x, z, big, a.lie > .4 ? LYING : MAN, man.yaw);
       struck(a, w);
-      if (melee && Math.random() < dt * 1.1) fx.steel(w.x + (Math.random() - .5) * .6, (1 + Math.random() * .6) * big, w.z + .7 * big, 4, .8);
-      if (going > .5 && Math.random() < dt * 1.3) { if (wetAt(w.x, w.z)) fx.arrow(w.x, w.z, true); else { fx.burst(fx.dry > .5 ? 'dust' : 'mud', w.x, .1, w.z, 1, .5); if (Math.random() < .3) fx.mark(1, w.x, w.z, .3 * big, .5, 0, -yaw); } }
-      if (a.state === 'melee') crowd.animate(k, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
-      else if (a.speed > .3) crowd.animate(k, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
-      else crowd.animate(k, floor(off * 5), t / 4 + off, 5, 0, 0);
+      if (melee && Math.random() < dt * 1.1) { man.flinch = .8; fx.steel(w.x + (Math.random() - .5) * .6, (1 + Math.random() * .6) * big, w.z + .7 * big, 4, .8); }
+      if (going > .5 && Math.random() < dt * 1.3) { if (wetAt(w.x, w.z)) fx.arrow(w.x, w.z, true); else { fx.burst(fx.dry > .5 ? 'dust' : 'mud', w.x, .1, w.z, 1, .5); if (Math.random() < .3) fx.mark(1, w.x, w.z, .3 * big, .5, 0, -man.yaw); } }
+      // A man on the ground lies as the clip has him, until he is nearly up.
+      if (a.lie > .3) { crowd.walk(k, null); crowd.animate(k, 0, t / 4 + off, 5, 0, 0); man.t = -1e9; } else fight(crowd, k, man, t, off);
       if (a.type === 'torch' && a.state !== 'rout' && Math.random() < dt * 16) fx.burst('fire', w.x + .4 * big, 1.75 * big, w.z + .3, 1, .55);
       if (a.type === 'pavisier' && kp < 200 && a.state !== 'rout') {
         const h = a.heading;
@@ -638,7 +661,7 @@ export async function makeBattlefield(canvas, b) {
   let mudT = 0, airT = 0;
   function render(b, dt, t, real = dt) {
     pacer.tick(real);
-    api.turn = 1 - exp(-real * 9);
+    api.turn = 1 - exp(-real * 9); hurry = Math.sqrt(max(1, min(2.2, dt / max(1e-4, real))));
     clock.value = t;
     readEvents(b);
     salvo.fat = api.fp ? .8 : 2.3; salvo.wake = api.fp ? .8 : 1.6 + 2.2 * sat((camera.position.y - 8) / 50);
@@ -648,7 +671,7 @@ export async function makeBattlefield(canvas, b) {
     if (api.beforeCamera) api.beforeCamera();
     placeCamera(real);
     see(camera, canvas.height);
-    drawEnglish(b, t);
+    drawEnglish(b, t, dt);
     drawFrench(b, t, dt);
     drawDead(dt);
     place3d.tick(dt, t, big); place3d.thin(camera); terrain.air.draw();

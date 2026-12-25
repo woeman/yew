@@ -2,13 +2,14 @@
 // here each horse has a row in a palette texture, as the men do, so forty horses take a handful of draw
 // calls instead of four each. Seen from high up they use shorter triangle lists (MountFar.bytes).
 import * as T from '../three.module.min.js';
-import { mountParts, gearMaterial, outfits } from '../mount.js?v=4';
-import { skin, boneRows } from '../line.js?v=5';
+import { mountParts, gearMaterial, outfits } from '../mount.js?v=5';
+import { skin, boneRows } from '../line.js?v=6';
 import { loadAsset } from '../assets.js';
 import { view, level, UNSEEN, SMALL, SMALL_STEP } from './view.js';
+import { makeGait, buckle } from './hooves.js';
 
 const { min, max, floor } = Math;
-const unit = t => min(1, max(0, t)), fract = t => t - floor(t), ease = x => x * x * (3 - 2 * x);
+const unit = t => min(1, max(0, t)), ease = x => x * x * (3 - 2 * x);
 const TALL = 2.5, REACH = 3.8, SMALL_HORSE = 84;      // metres, metres, and pixels
 const COATS = [0xf4efea, 0xa3acc6, 0xffffff, 0xd4c4c9, 0xfbfdff, 0x8997b7].map(c => new T.Color(c));
 const WOOL = [0x6e5a44, 0x5b4a48, 0x54583f, 0x4d5564].map(c => new T.Color(c));
@@ -34,7 +35,7 @@ export const fetchHorses = () => { read().catch(() => { /* makeHorses reports it
 export async function makeHorses(sheet, limit, ancient = false, helms = null) {
   const [[bank, gear, , bay, blaze, dark, grey, greyFace, normal, faceNormal], lists] = await read();
   const { joints, bind, clips, stride } = bank, count = joints.length;
-  const [charge, drive, idle, brace, death] = clips;
+  const death = clips[4], gait = makeGait(bank);
   const { bones, texture, send } = boneRows(count, limit);
 
   // ---------------------------------------------------------------- materials
@@ -119,8 +120,7 @@ export async function makeHorses(sheet, limit, ancient = false, helms = null) {
 
   // ---------------------------------------------------------------- pose
   // Keys are a 48th of a second apart, so a straight blend made whole again is as good as a true arc.
-  const now = new Float32Array(stride), size1 = new T.Vector3(1, 1, 1), p = new T.Vector3(), q = new T.Quaternion();
-  const world = joints.map(() => new T.Matrix4());
+  const now = new Float32Array(stride);
   function blend(j, a, ia, b, ib, t) {
     const o = 7 * j, u = 1 - t;
     for (let k = 0; k < 3; k++) now[o + k] = a[ia + k] * u + b[ib + k] * t;
@@ -140,19 +140,44 @@ export async function makeHorses(sheet, limit, ancient = false, helms = null) {
     for (let k = 0; k < 7; k++) { const v = now[o + k]; now[o + k] = key[o + k]; key[o + k] = v; }
     blend(j, now, o, key, o, w);
   }
+  // Where every joint of the horse in hand stands, twelve numbers each, column by column. Written out in full,
+  // since this runs forty-three times for every horse in every frame.
+  const world = new Float64Array(12 * count), above = joints.map(j => 12 * j.parent);
   function compose() {
-    for (let j = 0; j < count; j++) {
-      world[j].compose(p.fromArray(now, 7 * j), q.fromArray(now, 7 * j + 3), size1);
-      if (joints[j].parent >= 0) world[j].premultiply(world[joints[j].parent]);
+    for (let j = 0, o = 0, w = 0; j < count; j++, o += 7, w += 12) {
+      const x = now[o + 3], y = now[o + 4], z = now[o + 5], r = now[o + 6], x2 = x + x, y2 = y + y, z2 = z + z;
+      const xx = x * x2, xy = x * y2, xz = x * z2, yy = y * y2, yz = y * z2, zz = z * z2, rx = r * x2, ry = r * y2, rz = r * z2;
+      const a = above[j];
+      if (a < 0) {
+        world[w] = 1 - yy - zz; world[w + 1] = xy + rz; world[w + 2] = xz - ry; world[w + 3] = xy - rz; world[w + 4] = 1 - xx - zz; world[w + 5] = yz + rx;
+        world[w + 6] = xz + ry; world[w + 7] = yz - rx; world[w + 8] = 1 - xx - yy; world[w + 9] = now[o]; world[w + 10] = now[o + 1]; world[w + 11] = now[o + 2];
+      } else times(world, w, 3, a, 1 - yy - zz, xy + rz, xz - ry, xy - rz, 1 - xx - zz, yz + rx, xz + ry, yz - rx, 1 - xx - yy, now[o], now[o + 1], now[o + 2]);
     }
   }
-  const EMPTY = new T.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
+  // to = the joint at a, times the twelve numbers. step: 3 to a column, or 4 for the graphics chip.
+  function times(to, i, step, a, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11) {
+    const c = i + step, d = c + step, e = d + step;
+    for (let k = 0; k < 3; k++) {
+      const p = world[a + k], q = world[a + 3 + k], r = world[a + 6 + k];
+      to[i + k] = p * b0 + q * b1 + r * b2; to[c + k] = p * b3 + q * b4 + r * b5; to[d + k] = p * b6 + q * b7 + r * b8; to[e + k] = p * b9 + q * b10 + r * b11 + world[a + 9 + k];
+    }
+  }
   now.set(bind); compose();
-  const inverse = world.map(w => w.clone().invert()), out = new T.Matrix4();
+  const unbind = new Float64Array(12 * count);
+  for (let j = 0; j < count; j++) {
+    const e = new T.Matrix4(), w = world.subarray(12 * j, 12 * j + 12);
+    e.set(w[0], w[3], w[6], w[9], w[1], w[4], w[7], w[10], w[2], w[5], w[8], w[11], 0, 0, 0, 1).invert();
+    for (let c = 0; c < 4; c++) for (let k = 0; k < 3; k++) unbind[12 * j + 3 * c + k] = e.elements[4 * c + k];
+  }
+  function skinned(row) {
+    for (let j = 0, u = 0, i = 16 * row * count; j < count; j++, u += 12, i += 16) {
+      times(bones, i, 4, u, unbind[u], unbind[u + 1], unbind[u + 2], unbind[u + 3], unbind[u + 4], unbind[u + 5], unbind[u + 6], unbind[u + 7], unbind[u + 8], unbind[u + 9], unbind[u + 10], unbind[u + 11]);
+      bones[i + 3] = bones[i + 7] = bones[i + 11] = 0; bones[i + 15] = 1;
+    }
+  }
 
   function makeHorse(index) {
-    const alternate = index % 3 === 1, seed = fract(index * .618034), gait = alternate ? drive : charge, step = alternate ? 4 : 4.5;
-    const c = COATS[index % 6], set = index % 6 === GREY ? 2 : index % 6 === 0 || index % 6 === 3 ? 0 : 1;
+    const going = gait.makeHorse(index), c = COATS[index % 6], set = index % 6 === GREY ? 2 : index % 6 === 0 || index % 6 === 3 ? 0 : 1;
     let posed = -1e9, still = false;
     const horse = {
       index, dist: 0, dead: 0, x: 0, z: 0, yaw: 0, size: 1, seen: 1, squire: false, wear: [0, 0, 0], hue: [c.r, c.g, c.b, set],
@@ -160,7 +185,7 @@ export async function makeHorses(sheet, limit, ancient = false, helms = null) {
       dress(house, squire) {
         const i = house % 8, w = WOOL[house % 4];
         this.squire = !!squire; this.wear = squire ? [w.r, w.g, w.b] : [.002 + .25 * (i % 4), i < 4 ? .504 : .004, 0];
-        still = false; posed = -1e9; this.soiled = false; this.hue = [c.r, c.g, c.b, set];
+        still = false; posed = -1e9; going.fresh = true; this.soiled = false; this.hue = [c.r, c.g, c.b, set];
       },
       // Down for good: the coat and the cloth go dull with mud.
       soil() {
@@ -169,28 +194,25 @@ export async function makeHorses(sheet, limit, ancient = false, helms = null) {
       },
       place(x, z, yaw, size) { this.x = x; this.z = z; this.yaw = yaw; this.size = size; this.seen = level(x, 0, z, TALL * size, REACH * size, SMALL_HORSE); },
       pose(distance, time, speed, recoil, fall) {
-        // Out of sight, or already lying still.
+        // Out of sight, or already lying still. A horse that comes back into sight is set down afresh.
+        if (this.seen === UNSEEN) going.fresh = true;
         if (this.seen === UNSEEN || (still && fall >= 1) || (this.seen === SMALL && view.now - posed < SMALL_STEP)) return;
         posed = view.now; still = fall >= 1;
-        const phase = fract(distance / step + seed), breath = fract(time / 2.8 + seed);
-        const pace = ease(unit(speed / 3.25)), weight = unit(recoil), collapse = unit(fall), b = ease(unit(collapse / .19));
-        for (let j = 0; j < count; j++) {
-          if (b < 1) {
-            if (pace < 1) mix(j, idle, breath, 1);
-            if (pace > 0) mix(j, gait, phase, pace);
-            if (weight > 0 && (j < 3 || (j >= 11 && j <= 32) || j >= 41)) mix(j, brace, .49, weight * .87);
-          }
-          if (b > 0) mix(j, death, collapse, b);
-        }
-        compose();
-        for (let j = 0; j < count; j++) out.multiplyMatrices(world[j], inverse[j]).toArray(bones, 16 * (index * count + j));
+        const collapse = unit(fall), b = ease(unit(collapse / .19));
+        if (b < 1) gait.pose(now, going, this.x, this.z, this.yaw, this.size, time, speed, recoil, fall > 0);
+        if (b > 0) for (let j = 0; j < count; j++) mix(j, death, buckle(collapse), b);
+        compose(); skinned(index);
         // Once the horse is down its rider is a man on foot, or lies beside it: the saddle is empty.
-        if (collapse > .55) for (let j = RIDER[0]; j <= RIDER[1]; j++) world[1].clone().multiply(EMPTY).toArray(bones, 16 * (index * count + j));
+        if (collapse > .55) for (let j = RIDER[0]; j <= RIDER[1]; j++) {
+          const i = 16 * (index * count + j);
+          for (let c = 0; c < 3; c++) for (let k = 0; k < 3; k++) bones[i + 4 * c + k] = world[12 + 3 * c + k] * 1e-4;
+          for (let k = 0; k < 3; k++) bones[i + 12 + k] = world[21 + k];
+        }
       },
     };
     return horse;
   }
-  const m = new T.Matrix4(), up = new T.Vector3(0, 1, 0), s = new T.Vector3();
+  const m = new T.Matrix4(), up = new T.Vector3(0, 1, 0), s = new T.Vector3(), p = new T.Vector3(), q = new T.Quaternion();
   return {
     root, makeHorse,
     commit(horses) {

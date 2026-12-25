@@ -1367,7 +1367,7 @@ function frame(now) {
     }
     if (n >= 12) acc = 0;
   }
-  field.between = live && b.phase === 'battle' ? Math.min(1, acc * 20) : 1;
+  field.between = b.phase === 'battle' ? Math.min(1, acc * 20) : 1;
   const rate = live ? pace : 0;
   clock += dt * rate;
   if (live) { tutor?.tick(dt); sightFrame(dt); cineFrame(dt); walkFrame(dt); leaderFrame(); }

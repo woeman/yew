@@ -3,6 +3,7 @@ import {loadAsset} from './assets.js';
 // joint tracks. Each warrior has a row in a palette texture, so an entire rank
 // can be drawn in a handful of calls without making everyone move in unison.
 import * as T from './three.module.min.js';
+import {fitLegs} from './render/legs.js';
 import {view,level,UNSEEN,SMALL,SMALL_STEP} from './render/view.js';
 
 const frac = v => v - Math.floor(v);
@@ -98,16 +99,17 @@ function sample(move,phase,out) {
   }
 }
 
-function rig(stream,bow) {
+function rig(stream,bow,file) {
   const {byte,short,f,end}=stream;
-  const size=short(),count=byte(),parent=new Int16Array(count);
+  const size=short(),count=byte(),parent=new Int16Array(count),names=[];
   for(let i=0;i<count;i++) {
     parent[i]=byte()-1;
     if(parent[i]>=i) throw Error('Invalid English joint order');
-    for(let n=byte();n;n--) byte(); // joint names
+    let name='';for(let n=byte();n;n--) name+=String.fromCharCode(byte());
+    names.push(name);
   }
   const bind=track(f,count);
-  const near=geometry(stream,size,2), clips=[];
+  const near=fitLegs(reshoe(geometry(stream,size,2),names),file), clips=[];
   for(let i=0;i<8;i++) {
     const intervals=short(),seconds=f(),keys=track(f,(intervals+1)*count);
     const loose=bow && i>=5 ? new T.Vector3(f(),f(),-f()) : null;
@@ -126,8 +128,24 @@ function rig(stream,bow) {
   }
   compose(bind);
   const inverse=bones.map(m=>m.clone().invert());
+  const walker=legs(names,parent,inverse,near);
   const local=new Float32Array(bind.length),other=new Float32Array(bind.length);
-  function evaluate(dst,row,idle,phase,move,action,blend) {
+  // The clip without its legs, for a man who has his own.
+  function part(move,phase,out) {
+    const t=clamp(phase)*move.intervals,row=Math.min(t|0,move.intervals-1),n=out.length;
+    for(const j of walker.body)mix(out,10*j,move.keys,10*j+row*n,move.keys,10*j+(row+1)*n,t-row);
+  }
+  // man: whose own step, sway and glance are laid over the clip (render/gait.js). slim: how much broader he is drawn than he is tall.
+  function evaluate(dst,row,idle,phase,move,action,blend,man=null,slim=1) {
+    if(man) {
+      if(blend>=1)part(clips[move],action,local);
+      else {
+        part(clips[idle],phase,local);
+        if(blend>0){part(clips[move],action,other);for(const j of walker.body)mix(local,10*j,local,10*j,other,10*j,blend);}
+      }
+      walker.pose(local,man,dst,16*row*count);walker.stand(dst,16*row*count,man,slim);
+      return;
+    }
     if(blend>=1) sample(clips[move],action,local);
     else {
       sample(clips[idle],phase,local);
@@ -157,6 +175,109 @@ function rig(stream,bow) {
     for(let i=0;i<count;i++)bones[i].multiply(inverse[i]).toArray(dst,16*(row*count+i));
   }
   return {near,count,clips,evaluate,posture};
+}
+
+// The boots of some models hang half from the shin, so a foot could not be set flat. Give them wholly to the foot.
+const FEET=[['ShinL','FootL'],['ShinR','FootR']];
+function reshoe(g,names) {
+  const id=g.attributes.jointId,w=g.attributes.influence,at=g.attributes.position,shin=FEET.map(p=>names.indexOf(p[0])),foot=FEET.map(p=>names.indexOf(p[1]));
+  for(let i=0;i<at.count;i++) {
+    const y=at.getY(i);if(y>.17)continue;
+    const j=id.getX(i),k=shin.indexOf(j)>=0?shin.indexOf(j):foot.indexOf(j);if(k<0)continue;
+    const own=Math.round(255*Math.min(1,(.17-y)/.05)),was=w.getX(i)+(id.getY(i)===foot[k]||id.getY(i)===shin[k]?w.getY(i):0);
+    if(was<.5)continue;
+    const array=w.array,n=4*i;
+    const had=[0,1,2,3].reduce((s,c)=>s+(id.array[n+c]===foot[k]?array[n+c]:0),0),share=Math.max(own,had);
+    id.array.set([foot[k],shin[k],0,0],n);array.set([share,255-share,0,0],n);
+  }
+  return g;
+}
+// Lays a man's own movement over the pose of a clip, and bends his legs to the places his feet have on the ground.
+function legs(names,parent,inverse,near) {
+  const J=n=>names.indexOf(n),count=names.length,hips=J('Hips'),shaft=J('Bill')<0?J('Grip'):J('Bill');
+  const turn=new Float32Array(3*count),set=(j,x,y,z)=>{turn[3*j]=x;turn[3*j+1]=y;turn[3*j+2]=z;};
+  const [spine,chest,upperL,foreL,upperR,foreR,neck,head]=['Spine','Chest','UpperArmL','ForearmL','UpperArmR','ForearmR','Neck','Head'].map(J);
+  const R=new T.Matrix4(),H=new Float64Array(16);
+  const at=j=>new T.Vector3().setFromMatrixPosition(inverse[j].clone().invert());
+  // The rest pose of each leg: hip, knee, ankle, the way the boot points, and the frame of each bone.
+  const ahead=new T.Vector3(0,0,-1);
+  const frame=(from,to)=>{const d=to.clone().sub(from).normalize(),n=d.clone().cross(ahead).normalize(),f=n.clone().cross(d);return [d,n,f].flatMap(v=>v.toArray());};
+  const leg=['L','R'].map(s=>{
+    const j=['Thigh','Shin','Foot'].map(n=>J(n+s)),[hip,knee,ankle]=j.map(at),p=near.attributes.position,id=near.attributes.jointId;
+    let toe=[0,9],heel=[0,-9];
+    for(let i=0;i<p.count;i++)if(id.getX(i)===j[2]&&p.getY(i)<.08){const x=p.getX(i),z=p.getZ(i);if(z<toe[1])toe=[x,z];if(z>heel[1])heel=[x,z];}
+    return {j,hip,knee,ankle,a:hip.distanceTo(knee),b:knee.distanceTo(ankle),upper:frame(hip,knee),lower:frame(knee,ankle),way:toe[1]<heel[1]?Math.atan2(heel[0]-toe[0],heel[1]-toe[1]):0};
+  });
+  function lean(m) {
+    // The weapon: upright in the hand, or sloped over the shoulder on the road, and brought down as he nears the enemy.
+    const free=1-m.act,slope=m.slope*free*(1-m.ready),jolt=m.arm*.32*free,give=m.give*free;
+    set(hips,0,m.turn,m.list);set(spine,-m.bend*.45,m.twist*.35,m.cant*.4);set(chest,-m.bend*.55,m.twist*.65,m.cant*.6);
+    // raise: a sword or mallet in the right hand, swung up and brought down (the archers, who have no clip for it).
+    set(upperR,(m.arm+.10*m.run*m.go)*free+2.35*m.raise,0,(.05+.04*m.tired)*free+.25*m.raise);set(foreR,(Math.max(0,m.arm)*.55+(.10+1.0*m.run)*m.go)*free+.55*m.raise,0,0);
+    set(upperL,-jolt+.10*slope+give*.5,0,-.16*slope);set(foreL,.95*slope+.25*m.run*m.go*free+give,.30*slope,0);
+    set(shaft,m.arm*.22*free-.10*slope+m.bend*.6*free+m.lay-give*1.1,0,-give*.4);
+    set(neck,-m.tip*.4,m.neck*.4,m.heed*.4);set(head,-m.tip*.6,m.neck*.6,m.heed*.6);
+  }
+  // Four hundred men a frame come through here, so the sums are written out: W holds a bone as three axes and a place,
+  // U the way back from its rest. The legs are left to stand().
+  const body=names.map((_,j)=>j).filter(j=>!/^(Thigh|Shin|Foot)/.test(names[j])),W=new Float64Array(12*count),U=new Float64Array(12*count);
+  inverse.forEach((m,j)=>{for(let c=0;c<4;c++)for(let k=0;k<3;k++)U[12*j+3*c+k]=m.elements[4*c+k];});
+  function pose(A,m,dst,base) {
+    lean(m);
+    for(let n=0;n<body.length;n++) {
+      const j=body[n],o=10*j,w=12*j,x=A[o+3],y=A[o+4],z=A[o+5],r=A[o+6],sx=A[o+7],sy=A[o+8],sz=A[o+9],x2=x+x,y2=y+y,z2=z+z;
+      const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,rx=r*x2,ry=r*y2,rz=r*z2;
+      const b0=(1-yy-zz)*sx,b1=(xy+rz)*sx,b2=(xz-ry)*sx,b3=(xy-rz)*sy,b4=(1-xx-zz)*sy,b5=(yz+rx)*sy,b6=(xz+ry)*sz,b7=(yz-rx)*sz,b8=(1-xx-yy)*sz,b9=A[o],b10=A[o+1],b11=A[o+2],a=12*parent[j];
+      if(a<0){W[w]=b0;W[w+1]=b1;W[w+2]=b2;W[w+3]=b3;W[w+4]=b4;W[w+5]=b5;W[w+6]=b6;W[w+7]=b7;W[w+8]=b8;W[w+9]=b9;W[w+10]=b10;W[w+11]=b11;}
+      else for(let k=0;k<3;k++){const p=W[a+k],g=W[a+3+k],h=W[a+6+k];W[w+k]=p*b0+g*b1+h*b2;W[w+3+k]=p*b3+g*b4+h*b5;W[w+6+k]=p*b6+g*b7+h*b8;W[w+9+k]=p*b9+g*b10+h*b11+W[a+9+k];}
+      if(j===hips){W[w+9]+=m.hx;W[w+10]+=m.hy;W[w+11]+=m.hz;}
+      const ex=turn[3*j],ey=turn[3*j+1],ez=turn[3*j+2];
+      if(ex||ey||ez) {
+        const ca=Math.cos(ex),sa=Math.sin(ex),cb=Math.cos(ey),sb=Math.sin(ey),cc=Math.cos(ez),sc=Math.sin(ez);
+        const m0=cb*cc+sb*sc*sa,m4=sb*cc*sa-cb*sc,m8=ca*sb,m1=ca*sc,m5=ca*cc,m9=-sa,m2=cb*sc*sa-sb*cc,m6=sb*sc+cb*cc*sa,m10=ca*cb;
+        for(let k=w;k<w+9;k+=3){const X=W[k],Y=W[k+1],Z=W[k+2];W[k]=m0*X+m4*Y+m8*Z;W[k+1]=m1*X+m5*Y+m9*Z;W[k+2]=m2*X+m6*Y+m10*Z;}
+      }
+      const i=base+16*j;
+      for(let k=0;k<3;k++){const p=W[w+k],g=W[w+3+k],h=W[w+6+k];dst[i+k]=p*U[w]+g*U[w+1]+h*U[w+2];dst[i+4+k]=p*U[w+3]+g*U[w+4]+h*U[w+5];dst[i+8+k]=p*U[w+6]+g*U[w+7]+h*U[w+8];dst[i+12+k]=p*U[w+9]+g*U[w+10]+h*U[w+11]+W[w+9+k];}
+      dst[i+3]=dst[i+7]=dst[i+11]=0;dst[i+15]=1;
+    }
+  }
+  // Writes the skin matrix that carries a bone from its rest place and frame (columns d, n, f) to a new one.
+  function lay(dst,o,from,F,x,y,z,dx,dy,dz,nx,ny,nz) {
+    const fx=ny*dz-nz*dy,fy=nz*dx-nx*dz,fz=nx*dy-ny*dx;
+    for(let c=0;c<3;c++) {
+      const a=F[c],b=F[3+c],f=F[6+c];
+      dst[o+4*c]=dx*a+nx*b+fx*f;dst[o+4*c+1]=dy*a+ny*b+fy*f;dst[o+4*c+2]=dz*a+nz*b+fz*f;dst[o+4*c+3]=0;
+    }
+    dst[o+12]=x-(dst[o]*from.x+dst[o+4]*from.y+dst[o+8]*from.z);
+    dst[o+13]=y-(dst[o+1]*from.x+dst[o+5]*from.y+dst[o+9]*from.z);
+    dst[o+14]=z-(dst[o+2]*from.x+dst[o+6]*from.y+dst[o+10]*from.z);dst[o+15]=1;
+  }
+  const boot=new T.Matrix4(),e2=new T.Euler(0,0,0,'YXZ');
+  function stand(dst,base,m,slim) {
+    for(let k=0;k<16;k++)H[k]=dst[base+16*hips+k];
+    for(let i=0;i<2;i++) {
+      const L=leg[i],f=m.feet[i],h=L.hip;
+      const x=H[0]*h.x+H[4]*h.y+H[8]*h.z+H[12],y=H[1]*h.x+H[5]*h.y+H[9]*h.z+H[13],z=H[2]*h.x+H[6]*h.y+H[10]*h.z+H[14];
+      const cx=f.lx/slim,cy=f.y,cz=f.lz/slim;
+      let dx=cx-x,dy=cy-y,dz=cz-z,d=Math.hypot(dx,dy,dz)||1;dx/=d;dy/=d;dz/=d;
+      const far=(L.a+L.b)*.9985;d=Math.max(.3,Math.min(far,d));
+      // The knee bends over the toes, between the way the hips face and the way the boot points.
+      const w=f.way*.6+m.turn*.3+(i?-.06:.06);let px=-Math.sin(w),py=0,pz=-Math.cos(w);
+      let nx=dy*pz-dz*py,ny=dz*px-dx*pz,nz=dx*py-dy*px;const l=1/(Math.hypot(nx,ny,nz)||1);nx*=l;ny*=l;nz*=l;
+      px=ny*dz-nz*dy;py=nz*dx-nx*dz;pz=nx*dy-ny*dx;
+      const c=(L.a*L.a+d*d-L.b*L.b)/(2*L.a*d),s=Math.sqrt(Math.max(0,1-c*c));
+      const ux=dx*c+px*s,uy=dy*c+py*s,uz=dz*c+pz*s,kx=x+ux*L.a,ky=y+uy*L.a,kz=z+uz*L.a;
+      const ax=x+dx*d,ay=y+dy*d,az=z+dz*d;
+      lay(dst,base+16*L.j[0],h,L.upper,x,y,z,ux,uy,uz,nx,ny,nz);
+      lay(dst,base+16*L.j[1],L.knee,L.lower,kx,ky,kz,(ax-kx)/L.b,(ay-ky)/L.b,(az-kz)/L.b,nx,ny,nz);
+      boot.makeRotationFromEuler(e2.set(-f.roll,f.way,0));if(L.way)boot.multiply(R.makeRotationY(-L.way));
+      const B=boot.elements,q=L.ankle;
+      B[12]=ax-(B[0]*q.x+B[4]*q.y+B[8]*q.z);B[13]=ay-(B[1]*q.x+B[5]*q.y+B[9]*q.z);B[14]=az-(B[2]*q.x+B[6]*q.y+B[10]*q.z);
+      boot.toArray(dst,base+16*L.j[2]);
+    }
+  }
+  return {body,pose,stand};
 }
 
 export function skin(material,texture) {
@@ -209,7 +330,7 @@ function soldier(i,bow,clips) {
 async function rank(file,bow,max,root) {
   const [stream,lod,map]=await Promise.all([loadAsset(()=>reader(file)),loadAsset(()=>reader(file+'Far')),
     loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.webp'))]);
-  const {near,count,clips,evaluate}=rig(stream,bow);
+  const {near,count,clips,evaluate}=rig(stream,bow,file);
   const far=geometry(lod,lod.short(),1);lod.end();
   map.colorSpace=T.SRGBColorSpace;
   const palette=new Float32Array(max*count*16);
@@ -387,8 +508,9 @@ function without(g,drop) {
 const files=new Map();
 const once=(name,read)=>{if(!files.has(name))files.set(name,loadAsset(read));return files.get(name);};
 const picture=(name,ready)=>once(name,async()=>{const t=await new T.TextureLoader().loadAsync('./assets/'+name);ready?.(t);return t;});
-const mesh=name=>once(name,async()=>{const r=await reader(name),g=geometry(r,r.short(),1);r.end();return g;});
-const bodyOf=(file,bow)=>once(file,async()=>rig(await reader(file),bow));
+const JOINTS={Longbow:{ShinL:37,FootL:38,ShinR:40,FootR:41},Bill:{ShinL:16,FootL:17,ShinR:19,FootR:20}};
+const mesh=name=>once(name,async()=>{const r=await reader(name),g=geometry(r,r.short(),1);r.end();const of=JOINTS[name.startsWith('Longbow')?'Longbow':'Bill'];return /^(Longbow|Bill|Man)/.test(name)?fitLegs(reshoe(g,{indexOf:n=>of[n]}),name):g;});
+const bodyOf=(file,bow)=>once(file,async()=>rig(await reader(file),bow,file));
 const paint=t=>{t.colorSpace=T.SRGBColorSpace;};
 const swatch=t=>{paint(t);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;};
 function parts(file,bow,{near=false,normal=false,palette=false}) {
@@ -443,7 +565,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   const root=new T.Group();root.name=file+' • crowd';
   // What each man is given. commit copies the men in sight into the mesh that suits their size.
   const matrix=new Float32Array(16*max),colour=new Float32Array(3*max),field=coat&&new Float32Array(4*max),charge=coat&&new Float32Array(3*max);
-  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null),lies=new Uint8Array(max),helm=new Array(max).fill(null);
+  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null),gait=new Array(max).fill(null),lies=new Uint8Array(max),helm=new Array(max).fill(null);
   // folk: every man has four numbers of his own, from which the shaders dress him (render/folk.js).
   const who=folk&&new Float32Array(4*max),named=new Int32Array(max).fill(-1),wide=new Float32Array(max).fill(1);
   for(let i=0;i<max;i++)(tint||white).toArray(colour,3*i);
@@ -502,17 +624,20 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
     // -1 on his back, and a little of either is a lean. roll sways him to the side.
     place(i,x,y,z,yaw,size=1,lying=0,roll=0) {
       seen[i]=level(x,y,z,TALL*size,2.4*size,SMALL_MAN);
-      if(seen[i]===UNSEEN)return;
+      if(seen[i]===UNSEEN)return false;
       q.setFromAxisAngle(up,yaw+Math.PI); // the shared skeleton looks towards -z
       if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
       if(roll){lie.setFromAxisAngle(ahead,roll);q.multiply(lie);}
       m.compose(p.set(x,y,z),q,s.set(size*wide[i],size,size*wide[i])).toArray(matrix,16*i);
+      return seen[i]!==SMALL||view.now-posed[i]>=SMALL_STEP;      // whether animate will pose him
     },
     colour(i,c){c.toArray(colour,3*i);},
+    // Man i goes in this way of his own (render/gait.js), or null to play the clips as they stand.
+    walk(i,man){gait[i]=man;},
     // Call after place: a man out of sight is not posed, and a small one no more than thirty times a second.
     animate(i,idle,idlePhase,move,phase,blend){
       if(still||seen[i]===UNSEEN||(seen[i]===SMALL&&view.now-posed[i]<SMALL_STEP))return;
-      posed[i]=view.now;evaluate(bones,i,idle,frac(idlePhase),move,phase,blend);
+      posed[i]=view.now;evaluate(bones,i,idle,frac(idlePhase),move,phase,blend,gait[i],wide[i]);
     },
     commit(n){
       for(const b of batches)b.k=0;

@@ -93,6 +93,9 @@ The billman and the man-at-arms below were fitted to the Arrowstorm `Bill` skele
 
 - `tools/lighten.mjs` makes the light files: `*Mini.bytes` (men seen from high up, about 450 triangles), `StakeFar.bytes`, `MountFar.bytes`, and the `.webp` pictures. After changing or adding a man, horse or stake, run `npm i --no-save meshoptimizer sharp && node tools/lighten.mjs`. A crowd drawn with `palette` needs its `Mini` file.
 - `render/view.js` decides, for each man, horse and stake, whether the camera sees him and which model suits his size on screen. The camera is placed before anything is posed, and `place` must come before `animate`.
+- `render/gait.js` makes every man on foot walk. `makeMan` gives him his own stride, sway, limp and habits from his number. `tread` works out each step from the ground he really covered: a foot that is down stays on its spot until he lifts it. It also runs, tires, stumbles in mud, strikes (`spar`) and shoots (`shoot`). `line.js` bends the leg to reach the foot. No walk is stored anywhere, so a new kind of soldier needs only a skeleton with the same joint names.
+- `render/legs.js` gives the plain men proper hose and shoes, and hangs coats and skirts so that they follow the thighs.
+- `render/hooves.js` does the same for horses: walk, trot, canter and gallop, with hooves that grip and riders who move with them.
 - `render/horses.js` draws all horses together. `loadMounts` in `mount.js` is now only for Arrowstorm.
 - The dead share one pose (`still`), so a field full of them costs little.
 - `render/pace.js` watches the frame time. If it stays under 40 frames a second, the 3D picture is drawn with fewer pixels, and it goes back if that did not help. It also builds every shader before the loading screen lifts.
