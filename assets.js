@@ -3,7 +3,7 @@
 let count=0;
 const pending=[];
 export async function loadAsset(read) {
-  if(count<5) count++;
+  if(count<8) count++;
   else await new Promise(resolve=>pending.push(resolve));
   try {
     for(let attempt=0;;attempt++){

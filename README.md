@@ -66,7 +66,16 @@ Open `play.html?seed=7` to replay a particular battle.
 
 These models come from the Meshy community library, where shared models are CC0 (public domain), so they can ship in a paid game without credit. We thank their makers here all the same.
 
-- `Stake.bytes`, `StakePaint.jpg`, `StakeNormal.jpg`: "piquet" (meshy.ai/posts/01a25293-f757-7135-8d7f-cfeae9f39897), cut from 172k to 1k triangles.
+- `Stake.bytes`, `StakePaint.webp`, `StakeNormal.jpg`: "piquet" (meshy.ai/posts/01a25293-f757-7135-8d7f-cfeae9f39897), cut from 172k to 1k triangles.
 - `Billman*.{bytes,jpg,png}`: the kettle-hat billman by Zion-Zangar (meshy.ai/posts/01a20a98-92b9-740c-aa1e-2dea6dfae194).
 
 The billman and the man-at-arms below were fitted to the Arrowstorm `Bill` skeleton, so they use its idle, walking and fighting clips. Each has a full-detail mesh with a normal map for close views, and a distant mesh of about 3k triangles that `palette` paints one colour per triangle from `*FarPaint.png`.
+
+## Keeping it quick on phones
+
+- `tools/lighten.mjs` makes the light files: `*Mini.bytes` (men seen from high up, about 450 triangles), `StakeFar.bytes`, `MountFar.bytes`, and the `.webp` pictures. After changing or adding a man, horse or stake, run `npm i --no-save meshoptimizer sharp && node tools/lighten.mjs`. A crowd drawn with `palette` needs its `Mini` file.
+- `render/view.js` decides, for each man, horse and stake, whether the camera sees him and which model suits his size on screen. The camera is placed before anything is posed, and `place` must come before `animate`.
+- `render/horses.js` draws all horses together. `loadMounts` in `mount.js` is now only for Arrowstorm.
+- The dead share one pose (`still`), so a field full of them costs little.
+- `render/pace.js` watches the frame time. If it stays under 40 frames a second, the 3D picture is drawn with fewer pixels, and it goes back if that did not help. It also builds every shader before the loading screen lifts.
+- `play.html` lists every module for early loading. `tests/preload.test.mjs` fails if the list falls behind the imports.

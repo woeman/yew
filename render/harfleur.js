@@ -4,7 +4,7 @@
 // and backed with earth. Weeks of gunfire broke the walls, brought down the steeple of St Martin's, and the
 // townsmen propped the gaps with timber and tubs of earth. The exact look of each tower is our own.
 import * as T from '../three.module.min.js';
-import { Batch } from '../world.js?v=4';
+import { Batch } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, exp } = Math;

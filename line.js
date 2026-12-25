@@ -3,6 +3,7 @@ import {loadAsset} from './assets.js';
 // joint tracks. Each warrior has a row in a palette texture, so an entire rank
 // can be drawn in a handful of calls without making everyone move in unison.
 import * as T from './three.module.min.js';
+import {view,level,UNSEEN,SMALL,SMALL_STEP} from './render/view.js';
 
 const frac = v => v - Math.floor(v);
 const noise = (i, salt) => frac(Math.sin((i+1)*52.127 + salt*31.19)*2381.07);
@@ -143,7 +144,7 @@ function rig(stream,bow) {
   return {near,count,clips,evaluate};
 }
 
-function skin(material,texture) {
+export function skin(material,texture) {
   // This is a normal standard/depth material with just the skinning stage
   // replaced. Keeping the same transform on both prevents detached shadows.
   material.customProgramCacheKey=()=>'yew-line-v1';
@@ -192,7 +193,7 @@ function soldier(i,bow,clips) {
 
 async function rank(file,bow,max,root) {
   const [stream,lod,map]=await Promise.all([loadAsset(()=>reader(file)),loadAsset(()=>reader(file+'Far')),
-    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.jpg'))]);
+    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.webp'))]);
   const {near,count,clips,evaluate}=rig(stream,bow);
   const far=geometry(lod,lod.short(),1);lod.end();
   map.colorSpace=T.SRGBColorSpace;
@@ -297,7 +298,9 @@ export async function loadLine() {
 }
 
 // A free crowd for the tower defence view: any number of men, each placed and
-// animated by the caller. Uses the distant level of detail and one palette row per man.
+// animated by the caller, with one palette row per man. Seen from high up they use a lighter mesh still
+// (*Mini.bytes, made by tools/lighten.mjs), and men out of sight cost nothing.
+// still: nobody moves, as with the dead, so all of them share one pose.
 // coat: an atlas of charges; the pale cloth in the paint is dyed per man (see dress). bare: leave out the bill
 // that is part of the billman's mesh. kit: weapons to load, {name: geometry or {geometry, map}}.
 function dye(material,atlas) {
@@ -340,91 +343,130 @@ function unarmed(g) {
   if(g.groups.length){g.clearGroups();for(const p of out)g.addGroup(...p);}
   return g;
 }
-export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null}={}) {
+// Several crowds are cut from the same model, so each file is read once and its buffers are shared.
+const files=new Map();
+const once=(name,read)=>{if(!files.has(name))files.set(name,loadAsset(read));return files.get(name);};
+const picture=(name,ready)=>once(name,async()=>{const t=await new T.TextureLoader().loadAsync('./assets/'+name);ready?.(t);return t;});
+const mesh=name=>once(name,async()=>{const r=await reader(name),g=geometry(r,r.short(),1);r.end();return g;});
+const bodyOf=(file,bow)=>once(file,async()=>rig(await reader(file),bow));
+const paint=t=>{t.colorSpace=T.SRGBColorSpace;};
+const swatch=t=>{paint(t);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;};
+function parts(file,bow,{near=false,normal=false,palette=false}) {
+  return Promise.all([bodyOf(file,bow),near?null:mesh(file+'Far'),!near&&palette?mesh(file+'Mini'):null,
+    !near&&palette?picture(file+'FarPaint.png',swatch):picture(file+'Paint.webp',paint),normal&&near?picture(file+'Normal.jpg'):null]);
+}
+// Begins the downloads before anything else on the field is ready for them.
+export function fetchCrowd(file,bow,options={}) { parts(file,bow,options).catch(()=>{ /* loadCrowd reports it */ }); }
+// The same buffers under a geometry of its own, which can then have its own men and triangles.
+function share(g) {
+  const s=new T.BufferGeometry();
+  for(const [name,a] of Object.entries(g.attributes))s.setAttribute(name,a);
+  s.setIndex(g.index);for(const p of g.groups)s.addGroup(p.start,p.count,p.materialIndex);
+  s.boundingSphere=g.boundingSphere;
+  return s;
+}
+// A palette texture that sends only the rows in use. The first upload must be whole, to claim the space.
+export function boneRows(count,max) {
+  const bones=new Float32Array(max*count*16),texture=new T.DataTexture(bones,count*4,max,T.RGBAFormat,T.FloatType);
+  let claimed=false;
+  texture.onUpdate=()=>{claimed=true;};texture.needsUpdate=true;
+  return {bones,texture,send(rows){if(claimed)texture.image.height=Math.max(1,Math.min(max,rows));texture.needsUpdate=true;}};
+}
+const TALL=1.8, SMALL_MAN=58;   // metres, and the height in pixels below which a man is drawn light
+export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null,still=false}={}) {
   // palette: the distant mesh is painted one colour per triangle from a small swatch texture.
-  const [stream,lod,map,normalMap]=await Promise.all([loadAsset(()=>reader(file)),loadAsset(()=>reader(file+'Far')),
-    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+(palette&&!useNear?'FarPaint.png':'Paint.jpg'))),
-    normal?loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Normal.jpg')):null]);
-  const {near,count,clips,evaluate}=rig(stream,bow);
-  const far=geometry(lod,lod.short(),1);lod.end();
-  map.colorSpace=T.SRGBColorSpace;
-  if(palette&&!useNear){map.magFilter=map.minFilter=T.NearestFilter;map.generateMipmaps=false;}
-  const bones=new Float32Array(max*count*16);
-  const texture=new T.DataTexture(bones,count*4,max,T.RGBAFormat,T.FloatType);
-  texture.needsUpdate=true;
+  const [body,far,mini,map,normalMap]=await parts(file,bow,{near:useNear,normal,palette});
+  const {near,count,clips,evaluate}=body;
+  const {bones,texture,send}=boneRows(count,still?1:max);
   // Models from Meshy carry a baked normal map; the paint keeps the folds and rivets readable at a distance.
-  const extra=normalMap&&useNear?{normalMap,normalScale:new T.Vector2(.8,-.8)}:{};
+  const extra=normalMap?{normalMap,normalScale:new T.Vector2(.8,-.8)}:{};
   const cloth=skin(new T.MeshStandardMaterial({map,metalness:.05,roughness:.78,...extra}),texture);
-  const steel=skin(new T.MeshStandardMaterial({map,metalness:normalMap?.6:.47,roughness:normalMap?.42:.38,color:normalMap?0xffffff:0xd9e2f1,...extra}),texture);
-  const depth=skin(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),texture);
+  const steel=skin(new T.MeshStandardMaterial({map,metalness:normal?.6:.47,roughness:normal?.42:.38,color:normal?0xffffff:0xd9e2f1,...extra}),texture);
   // The simplified distant mesh has a few open seams; draw both faces so they never show as holes.
   if(palette&&!useNear)cloth.side=T.DoubleSide;
   if(coat){dye(cloth,coat);dye(steel,coat);}
-  const g=useNear?near:far;
-  if(bare)unarmed(g);
-  const mesh=new T.InstancedMesh(g,useNear?[cloth,steel]:cloth,max);
-  mesh.customDepthMaterial=depth;
-  mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;
-  mesh.name=file+' • crowd';
-  const warrior=new Float32Array(max);
-  for(let i=0;i<max;i++)warrior[i]=i;
-  g.setAttribute('warrior',new T.InstancedBufferAttribute(warrior,1));
-  const white=new T.Color(1,1,1);
-  for(let i=0;i<max;i++)mesh.setColorAt(i,tint||white);
-  mesh.count=0;
+  const root=new T.Group();root.name=file+' • crowd';
+  // What each man is given. commit copies the men in sight into the mesh that suits their size.
+  const matrix=new Float32Array(16*max),colour=new Float32Array(3*max),field=coat&&new Float32Array(4*max),charge=coat&&new Float32Array(3*max);
+  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null);
+  for(let i=0;i<max;i++)(tint||white).toArray(colour,3*i);
+  const slots=(g,name,n)=>{const a=new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
+  function batch(g,material,name,dyed) {
+    const w=new T.InstancedMesh(g,material,max);
+    w.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    const own={mesh:w,k:0,put:[[matrix,w.instanceMatrix,16]],row:slots(g,'warrior',1)};
+    own.sent=[[w.instanceMatrix,16],[own.row,1]];
+    if(dyed) {
+      w.instanceColor=new T.InstancedBufferAttribute(new Float32Array(max*3),3).setUsage(T.DynamicDrawUsage);
+      own.put.push([colour,w.instanceColor,3]);
+      if(coat)own.put.push([field,slots(g,'field',4),4],[charge,slots(g,'charge',3),3]);
+      own.sent.push(...own.put.slice(1).map(([,a,n])=>[a,n]));
+    }
+    w.count=0;w.visible=false;w.frustumCulled=false;w.name=name;w.matrixAutoUpdate=false;
+    root.add(w);
+    return own;
+  }
+  const model=g=>bare?unarmed(share(g)):share(g);
+  const full=batch(model(useNear?near:far),useNear?[cloth,steel]:cloth,file+(useNear?' • near':' • far'),true);
+  const small=mini?batch(model(mini),cloth,file+' • small',true):full;
+  // Weapons ride on the same joint palette: one small mesh for each kind.
+  const arms=Object.entries(kit||{}).map(([name,made])=>{
+    const wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
+    return {held:made.held||name,...batch(share(made.geometry||made),wm,file+' • '+name,false)};
+  });
+  const batches=[...new Set([full,small,...arms])];
+  function add(own,i) {
+    const k=own.k++;
+    own.row.array[k]=still?0:i;
+    for(const [from,to,n] of own.put)for(let j=0,a=i*n,b=k*n;j<n;j++)to.array[b+j]=from[a+j];
+  }
   const m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),up=new T.Vector3(0,1,0),side=new T.Vector3(1,0,0);
   const lie=new T.Quaternion();
-  let field=null,charge=null;
-  if(coat){
-    field=new T.InstancedBufferAttribute(new Float32Array(max*4),4);charge=new T.InstancedBufferAttribute(new Float32Array(max*3),3);
-    g.setAttribute('field',field);g.setAttribute('charge',charge);
-  }
-  // Weapons ride on the same joint palette: one small mesh for each kind.
-  const arms={};
-  for(const [name,made] of Object.entries(kit||{})) {
-    const shape=made.geometry||made,wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
-    const w=new T.InstancedMesh(shape.clone(),wm,max);
-    w.geometry.setAttribute('warrior',new T.InstancedBufferAttribute(new Float32Array(max),1));
-    w.count=0;w.frustumCulled=false;w.name=file+' • '+name;w.held=made.held||name;
-    arms[name]=w;mesh.add(w);
-  }
-  const held=new Array(max).fill(null);
+  if(still)evaluate(bones,0,0,0,5,0,0);
   return {
-    mesh,clips,max,
-    dress(i,c){c.field.toArray(field.array,4*i);field.array[4*i+3]=c.device;c.charge.toArray(charge.array,3*i);},
+    mesh:root,clips,max,
+    dress(i,c){c.field.toArray(field,4*i);field[4*i+3]=c.device;c.charge.toArray(charge,3*i);},
     arm(i,name){held[i]=name;},
     // Place man i. yaw 0 faces +z. lying tips him over for the dead.
     place(i,x,y,z,yaw,size=1,lying=0) {
+      seen[i]=level(x,y,z,TALL*size,2.4*size,SMALL_MAN);
+      if(seen[i]===UNSEEN)return;
       q.setFromAxisAngle(up,yaw+Math.PI); // the shared skeleton looks towards -z
       if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
-      m.compose(p.set(x,y,z),q,s.setScalar(size));
-      mesh.setMatrixAt(i,m);
+      m.compose(p.set(x,y,z),q,s.setScalar(size)).toArray(matrix,16*i);
     },
-    colour(i,c){mesh.setColorAt(i,c);},
-    animate(i,idle,idlePhase,move,phase,blend){evaluate(bones,i,idle,frac(idlePhase),move,phase,blend);},
+    colour(i,c){c.toArray(colour,3*i);},
+    // Call after place: a man out of sight is not posed, and a small one no more than thirty times a second.
+    animate(i,idle,idlePhase,move,phase,blend){
+      if(still||seen[i]===UNSEEN||(seen[i]===SMALL&&view.now-posed[i]<SMALL_STEP))return;
+      posed[i]=view.now;evaluate(bones,i,idle,frac(idlePhase),move,phase,blend);
+    },
     commit(n){
-      mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
-      if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-      if(field)field.needsUpdate=charge.needsUpdate=true;
-      texture.needsUpdate=true;
-      for(const w of Object.values(arms)) {
-        let k=0;
-        for(let i=0;i<n;i++)if(held[i]===w.held){mesh.getMatrixAt(i,m);w.setMatrixAt(k,m);w.geometry.attributes.warrior.setX(k++,i);}
-        w.count=k;w.visible=k>0;
-        if(k){w.instanceMatrix.needsUpdate=true;w.geometry.attributes.warrior.needsUpdate=true;}
+      for(const b of batches)b.k=0;
+      let last=-1;
+      for(let i=0;i<n;i++){
+        if(seen[i]===UNSEEN)continue;
+        last=i;add(seen[i]===SMALL?small:full,i);
+        if(arms.length)for(const w of arms)if(w.held===held[i])add(w,i);
       }
+      for(const {mesh:w,k,sent} of batches){
+        w.count=k;w.visible=k>0;
+        if(k)for(const [a,n] of sent){a.clearUpdateRanges();a.addUpdateRange(0,k*n);a.needsUpdate=true;}
+      }
+      if(!still&&last>=0)send(last+1);
     },
   };
 }
+const white=new T.Color(1,1,1);
 
 // A plain textured prop (no skeleton) in the same binary layout, such as the stake.
 export async function loadProp(file) {
-  const [stream,map,normalMap]=await Promise.all([loadAsset(()=>reader(file)),
-    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.jpg')),
+  const [stream,lod,map,normalMap]=await Promise.all([loadAsset(()=>reader(file)),mesh(file+'Far'),
+    loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Paint.webp')),
     loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+'Normal.jpg'))]);
   const g=geometry(stream,stream.short(),1);stream.end();
   g.deleteAttribute('jointId');g.deleteAttribute('influence');
   g.computeBoundingSphere();
   map.colorSpace=T.SRGBColorSpace;
-  return {geometry:g,material:new T.MeshStandardMaterial({map,normalMap,roughness:.9,metalness:0})};
+  return {geometry:g,far:lod,material:new T.MeshStandardMaterial({map,normalMap,roughness:.9,metalness:0})};
 }

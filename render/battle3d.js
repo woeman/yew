@@ -2,13 +2,15 @@
 // (sim/battle.js) and never changes it. World units are metres; the English
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
-import { loadMounts } from '../mount.js?v=3';
-import { loadCrowd, loadProp } from '../line.js?v=4';
-import { makeSalvo } from '../salvo.js?v=4';
-import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=4';
+import { loadCrowd, fetchCrowd, loadProp } from '../line.js?v=5';
+import { makeSalvo } from '../salvo.js?v=5';
+import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
 import { makeFx } from './fx.js';
+import { makeHorses, fetchHorses } from './horses.js';
+import { see, level, UNSEEN, SMALL } from './view.js';
+import { makePacer, warm } from './pace.js';
 import { weapon, bannerCloth, chargeAtlas, coatFor, woolFor, kitFor, paviseMesh, trapperSheet, ENGLISH } from './arms.js';
 import { lookOf, makeScenery, RIVER } from './scenery.js';
 import { makeMood } from './mood.js';
@@ -189,24 +191,31 @@ function makeWoods(scene, field, bank, r, look) {
 
 // ---------------------------------------------------------------- small props
 function makeStakes(scene, max, prop) {
-  // The stake model is a single sharpened pole from the Meshy community library (CC0), cut down to 1k triangles.
-  const mesh = new T.InstancedMesh(prop.geometry, prop.material, max);
-  mesh.castShadow = true;
-  mesh.name = 'Sharpened stakes';
-  mesh.count = 0; mesh.frustumCulled = false;
-  scene.add(mesh);
+  // The stake model is a single sharpened pole from the Meshy community library (CC0), cut down to 1k triangles,
+  // and to a hundred for stakes seen from high up.
+  const batch = (geometry, name) => {
+    const mesh = new T.InstancedMesh(geometry, prop.material, max);
+    mesh.name = name; mesh.count = 0; mesh.frustumCulled = false;
+    scene.add(mesh); return mesh;
+  };
+  const full = batch(prop.geometry, 'Sharpened stakes'), small = batch(prop.far, 'Sharpened stakes • small');
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3();
   return function update(stakes) {
-    let k = 0;
+    full.count = small.count = 0;
     for (const st of stakes) {
+      const seen = level(st.x, 0, st.z, 1.5, 2, 46);
+      if (seen === UNSEEN) continue;
       // Planted leaning towards the enemy, about 40 degrees off upright.
       e.set(-.7 + hash(st.id, 1) * .15, st.lean + (hash(st.id, 2) - .5) * .3, (hash(st.id, 3) - .5) * .12, 'YXZ');
       q.setFromEuler(e);
       m.compose(p.set(st.x, -.1, st.z), q, s.set(1, st.alive ? 1 : .35, 1));
-      mesh.setMatrixAt(k++, m);
+      const mesh = seen === SMALL ? small : full;
+      mesh.setMatrixAt(mesh.count++, m);
     }
-    mesh.count = k;
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [full, small]) {
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, mesh.count * 16); mesh.instanceMatrix.needsUpdate = true;
+    }
   };
 }
 
@@ -297,11 +306,17 @@ export async function makeBattlefield(canvas, b) {
   }
   daylight();
   const glow = new T.PointLight(0xffb66b, 0, 2.5, 1.6);
-  scene.add(hemi, corona, fill, glow);
+  scene.add(hemi, corona, fill);     // glow belongs to Arrowstorm's sparks. Here it never shines, so no shader need reckon with it
   const loader = new T.TextureLoader();
+  // Everything is asked for at once; each part is then built as soon as its files are in.
+  fetchCrowd('Longbow', true); fetchCrowd('Bill', false); fetchHorses();
+  for (const name of ['ManAtArms', 'Billman']) fetchCrowd(name, false, { palette: true });
+  const stakeModel = loadProp('Stake'), heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
+  const shields = Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
+  stakeModel.catch(() => { /* reported where it is used */ });
   const [soil, bump] = await Promise.all([
-    loadAsset(() => loader.loadAsync(new URL('../assets/Soil.png', import.meta.url).href)),
-    loadAsset(() => loader.loadAsync(new URL('../assets/FallowBump.png', import.meta.url).href)),
+    loadAsset(() => loader.loadAsync(new URL('../assets/Soil.webp', import.meta.url).href)),
+    loadAsset(() => loader.loadAsync(new URL('../assets/FallowBump.webp', import.meta.url).href)),
   ]);
   soil.colorSpace = T.SRGBColorSpace;
   for (const map of [soil, bump]) { map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = min(4, renderer.capabilities.getMaxAnisotropy()); }
@@ -311,35 +326,45 @@ export async function makeBattlefield(canvas, b) {
   const rain = storm(scene, glow, sampler(1326));
   const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump, look, Object.values(b.routes));
   makeWoods(scene, b.field, terrain.bank, sampler(1415), look);
-  const stakes = makeStakes(scene, 400, await loadProp('Stake'));
-  const heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
-  const [france, albret, royalArms] = await Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
+  const stakes = makeStakes(scene, 400, await stakeModel);
+  const [france, albret, royalArms] = await shields;
   const banners = makeBanners(scene, { france, albret, royal: royalArms }, look.name === 'agincourt');
 
   // Men and horses.
   // The man-at-arms (made with Meshy for Yew) and the billman (Meshy community, CC0) are fitted to the
   // Arrowstorm skeleton, so they share its idle, walk and fighting clips.
-  // The last two are the same men in full detail, for the few who stand right before the camera.
+  const MAXH = 80;
   const coat = chargeAtlas();
   const flag = { geometry: bannerCloth(), map: france, held: 'banner' };
   const heavyKit = () => ({ lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(france ? { flag } : {}) });
   const lightKit = () => Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)]));
-  const [archers, english, french, frenchLight, fallen, fallenEnglish, mounts, knightsNear, lightNear] = await Promise.all([
+  const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
     loadCrowd('Longbow', true, 220),
     loadCrowd('ManAtArms', false, 60, { palette: true, coat, kit: { lance: weapon('lance'), axe: weapon('axe') } }),
     loadCrowd('ManAtArms', false, 420, { palette: true, coat, kit: heavyKit() }),
     loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, kit: lightKit() }),
-    loadCrowd('ManAtArms', false, 300, { palette: true, coat }),
-    loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0) }),
-    loadMounts({ field: trapperSheet() }),
-    loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat, kit: heavyKit() }),
-    loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit() }),
+    loadCrowd('ManAtArms', false, 300, { palette: true, coat, still: true }),
+    loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0), still: true }),
+    makeHorses(trapperSheet(), MAXH),
   ]);
-  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish, knightsNear, lightNear]) scene.add(c.mesh);
+  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
+  // The same men in full detail, for the few who stand right before the camera. That can only happen once a
+  // battle is under way, so their pictures are fetched after the field has opened. Until then, or if they
+  // fail to come, the distant models serve.
+  let knightsNear = null, lightNear = null;
+  async function loadNear() {
+    const pair = await Promise.all([
+      loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat, kit: heavyKit() }),
+      loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit() }),
+    ]);
+    const wings = new T.Group(); for (const c of pair) wings.add(c.mesh);
+    await warm(renderer, wings, camera, scene);
+    scene.add(...pair.map(c => c.mesh)); [knightsNear, lightNear] = pair;
+  }
   const nearest = new Set(), byDistance = [];
   function pickNear(b) {
     nearest.clear(); byDistance.length = 0;
-    if (camera.position.y > 12) return;
+    if (!knightsNear || camera.position.y > 12) return;
     for (const a of b.agents) if (!a.mounted && isActive(a)) {
       const d = hypot(a.x - camera.position.x, a.z - camera.position.z);
       if (d < 26) byDistance.push([d, a]);
@@ -350,19 +375,20 @@ export async function makeBattlefield(canvas, b) {
   const HEAVY = new Set(['footMaa', 'banner', 'thrown']);
   const pavises = paviseMesh(200); scene.add(pavises);
   const pm = new T.Matrix4(), pq = new T.Quaternion(), pUp = new T.Vector3(0, 1, 0), pOne = new T.Vector3(1, 1, 1), pPos = new T.Vector3();
-  const pool = new Map(), spare = [], MAXH = 80;
+  scene.add(horses.root);
+  const pool = new Map(), spare = [];
   let made = 0;
   function mountFor(id, squire) {
     let m = pool.get(id);
     if (m) return m;
     if (spare.length) m = spare.pop();
-    else if (made < MAXH) { m = mounts(made++); scene.add(m.root); }
+    else if (made < MAXH) m = horses.makeHorse(made++);
     else {
       // Out of horses: recycle the oldest corpse.
       for (const [k, v] of pool) if (v.dead) { pool.delete(k); m = v; break; }
       if (!m) return null;
     }
-    m.dist = 0; m.dead = 0; m.root.visible = true; m.dress(floor(id / 5), squire);
+    m.dist = 0; m.dead = 0; m.dress(floor(id / 5), squire);
     pool.set(id, m);
     return m;
   }
@@ -487,9 +513,7 @@ export async function makeBattlefield(canvas, b) {
         seen.add(a.id);
         m.dist += a.speed * dt;
         const w = place(a), hurt = a.hit ? max(0, 1 - (b.t - a.hit) * 2.2) : 0;
-        m.root.position.set(w.x, 0, w.z);
-        m.root.rotation.y = a.face;
-        m.root.scale.setScalar(1 + (big - 1) * .8);
+        m.place(w.x, w.z, a.face, 1 + (big - 1) * .8);
         m.pose(m.dist, t, a.speed, max(a.state === 'refuse' ? 1 : 0, hurt), 0);
         fx.shadow(w.x, w.z + .3, 1.5 * big, 3.4 * big, a.face);
         // Hooves throw up the wet plough.
@@ -518,7 +542,7 @@ export async function makeBattlefield(canvas, b) {
       }
       if (close) { if (heavy) nf++; else nl++; } else if (heavy) kf++; else kl++;
     }
-    french.commit(kf); frenchLight.commit(kl); knightsNear.commit(nf); lightNear.commit(nl);
+    french.commit(kf); frenchLight.commit(kl); knightsNear?.commit(nf); lightNear?.commit(nl);
     pavises.count = kp; pavises.instanceMatrix.needsUpdate = true;
     // Horses that fell stay where they fell.
     for (const c of b.corpses) {
@@ -526,12 +550,13 @@ export async function makeBattlefield(canvas, b) {
       const m = pool.get(c.id) || mountFor(c.id);
       if (!m) continue;
       seen.add(c.id);
-      if (!m.dead) { m.dead = .001; m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.heading; }
-      m.root.scale.setScalar(1 + (big - 1) * .8);
+      if (!m.dead) m.dead = .001;
+      m.place(c.x, c.z, c.heading, 1 + (big - 1) * .8);
       m.dead = min(1.3, m.dead + dt);
       m.pose(m.dist, t, 0, 0, min(1, m.dead / 1.3));
     }
-    for (const [id, m] of pool) if (!seen.has(id)) { m.root.visible = false; pool.delete(id); spare.push(m); }
+    for (const [id, m] of pool) if (!seen.has(id)) { pool.delete(id); spare.push(m); }
+    horses.commit(pool.values());
   }
 
   function drawDead(dt) {
@@ -544,7 +569,6 @@ export async function makeBattlefield(canvas, b) {
       if (i >= crowd.max) continue;
       if (fr) crowd.dress(i, man[5]);
       crowd.place(i, x, .05, z, yaw, big, fell * fell);
-      crowd.animate(i, 0, 0, 5, 0, 0);
       if (fr) k++; else ke++;
     }
     fallen.commit(k); fallenEnglish.commit(ke);
@@ -724,19 +748,25 @@ export async function makeBattlefield(canvas, b) {
 
   function size() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))));
+    renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))) * pacer.sharpness);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     if (!api.fp) camera.fov = w / h < .9 ? 55 : 42;
     camera.updateProjectionMatrix();
   }
+  const pacer = makePacer(() => size());
   let mudT = 0;
   function render(b, dt, t, real = dt) {
+    pacer.tick(real);
     api.turn = 1 - exp(-real * 9);
     clock.value = t;
     readEvents(b);
     salvo.fat = api.fp ? .8 : 1.9;
     salvo.tick(dt, []);
+    // The camera first: what it cannot see is neither posed nor drawn.
+    if (api.beforeCamera) api.beforeCamera();
+    placeCamera(real);
+    see(camera, canvas.height);
     drawEnglish(b, t);
     drawFrench(b, t, dt);
     drawDead(dt);
@@ -745,8 +775,6 @@ export async function makeBattlefield(canvas, b) {
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
-    if (api.beforeCamera) api.beforeCamera();
-    placeCamera(real);
     banners(b, camera);
     if (mood.tick(b, dt)) daylight();
     rain.amount = mood.rain; scene.fog.far = look.fog[1] * (1 - .3 * mood.rain);
@@ -760,5 +788,8 @@ export async function makeBattlefield(canvas, b) {
   const api = { look, scenery: place3d, renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fx, screen, fly, at: between,
     fp: null, shot: null, hideSlot: null, beforeCamera: null, between: 1, turn: 1, shake: 0, settled: true };
   size();
+  api.pacer = pacer;
+  await warm(renderer, scene, camera);
+  loadNear().catch(() => { /* the distant models serve */ });
   return api;
 }
