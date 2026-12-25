@@ -219,6 +219,7 @@ export async function makeBattlefield(canvas, b) {
   const place = a => {
     between(a);
     let d = a.heading - (a.face ?? a.heading); d = atan2(sin(d), cos(d));
+    if (a.mounted) d = max(-.55, min(.55, d));      // a horse comes about in its own length, but not in an instant
     a.face = (a.face ?? a.heading) + d * api.turn;
     return at;
   };

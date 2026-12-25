@@ -2,11 +2,12 @@ import {loadAsset} from './assets.js';
 // Yew — the Arrowstorm horse, rider, heraldry and five 48 Hz animations.
 // All mounts share the same mesh, animation bank and PBR maps. The 43-bone
 // skeleton is per rider, so a horse can check its stride or fall independently.
+// Its paces are worked out in render/hooves.js; of the clips only the fall is played as it stands.
 import * as T from './three.module.min.js';
+import {makeGait,buckle} from './render/hooves.js';
 
 const array = (n, get) => Array.from({length: n}, (_, i) => get(i));
 const unit = t => Math.min(1, Math.max(0, t));
-const fract = t => t - Math.floor(t);
 const ease = x => x*x*(3 - 2*x);
 const files = [
   'MountRig.bytes', 'MountGear.webp', 'MountArms.jpg', 'StormBay.webp',
@@ -187,7 +188,7 @@ export const mountParts=()=>Promise.all(files.map(name=>name==='MountArms.jpg'?n
 export async function loadMounts(){
   const [bank,gear,arms,bay,blaze,dark,grey,greyFace,normal,faceNormal]=await Promise.all(files.map(name=>loadAsset(()=>load(name))));
   const {geometry,joints,bind,clips,stride}=bank;
-  const [charge,drive,idle,brace,death]=clips;
+  const death=clips[4], gait=makeGait(bank), now=new Float32Array(stride);
   const equipment=gearMaterial(gear);
   const devices=array(8,i=>{
     const map=arms.clone();
@@ -227,8 +228,7 @@ export async function loadMounts(){
       .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),54*Math.PI/180));
     bones[19].add(shield);
 
-    const alternate=index%3===1, seed=fract(index*.618034);
-    const gait=alternate?drive:charge, step=alternate?4:4.5;
+    const going=gait.makeHorse(index);
     const p=new T.Vector3(), q=new T.Quaternion(), sample=new Float32Array(4);
     function mix(bone,j,clip,phase,w) {
       const exact=phase*clip.last, row=Math.min(clip.last-1,Math.floor(exact)), u=exact-row;
@@ -239,18 +239,14 @@ export async function loadMounts(){
       if(w===1) {bone.position.copy(p);bone.quaternion.copy(q);}
       else {bone.position.lerp(p,w);bone.quaternion.slerp(q,w);}
     }
+    // Where the horse stands is read from its root, so the hooves keep their places on the ground.
     function pose(distanceM=0,timeS=0,speed=0,recoil=0,fall=0){
-      const phase=fract(distanceM/step+seed), breath=fract(timeS/2.8+seed);
-      const pace=ease(unit(speed/3.25)), weight=unit(recoil);
       const collapse=unit(fall), blend=ease(unit(collapse/.19));
+      if(blend<1) gait.pose(now,going,root.position.x,root.position.z,root.rotation.y,root.scale.x,timeS,speed,recoil,fall>0);
       for(let j=0;j<bones.length;j++){
         const bone=bones[j];
-        if(blend<1){
-          if(pace<1) mix(bone,j,idle,breath,1);
-          if(pace>0) mix(bone,j,gait,phase,pace);
-          if(weight>0&&(j<3||(j>=11&&j<=32)||j>=41)) mix(bone,j,brace,.49,weight*.87);
-        }
-        if(blend>0) mix(bone,j,death,collapse,blend);
+        if(blend<1){bone.position.fromArray(now,j*7);bone.quaternion.fromArray(now,j*7+3);}
+        if(blend>0) mix(bone,j,death,buckle(collapse),blend);
       }
     }
     pose();
