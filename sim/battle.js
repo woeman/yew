@@ -179,6 +179,7 @@ export function muster(b, host) {
   b.stakeTotal = Math.round(archers.reduce((n, c) => n + c.men, 0) * stakesPerMan(b) * (host.stakes ?? 1)) + (stakesPerMan(b) ? host.extraStakes || 0 : 0);
 }
 
+export const stakesPlanted = b => rebuildStakes(b);
 function rebuildStakes(b) {
   b.stakeHash.clear();
   for (const s of b.stakes) b.stakeHash.add(s);
@@ -378,6 +379,9 @@ export function startWave(b) {
   b.weather = b.data.weather[b.wave] || b.weather;
   b.waveStart = b.t;
   b.pending = w.groups.map((g, i) => ({ ...g, index: i, at: b.t + (g.delay || 0) }));
+  // Riders caught away from their places by a sudden advance (sim/choices.js) make a thinner charge.
+  if (b.riders) for (const g of b.pending) if (g.type === 'mountedMaa') g.count = Math.round(g.count * b.riders);
+  b.rush = null;
   b.events.push({ type: 'wave', wave: b.wave, name: w.name, early });
   return true;
 }
@@ -430,6 +434,8 @@ function spawnGroup(b, spec, attachTo) {
   return g;
 }
 const r01 = b => b.r();
+// Prisoners who take up arms behind the line (sim/choices.js).
+export const spawnRising = (b, count) => spawnGroup(b, { type: 'risen', count, rear: true });
 
 // The French plan: riders aim at the strongest archer company on their wing,
 // foot aim at the English men-at-arms, raiders at the baggage.
@@ -515,8 +521,9 @@ export function meleeAvailable(b) {
   }
   return null;
 }
-export function meleeCharge(b, which = 'all') {
-  const g = meleeAvailable(b);
+// `press` sends them at men who still have breath, which costs them dear.
+export function meleeCharge(b, which = 'all', press = null) {
+  const g = meleeAvailable(b) || press;
   if (!g) return 0;
   let n = 0;
   for (const c of b.companies) {
@@ -524,7 +531,12 @@ export function meleeCharge(b, which = 'all') {
     if (which !== 'all' && which !== c.id) continue;
     c.state = 'melee'; c.meleeTarget = g; n++;
   }
-  if (n) b.events.push({ type: 'charge', companies: n });
+  if (n) {
+    let breath = 0, m = 0;
+    for (const a of g.agents) if (isActive(a) && a.state !== 'rout') { breath += a.stamina; m++; }
+    b.rush ??= { breath: breath / max(1, m), lost: 0, felled: 0 };
+    b.events.push({ type: 'charge', companies: n });
+  }
   return n;
 }
 export function recall(b, which = 'all') {
@@ -993,7 +1005,7 @@ function contact(b, a) {
   a.state = 'melee'; a.foe = c;
   if (a.mounted && a.speed >= CAVALRY.gaits[2]) {
     const g = a.group;
-    let kills = CAVALRY.contactKills * (g.cohesion >= CAVALRY.breakAt ? g.cohesion : g.cohesion * .5);
+    let kills = (b.data.contactKills ?? CAVALRY.contactKills) * (g.cohesion >= CAVALRY.breakAt ? g.cohesion : g.cohesion * .5);
     kills = floor(kills) + (b.r() < kills % 1 ? 1 : 0);
     loseMen(b, c, kills, 'charge');
     c.morale -= CAVALRY.contactShock * 3;
@@ -1009,11 +1021,15 @@ function loseMen(b, c, n, cause) {
   c.arrows = min(c.arrows, c.def.arrows ? c.men * quiverOf(c) : 0);
   c.morale -= MORALE.casualtyToMorale * n / c.start * SEASONS[c.season || 0].nerve;
   b.stats.englishLost += n;
+  if (c.state === 'melee' && b.rush) b.rush.lost += n;
   b.events.push({ type: 'englishDown', company: c.id, n, cause });
   if (c.men <= 0) { c.state = 'broken'; for (const o of b.companies) if (o !== c && hypot(o.x - c.x, o.z - c.z) < 25) o.morale -= .25; }
 }
 
 const sf = s => MELEE.staminaFloor + (1 - MELEE.staminaFloor) * s / 100;
+
+// 0 for a man the mud has spent, up to 1 for a man in plate with breath to fight.
+const wind = a => (a.def.armour === 'plate' && !a.mounted && a.type !== 'thrown' ? clamp((a.stamina - MELEE.breath.from) / MELEE.breath.over, 0, 1) : 0);
 
 function strike(skill, att, guard, def) {
   return skill * att * (1 - guard * def);
@@ -1043,7 +1059,8 @@ function melee(b, dt) {
     a.swing -= dt;
     if (a.swing > 0) continue;
     a.swing += MELEE.interval;
-    const skill = a.mounted ? a.def.skill * .6 : a.def.skill;  // a halted rider among men is at a loss
+    const out = c.state === 'melee' && c.unit === 'archers' ? wind(a) : 0;
+    const skill = (a.mounted ? a.def.skill * .6 : a.def.skill) * (1 + MELEE.breath.hits * out);  // a halted rider among men is at a loss
     if (b.r() < strike(skill, sf(a.stamina), c.def.guard, c.state === 'melee' ? 1 : .9)) loseMen(b, c, 1, 'melee');
     a.stamina = max(0, a.stamina - 1.5);
   }
@@ -1072,7 +1089,7 @@ function melee(b, dt) {
         continue;
       }
       // A man thrown from his horse into the mud is set upon by the whole rank with mallets and daggers.
-      const k = a.type === 'thrown' ? c.def.skill : skill;
+      const k = a.type === 'thrown' ? c.def.skill : skill * (1 - MELEE.breath.saves * (c.state === 'melee' && c.unit === 'archers' ? wind(a) : 0));
       if (b.r() < strike(k, sf(c.unit === 'archers' ? c.stamina / ARCHERY.stamina.max * 100 : 100), a.def.guard, sf(a.stamina))) {
         // A beaten man in plate may yield for ransom instead of dying.
         if (a.def.ransom >= 30 && a.stamina < MORALE.surrender.staminaBelow && b.r() < MORALE.surrender.chance) capture(b, a, true);
@@ -1086,6 +1103,7 @@ function melee(b, dt) {
 function credit(b) {
   const c = b.companies.find(c => c.id === b.by);
   if (c) c.kills++;
+  if (c?.state === 'melee' && b.rush) b.rush.felled++;
 }
 
 function capture(b, a, own = false) {
@@ -1315,6 +1333,7 @@ function recover(b) {
     if (c.men <= 0) continue;
     if (c.state === 'melee') { c.state = 'line'; c.meleeTarget = null; }
     if (c.state === 'broken' && c.men > 0) c.state = 'line';
+    if (c.state === 'guard') c.state = 'line';
     c.x = c.homeX; c.z = c.homeZ; c.face = c.homeFace ?? c.face;
     c.morale = max(c.morale, .8); c.stamina = ARCHERY.stamina.max * (c.wind ?? 1); c.volleyCooldown = 0;
     c.paged = false;

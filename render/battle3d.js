@@ -419,6 +419,7 @@ export async function makeBattlefield(canvas, b) {
     const hide = api.hideSlot;
     for (const c of b.companies) {
       companySlots(c, slots);
+      const stride = b.march && c.z - c.homeZ > .05 ? 1 : 0;   // the line walking forward
       const shooting = c.unit === 'archers' && c.state === 'line' && b.t - c.lastShot < 3;
       for (let i = 0; i < slots.length; i++) {
         // The player stands in this place: the camera is his eyes, so he is not drawn.
@@ -432,14 +433,14 @@ export async function makeBattlefield(canvas, b) {
           if (shooting) {
             const ph = frac(t / (c.order === 'rapid' ? 4 : 6) + off);
             archers.animate(ka, floor(off * 5), t / 4 + off, 5 + floor(hash(id, 4) * 3), ph, 1);
-          } else archers.animate(ka, floor(off * 5), t / 5 + off, 5, 0, 0);
+          } else archers.animate(ka, floor(off * 5), t / 5 + off, 5, stride ? frac(t * .6 + off) : 0, stride);
           ka++;
         } else {
           if (ke >= english.max) continue;
           english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big);
           fx.shadow(s.x, s.z + .35 * big, 1.05 * big, 1.8 * big);
           const fighting = c.engaged > 0;
-          english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : 0, fighting ? 1 : 0);
+          english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : stride ? frac(t * .6 + off) : 0, fighting ? 1 : stride);
           ke++;
         }
       }

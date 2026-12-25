@@ -42,7 +42,9 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `campaign.js` is the campaign's record and rules, with no page code: `hostOf` gives the simulation its army, `settle` takes back what is left. It is kept in this browser. A lost battle is fought again with the army as it was.
 - `road.js` draws the map and the pages between battles. Each battle is a fresh page load.
 - `render/scenery.js` gives each `look` its light, ground and landmarks: Harfleur's walls and the great guns, Corbie's fields, the Somme and its broken causeway.
+- `data/choices.js` and `sim/choices.js` hold the decisions put to the player at Agincourt: walk forward or wait, and what becomes of the prisoners. `press` measures the breath the mud has left the French men-at-arms, which decides how a charge by the archers goes.
 - `docs/campaign-history.md` says what is on record and what the game adds.
+- `node tests/choices.test.mjs` checks the decisions at Agincourt.
 - `node tests/campaign.test.mjs` marches the whole campaign headless with two bots.
 
 Open `play.html?seed=7` to replay a particular battle.

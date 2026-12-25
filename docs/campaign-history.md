@@ -19,3 +19,16 @@ Text for the road and the three new battles is in `data/campaign.js` and `data/b
 - The guns fire as each wave opens. Real bombards managed only a few shots in a day.
 - Each choice on the road offers one thing Henry did and one he did not. After the choice the page says what happened.
 - The look of the walls, the town and the abbey church is a stand-in, not a reconstruction.
+
+## The decisions at Agincourt
+
+Text is in `data/choices.js`. Sources: Juliet Barker, *Agincourt* (2005), chapter 15; Jean Le Fèvre and Enguerrand de Monstrelet, who wrote in the decades after, Le Fèvre having been with the English army.
+
+| In the game | On record |
+| --- | --- |
+| Walk forward with the stakes, or wait | Henry advanced into bowshot after hours of waiting, and the archers replanted their stakes. |
+| Walking forward thins the French charge to about half | Barker: 800 to 1,200 riders should have gathered, and perhaps 420 did. Monstrelet gives far fewer. |
+| The French lose breath as they wade in, and archers who charge too early are cut down | French writers describe men in plate sunk to the knees and worn out before they fought. The archers then threw down their bows and went in with swords, hatchets and mallets. |
+| The prisoners | Henry ordered them killed when he feared a new attack. Le Fèvre says the captors were unwilling, so a squire and 200 archers were sent. The greatest lords were kept. The number killed is not known. |
+
+What the game adds: that waiting would have let the French riders gather, that a guard of two companies would have held the prisoners, and that prisoners take up arms if the line gives way. Henry feared the last. It did not happen. The game does not show the killing, and it gives no crowns or praise for it.

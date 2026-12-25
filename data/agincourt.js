@@ -47,6 +47,9 @@ export const CAVALRY = {
 export const MELEE = {
   interval: .75, crowdDensity: 1.2, crowdDrain: 1.4, chargeUnlock: 40,
   staminaFloor: .33,
+  // Archers who leave the line against men in plate who can still breathe: past `from` stamina, over `over` more,
+  // the knight strikes harder and is harder to pull down.
+  breath: { from: 22, over: 14, hits: 3, saves: .75 },
 };
 
 export const MORALE = {
@@ -72,6 +75,7 @@ export const FRENCH = {
   raider:     { name: 'Baggage raiders', one: 'Raider', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
   torch:      { name: 'Men with fire', one: 'Man with fire', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.4, ransom: 4, burner: true },
   thrown:     { name: 'Unhorsed man-at-arms', one: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
+  risen:      { name: 'Risen prisoners', one: 'Risen prisoner', mounted: false, armour: 'mail', wounds: 2, skill: .15, guard: .35, weight: 'light', walk: 2, ransom: 0 },
   coutilier:  { name: 'Coutiliers', one: 'Coutilier', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
   pavisier:   { name: 'Pavise-bearers', one: 'Pavise-bearer', mounted: false, armour: 'jack', pavise: .25, wounds: 2, skill: .12, guard: .35, weight: 'light', walk: 1.5, ransom: 6 },
 };
@@ -139,6 +143,8 @@ export const AGINCOURT = {
   carts: [{ x: -30, z: 30 }, { x: 30, z: 30 }],
   standard: { x: 0, z: 16, label: 'The royal standard and the king\'s household', fell: 'The royal standard has fallen.' },
   baggage: { x: 0, z: 55 },
+  contactKills: 2.2,                // picked riders on the best horses: a charge that gets past the stakes goes deep
+  mud: true,                        // the breath of men in plate is shown as they cross it (sim/choices.js, press)
   stakeGap: 5,
   deploy: { pool: { archers: 7, menAtArms: 2, cart: 2 }, zone: [-40, 60], stakeZone: [-60, 5], gap: 1.5, stakeSpacing: 1.1 },                       // stakes stand this far in front of each archer company
   // The French come down three winding tracks of firmer ground. Either side the ploughland

@@ -180,6 +180,23 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #road h2{font-size:clamp(24px,7vw,34px);line-height:1.15;margin:2px 0 8px}
 #road .tale{font-size:18px;line-height:1.36;margin:0 0 10px;text-align:left}
 #road .news{font-size:16px;line-height:1.3;color:var(--gold);text-align:left;margin:0 0 10px}#road .after{font:italic 16px/1.3 Fell;color:#d8c4aa;text-align:left;margin:0 0 10px;padding-left:9px;border-left:2px solid #aa8052}
+/* a decision in the council: nothing else is asked until it is made */
+#council.asking .shop,#council.asking #upgrades,body.asking #deploy{display:none}
+#council.asking{bottom:0;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-height:70vh}
+#council.asking #council-text{font-size:18px;line-height:1.3;margin:8px 0 14px}
+#council #ask{display:grid;grid-template-columns:1fr 1fr;gap:8px}#council #ask[hidden]{display:none}
+#council #ask button{background:linear-gradient(#2a1c2b,#150e1c);border-color:#cc995588;padding:11px 9px;min-height:112px;display:flex;flex-direction:column;justify-content:flex-start}
+#council #ask b{font-size:15px;line-height:1.2;color:var(--gold)}#council #ask small{font:italic 15px/1.22 Fell;color:#e6d3b8;margin:6px 0 0}
+#council.solemn #ask button{background:#130f16;border-color:#8d8078}#council.solemn #ask b{color:var(--paper)}
+#council-text .after{display:block;margin-bottom:8px;padding-left:9px;border-left:2px solid #aa8052;font-size:15px;color:#e6d3b8;font-style:italic}
+/* how much breath the mud has left the men in plate */
+#breath{position:absolute;left:50%;top:calc(var(--top) + 88px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;background:#120c18b8;border:1px solid #aa805266;font:italic 15px Fell;color:#e6d3b8;white-space:nowrap}
+#breath[hidden],body.cine #breath,body.fp #breath,body.watching #breath{display:none}
+#breath i{width:84px;height:6px;background:#0009;box-shadow:0 0 0 1px #aa805277}#breath i b{display:block;height:100%;background:linear-gradient(90deg,#a8483a,#e0b060);transform-origin:0 50%;transition:transform .4s}
+#breath:not([hidden])~#toast{top:calc(var(--top) + 126px)}
+#breath em{min-width:44px;color:var(--gold)}#breath.spent em{color:#ff9d78}
+/* your choices beside Henry's */
+.beside{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin:10px 0;text-align:left;font:15px/1.28 Fell}.beside h3{margin:0;font:600 12.5px var(--display);letter-spacing:.1em;color:var(--gold)}
 #road p:empty,#road .choice:empty{display:none}
 #road .choice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 #road .choice button{background:linear-gradient(#2a1c2b,#150e1c);border:1px solid #cc995588;padding:10px 8px;min-height:84px;letter-spacing:0}
