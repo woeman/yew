@@ -354,12 +354,14 @@ function blazon(material,atlas) {
   return material;
 }
 // The billman's own bill, taken off so that the man can carry something else.
-function unarmed(g) {
-  const id=g.attributes.jointId,w=g.attributes.influence,from=g.index.array,keep=[],groups=g.groups.length?g.groups:[{start:0,count:from.length,materialIndex:0}];
+// drop: the joint whose triangles go: the bill is on 8, and a head to be replaced is on 14.
+// Scraps of a hood that hang from the neck or chest go with the head.
+function without(g,drop) {
+  const id=g.attributes.jointId,w=g.attributes.influence,at=g.attributes.position,from=g.index.array,keep=[],groups=g.groups.length?g.groups:[{start:0,count:from.length,materialIndex:0}];
   const out=[];
   for(const part of groups){
     const start=keep.length;
-    for(let j=part.start;j<part.start+part.count;j+=3){const v=from[j];if(!(id.getX(v)===8&&w.getX(v)>.5))keep.push(from[j],from[j+1],from[j+2]);}
+    for(let j=part.start;j<part.start+part.count;j+=3){const v=from[j];if(!(id.getX(v)===drop&&w.getX(v)>.5)&&!(drop===14&&at.getY(v)>1.5&&Math.abs(at.getX(v))<.11))keep.push(from[j],from[j+1],from[j+2]);}
     out.push([start,keep.length-start,part.materialIndex]);
   }
   g.setIndex(keep);
@@ -377,6 +379,11 @@ const swatch=t=>{paint(t);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipm
 function parts(file,bow,{near=false,normal=false,palette=false}) {
   return Promise.all([bodyOf(file,bow),near?null:mesh(file+'Far'),!near&&palette?mesh(file+'Mini'):null,
     !near&&palette?picture(file+'FarPaint.png',swatch):picture(file+'Paint.webp',paint),normal&&near?picture(file+'Normal.jpg'):null]);
+}
+// A model's own shapes and paint, for a part to be cut from (render/helms1346.js).
+export async function modelOf(file,bow) {
+  const [body,far,,map]=await parts(file,bow,{});
+  return {near:body.near,far,map};
 }
 // Begins the downloads before anything else on the field is ready for them.
 export function fetchCrowd(file,bow,options={}) { parts(file,bow,options).catch(()=>{ /* loadCrowd reports it */ }); }
@@ -411,7 +418,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   const root=new T.Group();root.name=file+' • crowd';
   // What each man is given. commit copies the men in sight into the mesh that suits their size.
   const matrix=new Float32Array(16*max),colour=new Float32Array(3*max),field=coat&&new Float32Array(4*max),charge=coat&&new Float32Array(3*max);
-  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null);
+  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null),helm=new Array(max).fill(null);
   for(let i=0;i<max;i++)(tint||white).toArray(colour,3*i);
   const slots=(g,name,n)=>{const a=new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
   function batch(g,material,name,dyed) {
@@ -429,14 +436,20 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
     root.add(w);
     return own;
   }
-  const model=g=>bare?unarmed(share(g)):share(g);
+  // A kit with helmets in it brings its own heads, so the model's is left out.
+  const heads=Object.values(kit||{}).some(k=>k.helm);
+  const model=g=>{let s=share(g);if(bare)s=without(s,8);return heads?without(s,14):s;};
   const full=batch(model(useNear?near:far),useNear?[cloth,steel]:cloth,file+(useNear?' • near':' • far'),true);
   const small=mini?batch(model(mini),cloth,file+' • small',true):full;
   // Weapons ride on the same joint palette: one small mesh for each kind.
-  const arms=Object.entries(kit||{}).map(([name,made])=>{
+  const arms=Object.entries(kit||{}).flatMap(([name,made])=>{
+    if(made.helm){
+      const hm=made.material(texture),one=(g,size)=>({helm:made.helm,size,...batch(share(g),hm,file+' • '+name+(size===SMALL?' • small':''),false)});
+      return made.small?[one(made.geometry,0),one(made.small,SMALL)]:[one(made.geometry,0)];
+    }
     const wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
     if(made.arms){wm.vertexColors=false;wm.roughness=.7;wm.metalness=0;blazon(wm,coat);}
-    return {held:made.held||name,...batch(share(made.geometry||made),wm,file+' • '+name,!!made.arms)};
+    return [{held:made.held||name,...batch(share(made.geometry||made),wm,file+' • '+name,!!made.arms)}];
   });
   const batches=[...new Set([full,small,...arms])];
   function add(own,i) {
@@ -451,6 +464,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
     mesh:root,clips,max,
     dress(i,c){c.field.toArray(field,4*i);field[4*i+3]=c.device;c.charge.toArray(charge,3*i);},
     arm(i,name){held[i]=name;},
+    cap(i,name){helm[i]=name;},
     // Place man i. yaw 0 faces +z. lying tips him over for the dead.
     place(i,x,y,z,yaw,size=1,lying=0) {
       seen[i]=level(x,y,z,TALL*size,2.4*size,SMALL_MAN);
@@ -471,7 +485,10 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
       for(let i=0;i<n;i++){
         if(seen[i]===UNSEEN)continue;
         last=i;add(seen[i]===SMALL?small:full,i);
-        if(arms.length)for(const w of arms)if(w.held===held[i]||w.held==='all')add(w,i);
+        if(arms.length)for(const w of arms){
+          if(w.helm){if(w.helm===helm[i]&&(!mini||(w.size===SMALL)===(seen[i]===SMALL)))add(w,i);}
+          else if(w.held===held[i]||w.held==='all')add(w,i);
+        }
       }
       for(const {mesh:w,k,sent} of batches){
         w.count=k;w.visible=k>0;

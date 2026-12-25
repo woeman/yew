@@ -65,6 +65,7 @@ Open `play.html?seed=7` to replay a particular battle.
 - `render/arms.js` holds weapons, coats of arms, horse cloths and pavises, all drawn in code. The French wear their lord's arms or plain wool. The English wear the red cross.
 - `mount.js` dresses horses. Knights' horses have a steel plate on the head only, as was usual in 1415. Squires' horses have none.
 - `render/arms1346.js` dresses the battles at Crécy: the lords' arms in full colour, banners, shields, bare-headed horses, the Genoese and King John's tied reins. Agincourt and the campaign do not use it.
+- `render/helms1346.js` gives the men at Crécy open bascinets, kettle hats and a few great helms in place of their models' own heads. The faces are the archer's. Nothing extra is downloaded.
 - `data/loading.js` picks the loading painting and fact. Crécy has its own set.
 - `render/harfleur.js` builds the town: wall and towers, gate with drawbridge and portcullis, wet moat, timber bulwark, patched breaches and St Martin's church. The guns break the wall where they strike.
 - `render/mood.js` sets the light. Each battle has two or three moments, and moves between them wave by wave.
