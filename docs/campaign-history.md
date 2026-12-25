@@ -7,6 +7,7 @@ Text for the road and the three new battles is in `data/campaign.js` and `data/b
 | Harfleur, 15 September: the garrison sallies from the Leure gate with fire | The French sortied from the Leure gate, surprised the besiegers, set fire to the English works and were driven back. The bulwark was stormed next day with fire arrows. |
 | Wooden screens that swing up before the guns | Carpenters built large screens to shield the guns, raised by pulley to fire. |
 | Walls patched with timber and earth | The garrison shored up the walls each night with timber, bundles of sticks and tubs of earth. |
+| Harfleur seen from the west: the flooded valley to the north, salt marsh and the Seine to the south, the English camp on the far hill, the burnt suburb before the gate | The defenders broke the sluices and flooded the Lézarde valley on the north. The Seine and tidal marsh lay to the south. The duke of Clarence camped on the hill to the east. The houses outside the walls were burnt. |
 | Corbie, 17 October: horsemen, and a fight over the banners | The garrison made a sortie and was beaten back, and two men-at-arms were taken. The loss of the banner of Guienne and its rescue by John Bromley rest on a deed of 1417 that Holinshed printed in the 1500s. No chronicle of the march mentions them, Wylie thought the deed suspect, and Barker accepts it. The game calls it a later story. Prisoners did warn of the plan to ride down the archers, but the *Gesta* does not say they were these two. |
 | No stakes until after Corbie | Henry gave the order for stakes at about this point of the march. |
 | Béthencourt, 19 October: archers cross first and hold the far bank | Waurin says 200 archers crossed first, then 500 or 600 gentlemen. The *Gesta* names Cornwall and Umfraville as leaders of this first party, on foot. The main army began to cross at about one, once the causeway was mended with doors, window frames and stairs from houses nearby. |
@@ -27,6 +28,7 @@ Text for the road and the three new battles is in `data/campaign.js` and `data/b
 - At Béthencourt the archers stand alone for a whole wave. In 1415 the men-at-arms followed close behind them.
 - At Agincourt, the opening attack by crossbowmen and coutiliers, the second horse charge, the pavise-bearers and the last mounted attack. On the day the crossbowmen shot once and drew back, and most of the mounted rearguard rode away. Monstrelet says some 600 men made a last charge.
 - Each choice on the road offers one thing Henry did and one he did not. After the choice the page says what happened.
+- Where each tent, cart, tree, burnt house, field strip and ship stands. The strips follow the open fields common in the north of France; no plan of these fields in 1415 survives that we know of. Striped tents are drawn from paintings of the time, not from a record of this camp.
 - The look of the walls, the town and the abbey church is a stand-in, not a reconstruction.
 
 ## The decisions at Agincourt
