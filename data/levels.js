@@ -11,7 +11,7 @@ const { min, max, round } = Math;
 export const LEVELS = [
   { id: 'gentle', name: 'Gentle', note: 'Fewer French and a fuller purse. For learning, or for the story.', men: .78, grit: 1, purse: 60, english: .86, troop: 1.25, wait: 13, line: { nerve: .9, fill: .6, train: 1 } },
   { id: 'fair', name: 'Fair', note: 'The battles as they were made to be fought.', men: 1, grit: 1, purse: 0, english: 1 },
-  { id: 'hard', name: 'Hard', note: 'More French, and better men among them.', men: 1.14, ridge: 1.3, grit: 1.12, purse: 0, english: 1.12, troop: .85, wait: 17, line: { nerve: .6, fill: .9, train: 5, arrows: 1.25 } },
+  { id: 'hard', name: 'Hard', note: 'More French, and better men among them.', men: 1.14, ridge: 1.3, grit: 1.12, purse: 0, english: 1.12, troop: .88, wait: 15, line: { nerve: .6, fill: .9, train: 5, arrows: 1.25 } },
   { id: 'grim', name: 'Grim', note: 'The odds as the English feared them.', men: 1.25, ridge: 3, grit: 1.3, purse: -30, english: 1.25, troop: .88, wait: 18, line: { nerve: .45, fill: 1, train: 7, arrows: 1.5 } },
 ];
 export const FAIR = 1;
