@@ -201,7 +201,7 @@ export async function makeTown(scene, b, r, fx) {
     bits.forEach((o, i) => { if (!o.down && cols[o.i].h < cols[o.i].H - .35) { o.down = true; blocks.setMatrixAt(i, m.makeScale(0, 0, 0)); } });
     for (let i = floor(radius * 4); i > 0; i--) { const far = r() ** .7; rubble(x + r(-1, 1) * radius * 1.1, gz + 2.2 + far * 5.4, far > .75 ? -.35 : -1.1 + r(0, 1.1), r(.45, 1.05)); }
     blocks.instanceMatrix.needsUpdate = true; if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true;
-    if (loud && fx) { fx.burst('dust', x, y, gz + 2.5, 18, 4.4); fx.burst('stone', x, y, gz + 2, 28, 2.2); fx.burst('water', x, 0, gz + 5, 8, 1.6); }
+    if (loud && fx) fx.wall(x, y, gz + 2.5, radius / 2.5);
   }
   rebuild();
   for (const [x, y, s] of [[-25, 8.5, 5], [-59, 9, 4.2], [26, 9, 5.4], [61, 8, 4.6], [-9, 14, 3.4], [94, 9, 4.8], [44, 12, 2.6]]) strike(x, y, s, false);
