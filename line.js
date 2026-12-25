@@ -141,7 +141,22 @@ function rig(stream,bow) {
       bones[i].multiply(inverse[i]).toArray(dst,16*(row*count+i));
     }
   }
-  return {near,count,clips,evaluate};
+  // A pose made by hand: from the first idle, each [joint, x, y, z] turns that joint and all it carries, in the
+  // model's own axes (it looks towards -z).
+  function posture(dst,row,turns) {
+    sample(clips[0],0,local);compose(local);
+    const at=new T.Vector3(),turn=new T.Matrix4(),e=new T.Euler();
+    for(const [joint,x,y,z] of turns) {
+      at.setFromMatrixPosition(bones[joint]);
+      turn.makeRotationFromEuler(e.set(x,y,z)).setPosition(at).multiply(new T.Matrix4().makeTranslation(-at.x,-at.y,-at.z));
+      for(let k=joint;k<count;k++) {
+        let up=k;while(up>joint)up=parent[up];
+        if(up===joint)bones[k].premultiply(turn);
+      }
+    }
+    for(let i=0;i<count;i++)bones[i].multiply(inverse[i]).toArray(dst,16*(row*count+i));
+  }
+  return {near,count,clips,evaluate,posture};
 }
 
 export function skin(material,texture) {
@@ -402,12 +417,21 @@ export function boneRows(count,max) {
   texture.onUpdate=()=>{claimed=true;};texture.needsUpdate=true;
   return {bones,texture,send(rows){if(claimed)texture.image.height=Math.max(1,Math.min(max,rows));texture.needsUpdate=true;}};
 }
+// How the dead lie: arms flung out or folded under, a knee drawn up, the head to one side.
+const SPRAWL=[
+  [[5,0,0,-1.1],[6,0,0,-.5],[10,0,0,.5],[11,0,0,.9],[15,0,0,-.35],[18,0,0,.12],[14,0,.7,0]],
+  [[5,0,0,-2.1],[6,0,0,.7],[10,0,0,.9],[15,0,0,-.1],[18,0,0,.6],[19,0,0,-1.1],[14,0,-.8,.2]],
+  [[2,0,0,.25],[5,0,0,-.4],[6,0,0,-1.2],[10,0,0,1.7],[11,0,0,.4],[15,0,0,-.6],[16,0,0,1],[14,0,.5,.3]],
+  [[2,0,0,-.3],[5,0,0,-1.5],[10,0,0,2.3],[11,0,0,-.6],[15,0,0,-.2],[18,0,0,.3],[13,0,0,-.35]],
+  [[1,0,0,.2],[5,0,0,.2],[6,0,0,.9],[10,0,0,.2],[11,0,0,-1],[15,0,0,-.5],[16,0,0,.9],[18,0,0,-.2],[19,0,0,.8],[13,0,0,.4]],
+];
+export const SPRAWLS=SPRAWL.length;
 const TALL=1.8, SMALL_MAN=58;   // metres, and the height in pixels below which a man is drawn light
 export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null,still=false,mail=false}={}) {
   // palette: the distant mesh is painted one colour per triangle from a small swatch texture.
   const [body,far,mini,map,normalMap]=await parts(file,bow,{near:useNear,normal,palette});
-  const {near,count,clips,evaluate}=body;
-  const {bones,texture,send}=boneRows(count,still?1:max);
+  const {near,count,clips,evaluate,posture}=body;
+  const {bones,texture,send}=boneRows(count,still?SPRAWLS:max);
   // Models from Meshy carry a baked normal map; the paint keeps the folds and rivets readable at a distance.
   const extra=normalMap?{normalMap,normalScale:new T.Vector2(.8,-.8)}:{};
   const cloth=skin(new T.MeshStandardMaterial({map,metalness:.05,roughness:.78,...extra}),texture);
@@ -418,7 +442,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   const root=new T.Group();root.name=file+' • crowd';
   // What each man is given. commit copies the men in sight into the mesh that suits their size.
   const matrix=new Float32Array(16*max),colour=new Float32Array(3*max),field=coat&&new Float32Array(4*max),charge=coat&&new Float32Array(3*max);
-  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null),helm=new Array(max).fill(null);
+  const seen=new Uint8Array(max),posed=new Float64Array(max).fill(-1e9),held=new Array(max).fill(null),lies=new Uint8Array(max),helm=new Array(max).fill(null);
   for(let i=0;i<max;i++)(tint||white).toArray(colour,3*i);
   const slots=(g,name,n)=>{const a=new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage);g.setAttribute(name,a);return a;};
   function batch(g,material,name,dyed) {
@@ -448,29 +472,34 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
       return made.small?[one(made.geometry,0),one(made.small,SMALL)]:[one(made.geometry,0)];
     }
     const wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
+    if(made.map){wm.emissive.set(0xffffff);wm.emissiveMap=made.map;wm.emissiveIntensity=.28;}   // painted cloth lets the light through
     if(made.arms){wm.vertexColors=false;wm.roughness=.7;wm.metalness=0;blazon(wm,coat);}
     return [{held:made.held||name,...batch(share(made.geometry||made),wm,file+' • '+name,!!made.arms)}];
   });
   const batches=[...new Set([full,small,...arms])];
   function add(own,i) {
     const k=own.k++;
-    own.row.array[k]=still?0:i;
+    own.row.array[k]=still?lies[i]:i;
     for(const [from,to,n] of own.put)for(let j=0,a=i*n,b=k*n;j<n;j++)to.array[b+j]=from[a+j];
   }
-  const m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),up=new T.Vector3(0,1,0),side=new T.Vector3(1,0,0);
+  const m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),up=new T.Vector3(0,1,0),side=new T.Vector3(1,0,0),ahead=new T.Vector3(0,0,1);
   const lie=new T.Quaternion();
-  if(still)evaluate(bones,0,0,0,5,0,0);
+  if(still)SPRAWL.forEach((turns,k)=>posture(bones,k,turns));
   return {
     mesh:root,clips,max,
     dress(i,c){c.field.toArray(field,4*i);field[4*i+3]=c.device;c.charge.toArray(charge,3*i);},
     arm(i,name){held[i]=name;},
     cap(i,name){helm[i]=name;},
-    // Place man i. yaw 0 faces +z. lying tips him over for the dead.
-    place(i,x,y,z,yaw,size=1,lying=0) {
+    // Which way a dead man sprawls.
+    sprawl(i,k){lies[i]=k%SPRAWLS;},
+    // Place man i. yaw 0 faces +z. lying tips him over: 1 flat on his face,
+    // -1 on his back, and a little of either is a lean. roll sways him to the side.
+    place(i,x,y,z,yaw,size=1,lying=0,roll=0) {
       seen[i]=level(x,y,z,TALL*size,2.4*size,SMALL_MAN);
       if(seen[i]===UNSEEN)return;
       q.setFromAxisAngle(up,yaw+Math.PI); // the shared skeleton looks towards -z
       if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
+      if(roll){lie.setFromAxisAngle(ahead,roll);q.multiply(lie);}
       m.compose(p.set(x,y,z),q,s.setScalar(size)).toArray(matrix,16*i);
     },
     colour(i,c){c.toArray(colour,3*i);},
