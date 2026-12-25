@@ -64,6 +64,7 @@ const said = new Set();
 const EARLY_AT = 12;   // French still fighting when the next wave may be called early
 // At Crécy the archers dug pits where the stakes would stand. The rules treat them alike; the words do not.
 const PITS = !!D.pits;
+document.body.classList.toggle('pits', PITS);
 const TAUGHT = !!camp && firstLesson(D);     // the first battle, set out for the player and led by the hand
 let tutor = null, did = {};      // the tutor (tutor.js), and what the player has done that a lesson may wait for
 let french = null;      // the French side's own screens (french.js), when that is the battle
@@ -79,6 +80,7 @@ function toast(text, t = 3, key = text) {
 
 // A modal card with up to three buttons, each a [label, action] pair.
 function card(over, title, html, ...buttons) {
+  delete $('card').dataset.end;
   set('card-over', over); set('card-title', title);
   $('card-text').innerHTML = html;
   ['card-go', 'card-alt', 'card-alt2', 'card-alt3'].forEach((id, i) => {
@@ -154,7 +156,7 @@ function opening() {
 function refreshDeploy() {
   const left = { archers: b.pool.archers, menAtArms: b.pool.menAtArms, cart: b.pool.cart, stakes: S.stakesLeft(b) };
   for (const btn of all('[data-tool]')) {
-    btn.querySelector('span').textContent = left[btn.dataset.tool];
+    btn.querySelector('span').textContent = btn.dataset.left = left[btn.dataset.tool];
     btn.classList.toggle('on', tool === btn.dataset.tool);
     // In the council only what is still in hand can be placed.
     btn.hidden = (screen === 'council' && !left[btn.dataset.tool]) || (btn.dataset.tool === 'stakes' && !b.stakeTotal) || (btn.dataset.tool === 'menAtArms' && !!b.late?.menAtArms.length);
@@ -486,7 +488,10 @@ function finish() {
   else if (D.endless) finishEndless(s);
   else finishAlone(s, won);
   earned(s, !won && !D.endless);
+  ending(won);
 }
+// The painting at the head of the last card (ui.css).
+function ending(won) { $('card').dataset.end = (D.side === 'french' ? 'french-' : '') + (won ? 'victory' : 'defeat'); }
 // What the battle earned, on its last card (honours.js, halls.js): first after a win, last after a defeat.
 function earned(s, lost) {
   if (watching) return;
@@ -546,9 +551,14 @@ function chronicle() {
   $('card-text').append(roll(camp));
 }
 // A fresh battle is a reload; the hash skips the title.
-function goTo(next, over = false) { if (over) try { sessionStorage.setItem('yew-again', '1'); } catch { /* closed */ } try { sessionStorage.setItem('yew-next', next); } catch { /* closed */ } location.hash = next; location.reload(); }
+function goTo(next, over = false) {
+  try { if (over) sessionStorage.setItem('yew-again', '1'); sessionStorage.setItem('yew-next', next); } catch { /* closed */ }
+  leave(() => { location.hash = next; location.reload(); });
+}
 function restart() { goTo(camp ? 'road' : isMode(mode) ? mode : 'play', true); }
-function quit() { history.replaceState(null, '', location.pathname + location.search); location.reload(); }
+function quit() { leave(() => { history.replaceState(null, '', location.pathname + location.search); location.reload(); }); }
+// The page goes dark before it is changed for another.
+function leave(go) { document.body.classList.add('leaving'); setTimeout(go, 300); }
 function pause() {
   if (screen === 'menu' || screen === 'road' || screen === 'end' || !$('card').hidden) return;
   paused = true;
@@ -563,7 +573,7 @@ function target() { return selected && selected.unit === 'archers' && selected.m
 function refreshOrders() {
   const t = target(), pick = t === 'all' ? b.companies.find(c => c.unit === 'archers' && c.men > 0) : selected;
   for (const o of all('[data-order]')) o.classList.toggle('on', !!pick && pick.order === o.dataset.order && !volleyMode);
-  set('head', pick && pick.arrowhead === 'bodkin' ? 'Bodkin' : 'Broadhead');
+  set('head', pick && pick.arrowhead === 'bodkin' ? 'Bodkin' : 'Broadhead'); $('head').dataset.head = pick?.arrowhead || 'broadhead';
   const who = $('who');
   if (screen !== 'battle' || !selected) { who.hidden = true; return; }
   who.hidden = false;
@@ -858,7 +868,7 @@ function events() {
 function frenchEvent(e) {
   french.event(e);
   if (e.type === 'waveOver') { french.waveOver(); later(2.4, () => { screen = 'council'; french.muster(); }); }
-  else if (e.type === 'over') { sound.cue(e.won ? 3 : 2); later(1.8, () => { screen = 'end'; document.body.dataset.screen = 'end'; french.finish(); earned(S.summary(b), b.result === 'victory'); }); }
+  else if (e.type === 'over') { sound.cue(e.won ? 3 : 2); later(1.8, () => { screen = 'end'; document.body.dataset.screen = 'end'; french.finish(); earned(S.summary(b), b.result === 'victory'); ending(b.result === 'defeat'); }); }
 }
 function startFrench() {
   screen = 'council'; $('menu').hidden = true; $('td').hidden = false; document.body.classList.add('french');
@@ -991,7 +1001,7 @@ function fpHud() {
   const c = st.company, riding = !!st.follow || st.followT > 0;
   $('fp').classList.toggle('riding', riding);
   set('fp-quiver', `${Math.max(0, c.men)} men · ${c.men > 0 ? c.arrows : 0} arrows`);
-  set('fp-head', c.arrowhead === 'bodkin' ? 'Bodkin' : 'Broadhead');
+  set('fp-head', c.arrowhead === 'bodkin' ? 'Bodkin' : 'Broadhead'); $('fp-head').dataset.head = c.arrowhead;
   // The ring closes on the man as the bow comes back, and turns gold for the moment to loose.
   const sight = $('fp-sight'), sweet = stand.sweet();
   const open = st.drawing ? 1 + (1 - st.draw) * 1.5 + st.sway * 45 : 2.5;
@@ -1422,6 +1432,7 @@ async function boot() {
   keysTick = bindPointer(canvas);
   window.Yew = { tutor, camp, C, around, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
+  for (const n of ['victory', 'defeat']) new Image().src = `./assets/ui/${n}.webp`;      // the last card's painting, before it is wanted
   if (road) { screen = 'road'; road.ready(); }
   else if (camp) startDeploy();
   else if (D.side) startFrench();
