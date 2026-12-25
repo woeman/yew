@@ -12,6 +12,13 @@ Text for the road and the three new battles is in `data/campaign.js` and `data/b
 | Béthencourt, 19 October: archers cross first and hold the far bank | Waurin says 200 archers crossed first, then 500 or 600 gentlemen. The *Gesta* names Cornwall and Umfraville as leaders of this first party, on foot. The main army began to cross at about one, once the causeway was mended with doors, window frames and stairs from houses nearby. |
 | 20 October: three heralds | They came from the dukes of Orléans and Bourbon and Constable d'Albret. The army stayed put that Sunday and marched armed for battle on the Monday. |
 
+## The painted map
+
+`assets/road/map.webp` was painted over a plan drawn from the same longitudes and latitudes as `data/campaign.js`, so towns, coast and rivers fall where they should. If a place moves in the data, check it still sits on the painting.
+
+- On record: the coast, the Somme's bend at Péronne, the towns, the marsh by the river, the chalk coast of Normandy. The fleet left Southampton on 11 August 1415.
+- Added by the painter: the villages, woods, windmills, fields and small roads between the named towns, and the look of every town. The crossing shows 13 ships; the real fleet was far larger. The two armies are tokens, not to scale.
+
 ## What the game adds
 
 - The company leaders are invented. A vintenar, who led twenty archers, is a real rank; these men are not real people, and the two who lead men-at-arms would not have held it.
