@@ -56,7 +56,7 @@ function windmill(scene, x, y, z) {
   for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(.17, .2, 5.4, 5), dark, cos(i * PI / 2 + PI / 4) * 1.5, 2.1, sin(i * PI / 2 + PI / 4) * 1.5, sin(i * PI / 2 + PI / 4) * -.62, 0, cos(i * PI / 2 + PI / 4) * .62);
   add(new T.BoxGeometry(4.2, 6.2, 5), oak, 0, 7.4, 0);
   for (let i = -3; i <= 3; i++) { add(new T.BoxGeometry(.07, 6.2, .06), dark, i * .6, 7.4, -2.53); add(new T.BoxGeometry(.06, 6.2, .07), dark, 2.13, 7.4, i * .7); add(new T.BoxGeometry(.06, 6.2, .07), dark, -2.13, 7.4, i * .7); }
-  const top = add(new T.CylinderGeometry(3, 3, 5.5, 3, 1).rotateX(PI / 2).rotateZ(PI), roof, 0, 11.3, 0); top.scale.set(.92, .82, 1); top.rotation.z = PI;
+  const top = add(new T.CylinderGeometry(3, 3, 5.5, 3, 1).rotateX(PI / 2).rotateZ(PI), roof, 0, 11.3, 0); top.scale.set(.92, .82, 1);
   add(new T.BoxGeometry(1.1, 1.7, .1), dark, 0, 6, 2.55);
   add(new T.BoxGeometry(.2, .2, 6.5), dark, .9, 3.2, 5.2, .55);
   const sails = new T.Group(); sails.position.set(0, 9.4, -3.1); g.add(sails);
