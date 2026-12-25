@@ -32,7 +32,7 @@ self.addEventListener('fetch', e => {
 async function answer(e) {
   const { request } = e, page = request.mode === 'navigate';
   try {
-    const res = await fetch(request);
+    const res = await fetch(request, { cache: 'no-cache' });   // ask the server, so a release shows at the next open
     if (res.status === 200) {
       const copy = res.clone();
       e.waitUntil(caches.open(CACHE).then(c => c.put(request, copy)).catch(() => { /* phone is full */ }));
