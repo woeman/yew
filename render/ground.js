@@ -304,7 +304,7 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
         float churned=smoothstep(.35,.95,wetness.r+.10*(B.a-.4));
         float low=B.a-.55*(mix(l2.g,l1.g,.4)-.5);
         // Water finds the furrows and hollows first, and the crowns of the ridges stand out of it.
-        float deep=wetness.g*.92+1.15*(B.a-.46)-.30*(mix(l2.g,l1.g,.3)-.5), flooded=smoothstep(.44,.54,deep);
+        float deep=wetness.g*.92+1.15*(B.a-.46)-.30*(mix(l2.g,l1.g,.3)-.5); deep*=max(smoothstep(.02,.14,wetness.g),smoothstep(.36,.5,damp)); float flooded=smoothstep(.44,.54,deep);
         float pool=max(flooded*.95,smoothstep(.80,.98,low*.72+damp*.55+churned*.34)*.85*smoothstep(.15,.32,damp));
         pool*=1.-smoothstep(.04,.30,rise);                // water lies on the flat, not on the banks
         float wet=max(max(churned*.9,damp*.6*(1.-green*.7)),smoothstep(.10,.42,deep));
