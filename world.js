@@ -39,7 +39,7 @@ const DUSK = { low: [.68, .204, .096], high: [.081, .022, .112], dark: [.012, .0
 export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false,
-    uniforms:{ t:time, cloud:{value:noise}, eclipse:{value:eclipse},
+    uniforms:{ t:time, cloud:{value:noise}, blush:{value:1}, eclipse:{value:eclipse},
       ...Object.fromEntries(Object.entries(tone).map(([k,c])=>['c_'+k,{value:V(...c)}])) },
     vertexShader:`
       varying vec3 dir;
@@ -49,7 +49,7 @@ export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
       }`,
     fragmentShader:`
       uniform sampler2D cloud;
-      uniform float t,eclipse;
+      uniform float t,eclipse,blush;
       uniform vec3 c_low,c_high,c_dark,c_horizon,c_glow;
       varying vec3 dir;
       float n(vec2 p){
@@ -70,7 +70,7 @@ export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
         float textureCloud=n(p)+.50*n(p*2.4)+.23*n(p*5.8)+.13*n(p*13.3);
         vec3 dusk=mix(c_low,c_high,smoothstep(-.05,.35,elevation));
         dusk=mix(dusk,c_dark,.87*smoothstep(.60,1.37,textureCloud));
-        dusk+=vec3(.28,.037,.083)*pow(max(0.,1.3-textureCloud),3.);
+        dusk+=blush*vec3(.28,.037,.083)*pow(max(0.,1.3-textureCloud),3.);
         float rays=n(12.*tangent+.045*t)*.69+.31*n(31.*tangent-.035*t);
         float flare=n(tangent*17.+r*62.+.13*t);
         float halo=exp(-distanceToEdge*(13.+44.*rays))*(1.45-.49*textureCloud);
@@ -78,7 +78,7 @@ export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
         ring+=vec3(2.8,1.47,.49)*exp(-distanceToEdge*(185.+180.*flare));
         ring+=vec3(1.6,.58,.11)*exp(-distanceToEdge*82.)*smoothstep(.51,.92,flare);
         ring+=vec3(3.5,1.17,.29)*exp(-abs(a+2.57)*5.1-distanceToEdge*119.);
-        dusk+=ring*eclipse+vec3(.13,.022,.017)*exp(-r*4.);
+        dusk+=ring*eclipse+blush*vec3(.13,.022,.017)*exp(-r*4.);
         dusk+=(1.-eclipse)*c_glow*exp(-r*5.5)*(1.25-.5*textureCloud);
         float edge=max(.00045,fwidth(r));
         dusk=mix(dusk,mix(vec3(.006,.002,.012)+.007*textureCloud*vec3(.75,.14,.6),dusk,smoothstep(.072-edge,.072+edge,r)),eclipse);

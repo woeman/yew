@@ -3,7 +3,7 @@
 // are in ballistics.js; the sim decides what a hit does (playerLoose and playerHit).
 import * as T from '../three.module.min.js';
 import { makeBow } from '../bow.js';
-import { BOW, fly, launch, pointedAt, solve, strike } from './ballistics.js';
+import { BOW, GROUND, fly, launch, pointedAt, solve, strike } from './ballistics.js';
 import { companySlots, companyVolley, isActive, playerLoose, playerHit } from '../sim/battle.js';
 
 const { sin, cos, tan, max, min, hypot, atan2, exp, PI } = Math;
@@ -83,7 +83,7 @@ export function makeStand(field) {
   }
   const lookAt = a => {
     const d = hypot(a.x - st.x, a.z - st.z);
-    return { yaw: atan2(-(a.x - st.x), -(a.z - st.z)), pitch: atan2((a.mounted ? 1.5 : 1.1) - BOW.eye, d), d };
+    return { yaw: atan2(-(a.x - st.x), -(a.z - st.z)), pitch: atan2((a.mounted ? 1.5 : 1.1) - BOW.eye + GROUND.lift(a.z) - GROUND.lift(st.z), d), d };
   };
   // Face the marked leader, or the nearest Frenchman.
   function faceNearest(b) {
@@ -149,7 +149,8 @@ export function makeStand(field) {
     if (pitch === null) {
       // No one there: shoot at the ground under the sight, as far as this draw carries.
       const look = st.pitch + swayPitch();
-      let far = look < -.007 ? BOW.eye / tan(-look) : 200;
+      let far = 10;
+      while (far < 200 && BOW.eye + far * tan(look) + GROUND.lift(st.z) > GROUND.lift(st.z - cos(yaw) * far)) far += 2;
       while (!land && far > 8) { land = solve(st.x, st.z, { x: st.x - sin(yaw) * far, z: st.z - cos(yaw) * far }, d); far *= .85; }
       pitch = land ? land.pitch : .1;
     }

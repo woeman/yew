@@ -214,3 +214,36 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 body.sight #top,body.sight #deploy{visibility:hidden}
 @media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}}
 @media (max-height:480px){#menu h1{font-size:54px}#menu .blurb{display:none}#menu .more{grid-template-columns:repeat(4,auto)}#road .tale{font-size:16px}}
+/* the other battles (modes.js) */
+#battles{overflow:auto;background:linear-gradient(#0c0812b0,#0c0812e6);display:block}
+.battle-list{width:min(92%,520px);margin:0 auto;padding:calc(var(--top) + 14px) 0 calc(var(--bottom) + 14px);display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:center}
+.battle-list h2{margin:0 0 4px;font-size:30px}
+.battle-card{display:grid;grid-template-columns:1fr auto;gap:1px 10px;text-align:left;padding:11px 14px 12px;letter-spacing:0;background:linear-gradient(#2a1c2be8,#150e1cf0);border:1px solid #cc995588}
+.battle-card .when{grid-column:1;font:italic 14px/1.2 Fell;color:#cdb79c;text-transform:none}
+.battle-card .note{grid-column:2;grid-row:1;font:italic 14px/1.2 Fell;color:var(--gold);text-transform:none;text-align:right}
+.battle-card b{grid-column:1/-1;font-size:21px;line-height:1.2;color:var(--paper)}
+.battle-card i{grid-column:1/-1;font:italic 16px/1.2 Fell;color:var(--gold);text-transform:none}
+.battle-card span{grid-column:1/-1;font:16px/1.28 Fell;color:#e6d3b8;text-transform:none;margin-top:3px}
+.score{text-align:center;font:italic 20px Fell;color:var(--gold)}.score b{display:block;font:600 60px/1 var(--display);color:var(--paper)}
+/* Agincourt from the French side (french.js) */
+body.french:not([data-screen=battle]) #stats,body.french #gold,body.french #stats span:first-child,body.french #cmd,body.french #tray,body.french #who,body.french #deploy,body.french #council,body.french #breath,body.french #leader-pin,body.french .flank,body.french #wave-bar{display:none!important}
+#host{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:620px;padding:8px 10px var(--bottom);pointer-events:auto;background:linear-gradient(#120c1800,#120c18d9 22%)}
+.host-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px}
+#host-hint{font:italic 16px/1.2 Fell;color:#e6d3b8;text-shadow:0 1px 3px #000}
+#rally{min-height:44px;padding:4px 14px;font-size:14px;letter-spacing:.03em;background:#33539ccc;border:1px solid #9db4ea}
+#hand{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
+#hand:empty{display:none}
+#hand button{flex:1 0 66px;max-width:120px;min-height:72px;padding:6px 3px;letter-spacing:0;text-align:center;background:linear-gradient(#1d2a4ee8,#101629f0);border:1px solid #7e9be077}
+#hand svg{width:22px;height:22px;display:block;margin:0 auto 2px;color:#c5d3fa;stroke-width:1.6}
+#hand b{display:block;font-size:11.5px;line-height:1.15;color:var(--paper)}
+#hand small{display:block;font:italic 13px/1.15 Fell;color:#c5d3fa;text-transform:none}
+#hand button.on{border-color:var(--gold);background:linear-gradient(#3b5296,#22305c);box-shadow:0 0 0 1px var(--gold)}
+#lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#lanes button{min-height:62px;padding:6px 8px 9px;letter-spacing:0;background:#140d1bd9;border:1px solid #cc995555;opacity:1;color:#d8c4aa}
+#lanes b{display:block;font-size:15px}
+#lanes small{display:block;font:italic 14px/1.2 Fell;text-transform:none;color:#d8c4aa}
+#lanes i{display:block;height:5px;margin-top:5px;background:#0009;box-shadow:0 0 0 1px #aa805277}
+#lanes u{display:block;height:100%;background:linear-gradient(90deg,#a23a45,#e08a72);transform-origin:0 50%;transition:transform .4s}
+#lanes button.gone small{color:var(--gold)}
+#host.aiming #lanes button:not(:disabled){border-color:var(--gold);background:linear-gradient(#51202c,#64212d);color:var(--paper)}
+@media (max-height:480px){#host{max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.host-top{grid-column:1/-1;min-height:30px}#hand button{min-height:58px}#hand svg{display:none}#lanes{align-self:center}}

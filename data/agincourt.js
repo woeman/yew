@@ -70,6 +70,8 @@ export const FRENCH = {
   banner:     { name: 'Banner lord', one: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 2.2, ransom: 150, rally: true },
   crossbow:   { name: 'Crossbowmen', one: 'Crossbowman', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .25, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 125, reload: 6, killChance: .03, shots: 6 } },
+  genoese:    { name: 'Genoese crossbowmen', one: 'Genoese crossbowman', mounted: false, armour: 'mail', wounds: 2, skill: .12, guard: .3, weight: 'light', walk: 1.9, ransom: 3,
+                shoot: { range: 120, reload: 7, killChance: .025, shots: 5 } },
   archer:     { name: 'French archers', one: 'French archer', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 145, reload: 7, killChance: .03, shots: 6 } },
   raider:     { name: 'Baggage raiders', one: 'Raider', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },

@@ -3,6 +3,7 @@
 import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=4';
 import { loadCrowd } from '../line.js?v=4';
+import { RIDGE, ridgeScenery } from './crecy.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot } = Math;
 const frac = x => x - floor(x);
@@ -10,6 +11,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // Colours are linear light. `horizon` is also the colour of the mist.
 export const LOOKS = {
+  ridge: RIDGE,
   agincourt: { horizon: [.235, .091, .168], fog: [140, 600], rain: 644, grass: 0, trees: 520, farTrees: 260 },
   siege: { sky: { low: [.86, .5, .24], high: [.17, .17, .26], dark: [.10, .08, .10], horizon: [.42, .29, .21], glow: [.7, .38, .14] },
     horizon: [.40, .28, .21], fog: [150, 620], rain: 0, grass: .72, meadow: [.21, .17, .07], trees: 0, farTrees: 0,
@@ -279,13 +281,14 @@ function makeTufts(scene, b, look, r, bank) {
   grass.draw(scene, 'Long grass', new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 }
 
-export async function makeScenery(scene, b, look, r, bank, fx, clock) {
+export async function makeScenery(scene, b, look, r, bank, fx, clock, lights) {
   if (look.grass) makeTufts(scene, b, look, r, bank);
   if (look.name === 'siege') {
     makeWater(scene, look, clock, -340, -b.field.halfWidth(0) - 1, -240, 130, -.35);
     makeWater(scene, look, clock, b.field.halfWidth(0) + 22, 340, -240, 130, -.35);
     return siege(scene, b, r, bank, fx);
   }
+  if (look.name === 'ridge') return ridgeScenery(scene, b, r, bank, fx, lights);
   if (look.name === 'fields') return fields(scene, b, r, bank);
   if (look.name === 'river') return river(scene, b, r, bank, fx, look, clock);
   return { tick() {} };

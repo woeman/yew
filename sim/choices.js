@@ -6,9 +6,12 @@ import { stakesPlanted, spawnRising } from './battle.js';
 
 const { min, max, round, floor, hypot } = Math;
 
+// Newer battles carry their own decisions in their data (data/crecy.js).
+const choicesOf = b => b.data.choices || CHOICES[b.data.id] || {};
+
 // The decision that waits before the next wave, if there is one and it has not been made.
 export function decisionFor(b) {
-  const d = CHOICES[b.data.id]?.[b.wave + 1];
+  const d = choicesOf(b)[b.wave + 1];
   if (!d || b.phase === 'over' || b.chosen?.[d.key] !== undefined) return null;
   return d.needs && !(b[d.needs] > 0) ? null : d;
 }
@@ -27,11 +30,17 @@ export function decide(b, d, i) {
     b.gold = max(0, b.gold - n * w.crowns);
   }
   if (w.guard) setGuard(b, w.guard);
+  for (const unit in w.pool || {}) b.pool[unit] += w.pool[unit];
+  if (w.gain) b.gold += w.gain;
+  if (w.arrows && b.carts[0]) b.carts[0].arrows += w.arrows;
+  if (w.tire) for (const c of b.companies) if (c.unit === 'archers') c.stamina *= w.tire;
+  if (w.heart) for (const c of b.companies) c.nerve = w.heart;
+  if (w.household) for (const c of b.companies) if (c.household) { c.men = min(c.men, w.household); }
   b.events.push({ type: 'decided', key: d.key, option: i });
   return true;
 }
 // Everything decided so far, in the words of the roll, beside what Henry did.
-export const decisions = b => Object.values(CHOICES[b.data.id] || {}).filter(d => b.chosen?.[d.key] !== undefined)
+export const decisions = b => Object.values(choicesOf(b)).filter(d => b.chosen?.[d.key] !== undefined)
   .map(d => ({ key: d.key, yours: d.options[b.chosen[d.key]].roll, same: !!d.options[b.chosen[d.key]].henry, henry: d.henry }));
 
 // The whole line pulls up its stakes and walks forward, then plants them again where it stops.

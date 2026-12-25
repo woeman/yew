@@ -10,6 +10,9 @@ import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
 import { makeFx } from './fx.js';
 import { lookOf, makeScenery, RIVER } from './scenery.js';
+import { bend, lift, setHill, slope } from './ridge.js';
+import { GROUND } from '../fps/ballistics.js';
+import { ancientArms } from './arms.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
 const sat = x => max(0, min(1, x));
@@ -38,7 +41,7 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
     if (look.name !== 'agincourt') return e * (.6 + 4.5 * hill);
     return e * (1.2 + 7 * hill) + .25 * sat(z / behind) * 2;
   }
-  const W = f.half + 60, z0 = -depth - 90, z1 = behind + 60;
+  const W = f.half + 60 + (look.wide || 0), z0 = -depth - 90, z1 = behind + 60;
   const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [], path = [];
   for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) {
     // The outermost columns reach far into the woods, so a wide screen never sees past the edge.
@@ -79,15 +82,15 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
   const mat = new T.ShaderMaterial({
     uniforms: { t: clock, clay: { value: soil }, ruts: { value: bump }, fogTint: { value: scene.fog.color }, churn: { value: wetTex },
       fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
-      grass: { value: look.grass }, meadow: { value: new T.Vector3(...(look.meadow || [0, 0, 0])) } },
+      day: { value: 1 }, brown: { value: look.brown || 0 }, grass: { value: look.grass }, meadow: { value: new T.Vector3(...(look.meadow || [0, 0, 0])) } },
     vertexShader: `
       attribute vec3 dye; attribute vec2 mudUv; attribute float path; varying float trod;
-      varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      void main(){ xyz=position; N=normal; coord=uv; pigment=dye; mc=mudUv; trod=path;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      varying vec3 xyz,N,pigment; varying vec2 coord,mc;${bend()}
+      void main(){ xyz=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; coord=uv; pigment=dye; mc=mudUv; trod=path;
+        gl_Position=projectionMatrix*viewMatrix*vec4(xyz,1.); }`,
     fragmentShader: `
       varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint,meadow; uniform float t,fogNear,fogFar,grass; varying float trod;
+      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint,meadow; uniform float day,brown,t,fogNear,fogFar,grass; varying float trod;
       void main(){
         vec3 top=texture2D(clay,coord).rgb;
         vec3 wash=texture2D(clay,mat2(.38,-.21,.19,.36)*coord).rgb;
@@ -100,6 +103,7 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
         float wet=max(smoothstep(.30,.72,flood),churned);
         vec3 soil=mix(top,wash,.26)*vec3(.93,.98,1.15)*(.54+.78*pigment.r)*(1.-.38*wet);
         soil*=1.-.32*churned;
+        soil=mix(soil,dot(soil,vec3(.5,.4,.1))*vec3(1.12,.98,.72),brown);      // chalk country, not red clay
         // Meadow and stubble, worn to earth where feet and hooves have gone.
         float green=grass*(1.-smoothstep(.3,.8,trod+.35*(top.r*2.-1.)))*(1.-.75*churned);
         float blade=texture2D(clay,coord*mat2(3.1,1.2,-1.4,2.9)).g, tuft=texture2D(ruts,coord*.31).r;
@@ -121,6 +125,7 @@ function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
         colour*=.56+.44*pigment.b;
         // From high above, the field is lifted out of the dusk so men stand out against it.
         colour*=1.+.45*smoothstep(10.,50.,cameraPosition.y);
+        colour*=mix(vec3(.2,.27,.44),vec3(1.),day);      // night takes the light and leaves it blue
         float mist=smoothstep(fogNear,fogFar,distance(cameraPosition,xyz));
         gl_FragColor=vec4(mix(colour,fogTint,mist),1.);
         #include <tonemapping_fragment>
@@ -189,6 +194,25 @@ function makeStakes(scene, max, prop) {
   };
 }
 
+// The small pits dug on the slope at Crécy: a dark hole with the spoil thrown up on the uphill side.
+function makePits(scene, max) {
+  const hole = new T.InstancedMesh(new T.CircleGeometry(.62, 9).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0x0d0806 }), max);
+  const heap = new T.InstancedMesh(new T.ConeGeometry(.62, .3, 7).scale(1.25, 1, .6), new T.MeshLambertMaterial({ color: 0x5a4029, flatShading: true }), max);
+  hole.name = 'Pits'; hole.frustumCulled = heap.frustumCulled = false; hole.renderOrder = 1; scene.add(hole, heap);
+  const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+  return function update(pits) {
+    let k = 0;
+    for (const o of pits) {
+      if (k >= max) break;
+      const w = (.85 + .3 * hash(o.id, 1)) * (o.alive ? 1 : .55);
+      q.setFromAxisAngle(up, hash(o.id, 2) * 6);
+      hole.setMatrixAt(k, m.compose(p.set(o.x, .07, o.z), q, s.set(w, 1, w)));
+      heap.setMatrixAt(k++, m.compose(p.set(o.x + .1, .1, o.z + .85), q.setFromAxisAngle(up, (hash(o.id, 3) - .5) * .8), s.set(w, 1, w)));
+    }
+    hole.count = heap.count = k; hole.instanceMatrix.needsUpdate = heap.instanceMatrix.needsUpdate = true;
+  };
+}
+
 function bannerTexture(colours, cross) {
   const c = document.createElement('canvas');
   c.width = 64; c.height = 96;
@@ -241,7 +265,7 @@ function makeBanners(scene, arms = {}, agincourt = true) {
       s.visible = true;
       s.material = g.wave === VANGUARD ? albret : french;
       const w = size * .8, h = w / s.material.userData.aspect;
-      s.position.set(x / n, 4 + h * .9, z / n);
+      s.position.set(x / n, 4 + h * .9 + lift(z / n), z / n);
       s.scale.set(w, h, 1);
     }
     for (let i = k; i < pool.length; i++) pool[i].visible = false;
@@ -255,6 +279,7 @@ function makeBanners(scene, arms = {}, agincourt = true) {
 
 // ---------------------------------------------------------------- the scene
 export async function makeBattlefield(canvas, b) {
+  setHill(b.data.hill); GROUND.lift = lift;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
@@ -286,10 +311,11 @@ export async function makeBattlefield(canvas, b) {
   const rain = storm(scene, glow, sampler(1326), look.rain);
   const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump, look, Object.values(b.routes));
   makeWoods(scene, b.field, terrain.bank, sampler(1415), look);
-  const stakes = makeStakes(scene, 400, await loadProp('Stake'));
+  const stakes = b.data.pits ? makePits(scene, 500) : makeStakes(scene, 400, await loadProp('Stake'));
   const heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
   const [france, albret, royalArms] = await Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
-  const banners = makeBanners(scene, { france, albret, royal: royalArms }, look.name === 'agincourt');
+  const arms = b.data.arms === 'ancient' ? ancientArms(france, royalArms) : { france, albret, royal: royalArms };
+  const banners = makeBanners(scene, arms, look.name === 'agincourt');
 
   // Men and horses.
   // Billman and Knight are Meshy community models (CC0) fitted to the Arrowstorm skeleton, so
@@ -330,7 +356,7 @@ export async function makeBattlefield(canvas, b) {
     let m = pool.get(id);
     if (m) return m;
     if (spare.length) m = spare.pop();
-    else if (made < MAXH) { m = mounts(made++); scene.add(m.root); }
+    else if (made < MAXH) { m = mounts(made++); scene.add(m.root); if (b.data.hill) m.root.traverse(o => { o.frustumCulled = false; }); }
     else {
       // Out of horses: recycle the oldest corpse.
       for (const [k, v] of pool) if (v.dead) { pool.delete(k); m = v; break; }
@@ -341,7 +367,7 @@ export async function makeBattlefield(canvas, b) {
     return m;
   }
   const fx = makeFx(scene, renderer);
-  const place3d = await makeScenery(scene, b, look, sampler(1066), terrain.bank, fx, clock);
+  const place3d = await makeScenery(scene, b, look, sampler(1066), terrain.bank, fx, clock, { hemi, sun: corona, fill, ground: terrain.mat });
   const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {});
   const deadMen = [];       // [x, z, yaw, french, seconds since he fell]
   // The sim steps 20 times a second. Men and horses are drawn part-way between their last two
@@ -526,7 +552,7 @@ export async function makeBattlefield(canvas, b) {
   const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3(), ndc = new T.Vector2();
   function clampView(v) {
     v.x = max(-90, min(90, v.x)); v.z = max(-b.field.def.depth - 30, min(60, v.z));
-    v.dist = max(22, min(320, v.dist)); v.yaw = max(-.55, min(.55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
+    v.dist = max(22, min(320, v.dist)); v.yaw = max((v.base || 0) - .55, min((v.base || 0) + .55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
   }
   let fpOn = false, swoop = 0, swoopFor = 1, shakeT = 0;
   const fromP = new T.Vector3(), fromQ = new T.Quaternion(), toP = new T.Vector3(), toQ = new T.Quaternion();
@@ -554,7 +580,7 @@ export async function makeBattlefield(canvas, b) {
     lens(fov, camera.position.y < 12 ? .03 : .5, 1600);
     camera.updateMatrixWorld();
     // 1 at a man's height, up to about half as large again from high over the field.
-    big = api.fp ? 1 : 1 + .5 * sat((camera.position.y - 6) / 45);
+    big = api.fp ? 1 : 1 + .5 * sat((camera.position.y - lift(camera.position.z) - 6) / 45);
   }
   function placeCamera(dt) {
     const fp = api.fp, shot = api.shot;
@@ -563,8 +589,8 @@ export async function makeBattlefield(canvas, b) {
       const s = fp || shot;
       if (!!fp !== fpOn && fp) fly(.65);
       fpOn = !!fp;
-      camera.position.set(s.x, s.y, s.z);
-      camera.rotation.set(s.pitch, s.yaw, s.roll || 0, 'YXZ');
+      camera.position.set(s.x, s.y + lift(s.z), s.z);
+      camera.rotation.set(s.pitch + (fp ? (s.snap ? slope(s.z) : 0) : slope(s.z) * cos(s.yaw)), s.yaw, s.roll || 0, 'YXZ');
       finish(dt, s.fov);
       return;
     }
@@ -573,15 +599,15 @@ export async function makeBattlefield(canvas, b) {
     const k = 1 - exp(-dt * 10);
     for (const key of ['x', 'z', 'yaw', 'pitch', 'dist']) view[key] += (goal[key] - view[key]) * k;
     const h = sin(view.pitch) * view.dist, back = cos(view.pitch) * view.dist;
-    camera.position.set(view.x + sin(view.yaw) * back, h, view.z + cos(view.yaw) * back);
-    camera.lookAt(view.x, 0, view.z);
+    camera.position.set(view.x + sin(view.yaw) * back, h + lift(view.z), view.z + cos(view.yaw) * back);
+    camera.lookAt(view.x, lift(view.z), view.z);
     finish(dt, tdFov());
   }
   const tdFov = () => (camera.aspect < .9 ? 55 : 42);
   // Where a point in the world falls on the page, for labels. Null when it is behind the eye.
   const proj = new T.Vector3();
   function screen(x, y, z) {
-    proj.set(x, y, z).project(camera);
+    proj.set(x, y + lift(z), z).project(camera);
     if (proj.z > 1) return null;
     return { x: (proj.x + 1) / 2 * canvas.clientWidth, y: (1 - proj.y) / 2 * canvas.clientHeight };
   }
@@ -589,7 +615,11 @@ export async function makeBattlefield(canvas, b) {
     const r = canvas.getBoundingClientRect();
     ndc.set((px - r.left) / r.width * 2 - 1, -((py - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null;
+    plane.constant = 0;
+    let on = ray.ray.intersectPlane(plane, hit);
+    // On a slope, step to where the ray meets the ground at that height.
+    if (b.data.hill) for (let i = 0; on && i < 8; i++) { plane.constant = -lift(hit.z); on = ray.ray.intersectPlane(plane, hit); }
+    return on ? { x: hit.x, z: hit.z } : null;
   }
   // The beaten zone preview, painted on the ground.
   const ring = new T.Mesh(new T.RingGeometry(.92, 1, 48).rotateX(-PI / 2),
