@@ -61,18 +61,18 @@ export const MORALE = {
 
 // French soldiers. armour: what an arrow meets. guard: how much melee damage armour stops.
 export const FRENCH = {
-  mountedMaa: { name: 'Mounted men-at-arms', mounted: true, armour: 'plate', barding: 'front', wounds: 3, skill: .2, guard: .7, weight: 'plate', ransom: 40, gallop: 12 },
-  varlet:     { name: 'Varlets and squires', mounted: true, armour: 'jack', barding: 'none', wounds: 2, skill: .12, guard: .2, weight: 'light', ransom: 5, gallop: 11 },
-  footMaa:    { name: 'Dismounted men-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 2.2, ransom: 30 },
-  banner:     { name: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 2.2, ransom: 150, rally: true },
-  crossbow:   { name: 'Crossbowmen', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .25, weight: 'light', walk: 1.8, ransom: 2,
+  mountedMaa: { name: 'Mounted men-at-arms', one: 'Mounted man-at-arms', mounted: true, armour: 'plate', barding: 'front', wounds: 3, skill: .2, guard: .7, weight: 'plate', ransom: 40, gallop: 12 },
+  varlet:     { name: 'Varlets and squires', one: 'Squire', mounted: true, armour: 'jack', barding: 'none', wounds: 2, skill: .12, guard: .2, weight: 'light', ransom: 5, gallop: 11 },
+  footMaa:    { name: 'Dismounted men-at-arms', one: 'Man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 2.2, ransom: 30 },
+  banner:     { name: 'Banner lord', one: 'Banner lord', mounted: false, armour: 'plate', wounds: 4, skill: .25, guard: .75, weight: 'plate', walk: 2.2, ransom: 150, rally: true },
+  crossbow:   { name: 'Crossbowmen', one: 'Crossbowman', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .25, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 125, reload: 6, killChance: .03, shots: 6 } },
-  archer:     { name: 'French archers', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
+  archer:     { name: 'French archers', one: 'French archer', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 145, reload: 7, killChance: .03, shots: 6 } },
-  raider:     { name: 'Baggage raiders', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
-  thrown:     { name: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
-  coutilier:  { name: 'Coutiliers', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
-  pavisier:   { name: 'Pavise-bearers', mounted: false, armour: 'jack', pavise: .25, wounds: 2, skill: .12, guard: .35, weight: 'light', walk: 1.5, ransom: 6 },
+  raider:     { name: 'Baggage raiders', one: 'Raider', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
+  thrown:     { name: 'Unhorsed man-at-arms', one: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
+  coutilier:  { name: 'Coutiliers', one: 'Coutilier', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
+  pavisier:   { name: 'Pavise-bearers', one: 'Pavise-bearer', mounted: false, armour: 'jack', pavise: .25, wounds: 2, skill: .12, guard: .35, weight: 'light', walk: 1.5, ransom: 6 },
 };
 
 // Ranks an archer company can buy between waves. Rank 3 is a choice of two.
@@ -84,6 +84,14 @@ export const RANKS = {
              blurb: 'Heavy bows that punch through mail and poorer plate at close range.' },
   quick:   { name: 'Quick bowmen', cost: 120, from: 'yeoman', interval: .6, pen: 1.15, quiver: 72, skill: .25, range: 220,
              blurb: 'Loose nearly twice as fast. Best against horses and light foot.' },
+};
+
+// The men who lead each attack, marked for the player's own bow (sim/battle.js, callLeader).
+export const LEADERS = {
+  from: 165, tooClose: 28,     // marked between these distances from the line, in metres
+  extraWounds: 1, household: .15,   // his own wounds, and the share of volley arrows that get through to him
+  shock: .3, cohesion: .35,    // what his men lose when the player brings him down
+  bounty: 25, cheer: .06,      // crowns for him; heart your company takes from each man you bring down
 };
 
 // Crowns: ransom and plunder pay for the army between waves.
@@ -135,21 +143,27 @@ export const AGINCOURT = {
   // men in plate who enter further down have already spent stamina getting there (SOIL.slog).
   waves: [
     { name: 'The provocation', history: 'From the chronicles: for hours that morning neither army moved. Then Henry ordered the line forward into bowshot to provoke the French. The archers pulled up their stakes, walked forward, and drove them in again.', herald: 'Crossbowmen and archers come down the middle track to shoot at us, and lightly armed coutiliers with long knives run down both side tracks. Their arrows do little at long range, and neither do ours. Broadheads cut down men without armour.',
+      leaders: [{ type: 'crossbow', name: 'Captain of crossbows', why: 'Drop him and his men lose heart.' }],
       groups: [{ type: 'crossbow', count: 26, route: 'centre', from: 52, delay: 0 }, { type: 'archer', count: 20, route: 'centre', from: 52, delay: 5 },
                { type: 'coutilier', count: 22, route: 'left', from: 40, delay: 6 }, { type: 'coutilier', count: 22, route: 'right', from: 40, delay: 9 }] },
     { name: 'The wing charges', history: 'From the chronicles: on the march from Harfleur, Henry heard that the French meant to ride down his archers with horsemen. He ordered every archer to cut a stake about six feet long, sharpened at both ends.', herald: 'Mounted men-at-arms on both wings. They mean to ride down the archers. Trust the stakes.',
+      leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'mountedMaa', route: 'right', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
       groups: [{ type: 'mountedMaa', count: 22, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 22, route: 'right', delay: 3, aim: 'right' }] },
     { name: 'The vanguard on foot', history: 'From the chronicles: rain had fallen all night on newly sown ploughland. The French men-at-arms walked to the English line through mud their own horses had churned, and arrived exhausted.', herald: 'The vanguard comes on foot, in full plate, through the mud. Arrows will not stop them. Wear them out, then charge.',
+      leaders: [{ type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }, { type: 'banner', name: 'Banner lord', why: 'Another lord takes up the advance.' }],
       groups: [{ type: 'footMaa', count: 80, route: 'centre', from: 95, delay: 0, aim: 'centre' }, { type: 'banner', count: 3, delay: 0, attach: 0 },
                { type: 'coutilier', count: 22, route: 'right', from: 30, delay: 8 }] },
     { name: 'Riders behind the line', history: "From the chronicles: local lords, among them Isambard d'Azincourt, led a raid on the English baggage during the battle and carried off royal treasures.", herald: 'Horsemen on the left, and men-at-arms down the centre. Riders are reported behind us, near the baggage.',
+      leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }],
       groups: [{ type: 'mountedMaa', count: 18, route: 'left', delay: 0, aim: 'left' }, { type: 'footMaa', count: 62, route: 'centre', from: 124, delay: 5, aim: 'centre' },
                { type: 'banner', count: 2, delay: 5, attach: 0 }, { type: 'raider', count: 14, delay: 20, rear: true }] },
     { name: 'The main battle', history: 'From the chronicles: the field narrowed between the woods of Agincourt and Tramecourt. The French pressed in so tightly that many men in the press could hardly raise their weapons.', herald: 'The second division: men-at-arms on every track, then pavise-bearers carrying great shields with crossbowmen sheltering behind them. Shoot at the flanks of the pavises, or wait until they are close.',
+      leaders: [{ type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }, { type: 'banner', name: 'Banner lord', why: 'Another lord takes up the advance.' }],
       groups: [{ type: 'footMaa', count: 70, route: 'centre', from: 124, delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
                { type: 'footMaa', count: 25, route: 'left', from: 95, delay: 4 }, { type: 'footMaa', count: 25, route: 'right', from: 95, delay: 4 },
                { type: 'pavisier', count: 22, route: 'centre', from: 82, delay: 6 }, { type: 'crossbow', count: 28, route: 'centre', from: 82, delay: 10 }] },
     { name: 'The rearguard', history: 'From the chronicles: late in the day, fearing a fresh French attack while many prisoners were still on the field, Henry ordered the prisoners killed. Chroniclers on both sides recorded it.', herald: 'The last of the French: squires and servants on horseback, and every man who has rallied. Hold, and the day is ours.',
+      leaders: [{ type: 'varlet', name: 'Lead rider', why: 'Drop him and the riders scatter.' }, { type: 'banner', name: 'Banner lord', why: 'The last lord still leading men forward.' }],
       groups: [{ type: 'varlet', count: 28, route: 'left', delay: 0 }, { type: 'varlet', count: 28, route: 'right', delay: 2 },
                { type: 'footMaa', count: 55, route: 'centre', from: 124, delay: 4, aim: 'centre' }, { type: 'banner', count: 2, delay: 4, attach: 2 },
                { type: 'coutilier', count: 28, route: 'centre', from: 52, delay: 10 }] },

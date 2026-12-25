@@ -4,15 +4,17 @@
 import * as T from '../three.module.min.js';
 import { loadMounts } from '../mount.js?v=3';
 import { loadCrowd, loadProp } from '../line.js?v=4';
-import { makeSalvo } from '../salvo.js?v=3';
+import { makeSalvo } from '../salvo.js?v=4';
 import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=3';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
+import { makeFx } from './fx.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
 const sat = x => max(0, min(1, x));
 const smooth = x => x * x * (3 - 2 * x);
 const frac = x => x - floor(x);
+const NEAR = 18;      // men drawn in full detail when the camera is down among them
 const hash = (i, s) => frac(sin((i + 1) * 52.127 + s * 31.19) * 2381.07);
 
 // ---------------------------------------------------------------- terrain
@@ -27,7 +29,8 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
   const W = f.half + 60, z0 = -depth - 90, z1 = behind + 60;
   const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [];
   for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) {
-    const x = -W + 2 * W * j / nx, z = z0 + (z1 - z0) * i / nz;
+    // The outermost columns reach far into the woods, so a wide screen never sees past the edge.
+    const x = j === 0 ? -W - 220 : j === nx ? W + 220 : -W + 2 * W * j / nx, z = z0 + (z1 - z0) * i / nz;
     const clod = n(43 + x * .204, 36 - z * .131), gully = n(51 + x * .86, 22 - z * .56);
     const rut = sin(x * 9.7 + clod * 5.7 - z * .11), rise = bank(x, z);
     const wet = sat((.75 * gully + .33 * clod - .067 * rut - .194) * 1.46 - rise);
@@ -92,6 +95,8 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
         vec3 water=vec3(.06,.05,.07)+vec3(.09,.06,.08)*grazing*grazing+streak*vec3(.5,.2,.06);
         colour=mix(colour,water,.8*pool);
         colour*=.56+.44*pigment.b;
+        // From high above, the field is lifted out of the dusk so men stand out against it.
+        colour*=1.+.45*smoothstep(10.,50.,cameraPosition.y);
         float mist=smoothstep(fogNear,fogFar,distance(cameraPosition,xyz));
         gl_FragColor=vec4(mix(colour,fogTint,mist),1.);
         #include <tonemapping_fragment>
@@ -228,14 +233,14 @@ export async function makeBattlefield(canvas, b) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.3;
   const scene = new T.Scene();
-  scene.fog = new T.Fog(0x855572, 90, 520);
+  scene.fog = new T.Fog(0x855572, 140, 600);
   const camera = new T.PerspectiveCamera(45, 1, .5, 1600);
   scene.add(camera);
   const hemi = new T.HemisphereLight(0xd3c9e7, 0x74515c, 1.53);
   const corona = new T.DirectionalLight(0xffbf8f, 3.24); corona.position.set(-.25, .54, -1);
-  const fill = new T.DirectionalLight(0xeee6ff, 1.76); fill.position.set(.54, .52, 1);
+  const fill = new T.DirectionalLight(0xffeedd, 2.7); fill.position.set(.54, .52, 1);
   const glow = new T.PointLight(0xffb66b, 0, 2.5, 1.6);
   scene.add(hemi, corona, fill, glow);
   const loader = new T.TextureLoader();
@@ -259,7 +264,8 @@ export async function makeBattlefield(canvas, b) {
   // Men and horses.
   // Billman and Knight are Meshy community models (CC0) fitted to the Arrowstorm skeleton, so
   // they share its idle, walk and fighting clips.
-  const [archers, english, french, frenchLight, fallen, fallenEnglish, mounts] = await Promise.all([
+  // The last two are the same men in full detail, for the few who stand right before the camera.
+  const [archers, english, french, frenchLight, fallen, fallenEnglish, mounts, knightsNear, lightNear] = await Promise.all([
     loadCrowd('Longbow', true, 220),
     loadCrowd('Billman', false, 60, { palette: true, normal: true, tint: new T.Color(0xa89c8a) }),
     loadCrowd('Knight', false, 420, { palette: true, normal: true }),
@@ -267,8 +273,21 @@ export async function makeBattlefield(canvas, b) {
     loadCrowd('Knight', false, 300, { palette: true, normal: true, tint: new T.Color(0xb8b8b8) }),
     loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0) }),
     loadMounts(),
+    loadCrowd('Knight', false, NEAR, { near: true, normal: true }),
+    loadCrowd('Billman', false, NEAR, { near: true, normal: true, tint: new T.Color(0x8290b8) }),
   ]);
-  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
+  for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish, knightsNear, lightNear]) scene.add(c.mesh);
+  const nearest = new Set(), byDistance = [];
+  function pickNear(b) {
+    nearest.clear(); byDistance.length = 0;
+    if (camera.position.y > 12) return;
+    for (const a of b.agents) if (!a.mounted && isActive(a)) {
+      const d = hypot(a.x - camera.position.x, a.z - camera.position.z);
+      if (d < 26) byDistance.push([d, a]);
+    }
+    byDistance.sort((p, q) => p[0] - q[0]);
+    for (let i = 0; i < min(NEAR, byDistance.length); i++) nearest.add(byDistance[i][1]);
+  }
   const HEAVY = new Set(['footMaa', 'banner', 'thrown']);
   // Stand-in pavises: a painted board carried before each pavise-bearer.
   const paviseMat = new T.MeshLambertMaterial({ color: 0x3a4f86 });
@@ -291,8 +310,25 @@ export async function makeBattlefield(canvas, b) {
     pool.set(id, m);
     return m;
   }
+  const fx = makeFx(scene, renderer);
   const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {});
-  const deadMen = [];       // [x, z, yaw, french]
+  const deadMen = [];       // [x, z, yaw, french, seconds since he fell]
+  // The sim steps 20 times a second. Men and horses are drawn part-way between their last two
+  // places, so they glide, most of all beside a slowed arrow.
+  const at = { x: 0, z: 0 };
+  const between = a => {
+    const k = api.between;
+    at.x = a.px === undefined ? a.x : a.px + (a.x - a.px) * k; at.z = a.pz === undefined ? a.z : a.pz + (a.z - a.pz) * k;
+    return at;
+  };
+  const place = a => {
+    between(a);
+    let d = a.heading - (a.face ?? a.heading); d = atan2(sin(d), cos(d));
+    a.face = (a.face ?? a.heading) + d * api.turn;
+    return at;
+  };
+  // From high above, men and horses are drawn a little larger than life so the fight can be read on a phone.
+  let big = 1;
   const slots = [];
   const tmpA = [], tmpB = [];
   let lastWave = -1;
@@ -317,9 +353,28 @@ export async function makeBattlefield(canvas, b) {
         salvo.shower(tmpA, tmpB, f.t);
       } else if (e.type === 'englishDown') {
         const c = b.companies.find(k => k.id === e.company);
-        if (c) for (let i = 0; i < e.n; i++) deadMen.push([c.x + (Math.random() - .5) * c.front, c.z - Math.random() * 2, Math.random() * 6.3, 0]);
+        if (c) for (let i = 0; i < e.n; i++) { const x = c.x + (Math.random() - .5) * c.front, z = c.z - Math.random() * 2; deadMen.push([x, z, PI + Math.random() - .5, 0, 0]); fx.burst('mud', x, .3, z, 2, .7); }
       } else if (e.type === 'death') {
-        deadMen.push([e.x, e.z, Math.random() * 6.3, 1]);
+        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0]);
+        fx.burst('mud', e.x, .3, e.z, 4, .8);
+      } else if (e.type === 'land') {
+        const f = e.flight, d = max(1, f.range), ux = (f.x - f.sx) / d, uz = (f.z - f.sz) / d;
+        for (let i = min(12, floor(f.n * .4)); i > 0; i--) {
+          const ang = Math.random() * PI * 2, rr = Math.sqrt(Math.random()), al = cos(ang) * rr * f.a, ac = sin(ang) * rr * f.w;
+          const x = f.x + ux * al - uz * ac, z = f.z + uz * al + ux * ac;
+          fx.burst(b.field.inPool(x, z) ? 'water' : 'mud', x, .1, z, 2, .7);
+        }
+        if (e.hits) fx.burst('spark', f.x, 1.2, f.z, min(6, e.hits), 1);
+      } else if (e.type === 'impale') {
+        fx.burst('chip', e.x, 1, e.z, 12, 1.5); fx.burst('mud', e.x, .2, e.z, 14, 1.7); fx.burst('dust', e.x, .5, e.z, 5, 1.2);
+        api.shake = min(1, api.shake + .5);
+      } else if (e.type === 'horseDown') {
+        fx.burst('mud', e.x, .2, e.z, 12, 1.4); fx.burst('dust', e.x, .4, e.z, 4, 1);
+        api.shake = min(1, api.shake + .16);
+      } else if (e.type === 'contact') {
+        const a = b.agents.find(o => o.id === e.id);
+        if (a) { fx.burst('mud', a.x, .4, a.z, 12, 1.6); fx.burst('dust', a.x, .5, a.z, 5, 1.2); }
+        api.shake = min(1, api.shake + .4);
       } else if (e.type === 'wave' && e.wave !== lastWave) {
         lastWave = e.wave;
       }
@@ -341,7 +396,8 @@ export async function makeBattlefield(canvas, b) {
         const off = hash(id, 1);
         if (c.unit === 'archers') {
           if (ka >= archers.max) continue;
-          archers.place(ka, s.x, 0, s.z, c.face + PI + (off - .5) * .1, .96 + .08 * off);
+          archers.place(ka, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.96 + .08 * off) * big);
+          fx.shadow(s.x, s.z + .35 * big, .95 * big, 1.7 * big);
           if (shooting) {
             const ph = frac(t / (c.order === 'rapid' ? 4 : 6) + off);
             archers.animate(ka, floor(off * 5), t / 4 + off, 5 + floor(hash(id, 4) * 3), ph, 1);
@@ -349,7 +405,8 @@ export async function makeBattlefield(canvas, b) {
           ka++;
         } else {
           if (ke >= english.max) continue;
-          english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, .98 + .06 * off);
+          english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big);
+          fx.shadow(s.x, s.z + .35 * big, 1.05 * big, 1.8 * big);
           const fighting = c.engaged > 0;
           english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : 0, fighting ? 1 : 0);
           ke++;
@@ -360,7 +417,8 @@ export async function makeBattlefield(canvas, b) {
   }
 
   function drawFrench(b, t, dt) {
-    let kf = 0, kl = 0, kp = 0;
+    let kf = 0, kl = 0, kp = 0, nf = 0, nl = 0;
+    pickNear(b);
     const seen = new Set();
     for (const a of b.agents) {
       if (!isActive(a)) continue;
@@ -369,26 +427,36 @@ export async function makeBattlefield(canvas, b) {
         if (!m) continue;
         seen.add(a.id);
         m.dist += a.speed * dt;
-        m.root.position.set(a.x, 0, a.z);
-        m.root.rotation.y = a.heading;
-        m.pose(m.dist, t, a.speed, a.state === 'refuse' ? 1 : 0, 0);
+        const w = place(a), hurt = a.hit ? max(0, 1 - (b.t - a.hit) * 2.2) : 0;
+        m.root.position.set(w.x, 0, w.z);
+        m.root.rotation.y = a.face;
+        m.root.scale.setScalar(1 + (big - 1) * .8);
+        m.pose(m.dist, t, a.speed, max(a.state === 'refuse' ? 1 : 0, hurt), 0);
+        fx.shadow(w.x, w.z + .3, 1.5 * big, 3.4 * big, a.face);
+        // Hooves throw up the wet plough.
+        if (a.speed > 5 && Math.random() < dt * a.speed * .55) fx.burst(Math.random() < .3 ? 'dust' : 'mud', w.x - sin(a.face) * 1.1, .1, w.z - cos(a.face) * 1.1, 2, .9);
         continue;
       }
-      const heavy = HEAVY.has(a.type), crowd = heavy ? french : frenchLight, k = heavy ? kf : kl;
+      const heavy = HEAVY.has(a.type), close = nearest.has(a);
+      const crowd = close ? (heavy ? knightsNear : lightNear) : heavy ? french : frenchLight, k = close ? (heavy ? nf : nl) : heavy ? kf : kl;
       if (k >= crowd.max) continue;
       const off = hash(a.id, 1);
-      const yaw = a.state === 'melee' ? 0 : a.heading;
-      crowd.place(k, a.x, 0, a.z, yaw, .97 + .07 * off, a.state === 'down' ? .9 : 0);
+      const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
+      // A man thrown or beaten down rises again as he finds his feet.
+      a.lie = (a.lie || 0) + ((a.state === 'down' ? .9 : 0) - (a.lie || 0)) * api.turn;
+      const flinch = a.hit ? max(0, .3 - (b.t - a.hit)) * .6 : 0;
+      crowd.place(k, w.x, 0, w.z, yaw, (.97 + .07 * off) * big, a.lie + flinch);
+      fx.shadow(w.x, w.z + .35 * big, 1.05 * big, 1.8 * big);
       if (a.state === 'melee') crowd.animate(k, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
       else if (a.speed > .3) crowd.animate(k, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
       else crowd.animate(k, floor(off * 5), t / 4 + off, 5, 0, 0);
       if (a.type === 'pavisier' && kp < 200 && a.state !== 'rout') {
         const h = a.heading;
-        pavises.setMatrixAt(kp++, pm.compose(pPos.set(a.x + sin(h) * .55, 0, a.z + cos(h) * .55), pq.setFromAxisAngle(pUp, h), pOne));
+        pavises.setMatrixAt(kp++, pm.compose(pPos.set(w.x + sin(h) * .55 * big, 0, w.z + cos(h) * .55 * big), pq.setFromAxisAngle(pUp, h), pOne.setScalar(big)));
       }
-      if (heavy) kf++; else kl++;
+      if (close) { if (heavy) nf++; else nl++; } else if (heavy) kf++; else kl++;
     }
-    french.commit(kf); frenchLight.commit(kl);
+    french.commit(kf); frenchLight.commit(kl); knightsNear.commit(nf); lightNear.commit(nl);
     pavises.count = kp; pavises.instanceMatrix.needsUpdate = true;
     // Horses that fell stay where they fell.
     for (const c of b.corpses) {
@@ -397,18 +465,22 @@ export async function makeBattlefield(canvas, b) {
       if (!m) continue;
       seen.add(c.id);
       if (!m.dead) { m.dead = .001; m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.heading; }
+      m.root.scale.setScalar(1 + (big - 1) * .8);
       m.dead = min(1.3, m.dead + dt);
       m.pose(m.dist, t, 0, 0, min(1, m.dead / 1.3));
     }
     for (const [id, m] of pool) if (!seen.has(id)) { m.root.visible = false; pool.delete(id); spare.push(m); }
   }
 
-  function drawDead() {
+  function drawDead(dt) {
     let k = 0, ke = 0;
-    for (const [x, z, yaw, fr] of deadMen) {
+    for (const man of deadMen) {
+      const [x, z, yaw, fr] = man;
+      man[4] += dt;
+      const fell = min(1, man[4] / .5);
       const crowd = fr ? fallen : fallenEnglish, i = fr ? k : ke;
       if (i >= crowd.max) continue;
-      crowd.place(i, x, .05, z, yaw, 1, 1);
+      crowd.place(i, x, .05, z, yaw, big, fell * fell);
       crowd.animate(i, 0, 0, 5, 0, 0);
       if (fr) k++; else ke++;
     }
@@ -423,26 +495,62 @@ export async function makeBattlefield(canvas, b) {
     v.x = max(-90, min(90, v.x)); v.z = max(-b.field.def.depth - 30, min(60, v.z));
     v.dist = max(22, min(320, v.dist)); v.yaw = max(-.55, min(.55, v.yaw)); v.pitch = max(.5, min(1.35, v.pitch));
   }
-  let fpOn = false;
+  let fpOn = false, swoop = 0, swoopFor = 1, shakeT = 0;
+  const fromP = new T.Vector3(), fromQ = new T.Quaternion(), toP = new T.Vector3(), toQ = new T.Quaternion();
+  let fromFov = 45;
+  // Every change of viewpoint is flown, not cut: down into the archer's eyes, up again, along the French line.
+  function fly(sec) { fromP.copy(camera.position); fromQ.copy(camera.quaternion); fromFov = camera.fov; swoop = swoopFor = sec; }
+  function lens(fov, near, far) {
+    if (abs(camera.fov - fov) < .02 && camera.near === near) return;
+    camera.fov = fov; camera.near = near; camera.far = far; camera.updateProjectionMatrix();
+  }
+  function finish(dt, fov) {
+    if (swoop > 0) {
+      swoop = max(0, swoop - dt);
+      const u = smooth(1 - swoop / swoopFor);
+      toP.copy(camera.position); toQ.copy(camera.quaternion);
+      camera.position.lerpVectors(fromP, toP, u); camera.quaternion.slerpQuaternions(fromQ, toQ, u);
+      fov = fromFov + (fov - fromFov) * u;
+      api.settled = swoop < .12;
+    } else api.settled = true;
+    if (api.shake > .003) {
+      shakeT += dt; api.shake *= exp(-dt * 6);
+      const k = api.shake * .012;
+      camera.rotateX(sin(shakeT * 61) * k); camera.rotateY(sin(shakeT * 47 + 1) * k); camera.rotateZ(sin(shakeT * 39 + 2) * k * .8);
+    }
+    lens(fov, camera.position.y < 12 ? .03 : .5, 1600);
+    camera.updateMatrixWorld();
+    // 1 at a man's height, up to about half as large again from high over the field.
+    big = api.fp ? 1 : 1 + .5 * sat((camera.position.y - 6) / 45);
+  }
   function placeCamera(dt) {
-    const fp = api.fp;
-    if (fp) {
-      // First person: the eyes of one archer in the line.
-      camera.position.set(fp.x, fp.y, fp.z);
-      camera.rotation.set(fp.pitch, fp.yaw, 0, 'YXZ');
-      if (!fpOn || abs(camera.fov - fp.fov) > .05) { camera.fov = fp.fov; camera.near = .03; camera.far = 900; camera.updateProjectionMatrix(); }
-      fpOn = true;
-      camera.updateMatrixWorld();
+    const fp = api.fp, shot = api.shot;
+    if (fp || shot) {
+      // First person, or a set shot such as the opening of a wave.
+      const s = fp || shot;
+      if (!!fp !== fpOn && fp) fly(.65);
+      fpOn = !!fp;
+      camera.position.set(s.x, s.y, s.z);
+      camera.rotation.set(s.pitch, s.yaw, s.roll || 0, 'YXZ');
+      finish(dt, s.fov);
       return;
     }
-    if (fpOn) { fpOn = false; camera.near = .5; camera.far = 1600; size(); }
+    if (fpOn) { fpOn = false; fly(.65); }
     clampView(goal);
     const k = 1 - exp(-dt * 10);
     for (const key of ['x', 'z', 'yaw', 'pitch', 'dist']) view[key] += (goal[key] - view[key]) * k;
     const h = sin(view.pitch) * view.dist, back = cos(view.pitch) * view.dist;
     camera.position.set(view.x + sin(view.yaw) * back, h, view.z + cos(view.yaw) * back);
     camera.lookAt(view.x, 0, view.z);
-    camera.updateMatrixWorld();
+    finish(dt, tdFov());
+  }
+  const tdFov = () => (camera.aspect < .9 ? 55 : 42);
+  // Where a point in the world falls on the page, for labels. Null when it is behind the eye.
+  const proj = new T.Vector3();
+  function screen(x, y, z) {
+    proj.set(x, y, z).project(camera);
+    if (proj.z > 1) return null;
+    return { x: (proj.x + 1) / 2 * canvas.clientWidth, y: (1 - proj.y) / 2 * canvas.clientHeight };
   }
   function ground(px, py) {
     const r = canvas.getBoundingClientRect();
@@ -556,29 +664,34 @@ export async function makeBattlefield(canvas, b) {
     renderer.setPixelRatio(min(devicePixelRatio || 1, 1.75, Math.sqrt(2600000 / (w * h))));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w / h < .9 ? 55 : 42;
+    if (!api.fp) camera.fov = w / h < .9 ? 55 : 42;
     camera.updateProjectionMatrix();
   }
-  size();
   let mudT = 0;
-  function render(b, dt, t) {
+  function render(b, dt, t, real = dt) {
+    api.turn = 1 - exp(-real * 9);
     clock.value = t;
     readEvents(b);
+    salvo.fat = api.fp ? .8 : 1.9;
     salvo.tick(dt, []);
     drawEnglish(b, t);
     drawFrench(b, t, dt);
-    drawDead();
+    drawDead(dt);
+    fx.commitShadows(); fx.tick(dt);
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
     if (api.beforeCamera) api.beforeCamera();
-    placeCamera(dt);
+    placeCamera(real);
     banners(b, camera);
     rain.tick(t, dt, camera);
     mudT -= dt;
     if (mudT <= 0) { terrain.upload(); mudT = .5; }
     renderer.render(scene, camera);
   }
-  const api = { renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fp: null, hideSlot: null, beforeCamera: null };
+  // between: how far the drawing stands between the sim's last two steps. shot: a set camera, or null.
+  const api = { renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fx, screen, fly, at: between,
+    fp: null, shot: null, hideSlot: null, beforeCamera: null, between: 1, turn: 1, shake: 0, settled: true };
+  size();
   return api;
 }

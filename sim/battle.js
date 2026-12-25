@@ -1,7 +1,7 @@
 // Yew • battle simulation. Plain JavaScript with no drawing: the 3D renderer,
 // the first-person bow and the tests all read the same state object.
 // Units are metres and seconds. The English line stands near z = 0, facing -z.
-import { ARROWHEADS, ARCHERY, SOIL, CAVALRY, MELEE, MORALE, FRENCH, ENGLISH, RANKS, ECONOMY } from '../data/agincourt.js';
+import { ARROWHEADS, ARCHERY, SOIL, CAVALRY, MELEE, MORALE, FRENCH, ENGLISH, RANKS, ECONOMY, LEADERS } from '../data/agincourt.js';
 
 const { abs, sqrt, min, max, floor, ceil, hypot, atan2, sin, cos, exp, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -53,7 +53,7 @@ function makeRoute(def) {
     }
     return { s: bs, d: bd };
   };
-  return { ...def, pts, seg, total, at, project, half: def.width / 2, end: pts[pts.length - 1] };
+  return { ...def, points: def.points, pts, seg, total, at, project, half: def.width / 2, end: pts[pts.length - 1] };
 }
 
 function makeField(def, r, routes = []) {
@@ -446,6 +446,38 @@ export function volleyAt(b, x, z) {
   return total;
 }
 
+// Where a volley would do most good now: the leading French of the kind asked for, led by the
+// arrows' flight. One tap on a phone, so the player need not chase horsemen with a thumb.
+export function volleyTarget(b, want = () => true) {
+  let lead = null;
+  for (const a of b.agents) {
+    if (!isActive(a) || a.state === 'rout' || a.state === 'down' || a.z < -190 || a.z > -20 || !want(a)) continue;
+    if (!lead || a.z > lead.z) lead = a;
+  }
+  if (!lead) return null;
+  // The middle of the men around the leader, not the leader alone.
+  let x = 0, z = 0, vx = 0, vz = 0, n = 0;
+  for (const a of b.agents) {
+    if (!isActive(a) || a.state === 'rout' || !want(a) || hypot(a.x - lead.x, a.z - lead.z) > 14) continue;
+    x += a.x; z += a.z; vx += a.vx; vz += a.vz; n++;
+  }
+  x /= n; z /= n; vx /= n; vz /= n;
+  const t = ARCHERY.flightTime(hypot(x, z));
+  return { x: x + vx * t, z: min(-8, z + vz * t), n };
+}
+export const volleyReady = b => b.companies.some(c => c.unit === 'archers' && c.state === 'line' && c.men > 0 && c.arrows > 0 && c.volleyCooldown <= 0);
+
+// One company looses together where its best archer has just shot.
+export function companyVolley(b, c, x, z) {
+  if (!c || c.unit !== 'archers' || c.state !== 'line' || c.volleyCooldown > 0 || c.arrows <= 0 || c.men <= 1) return 0;
+  const range = hypot(x - c.x, z - c.z);
+  if (range > maxRange(c)) return 0;
+  const n = min(c.men - 1, c.arrows);
+  loose(b, c, x, z, n, 'volley');
+  c.volleyCooldown = ARCHERY.volleyRecover;
+  return n;
+}
+
 // The archers drop their bows and go in with mallets and swords.
 export function meleeAvailable(b) {
   for (const g of b.groups) {
@@ -567,7 +599,9 @@ function land(b, f) {
     for (let i = 0; i < k && isActive(a); i++) {
       hits++;
       const onHorse = a.mounted && b.r() > ARCHERY.riderShare;
-      let pen = min(.95, penetration(f.head, a, f.range, f.sx, f.sz, onHorse) * (f.pen || 1));
+      // A marked leader is ringed by his household and hard to reach with a falling volley.
+      const kept = a === b.leader ? LEADERS.household : 1;
+      let pen = kept * min(.95, penetration(f.head, a, f.range, f.sx, f.sz, onHorse) * (f.pen || 1));
       // A pavise turns arrows that come from in front of the man carrying it.
       if (a.def.pavise && a.state !== 'rout') {
         const hx = sin(a.heading), hz = cos(a.heading), sx = f.sx - a.x, sz = f.sz - a.z, sd = hypot(sx, sz) || 1;
@@ -599,7 +633,7 @@ export function playerLoose(b, c) {
   b.stats.ownArrows = (b.stats.ownArrows || 0) + 1;
   return true;
 }
-export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2 } = {}) {
+export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2, perfect = false } = {}) {
   if (!isActive(a)) return 'miss';
   b.stats.hits++;
   const head = c ? c.arrowhead : 'bodkin', pen = c ? rankOf(c).pen : 1;
@@ -610,7 +644,7 @@ export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2 } = {}) 
     // Barding turns a glancing shot from the front, never a full draw.
     if (a.def.barding === 'front' && !full && b.r() > ARROWHEADS[head].horseFront * 1.6) result = 'glance';
     else {
-      a.horseWounds -= full ? 2 : 1; a.hit = b.t;
+      a.horseWounds -= perfect ? 4 : full ? 2 : 1; a.hit = b.t;
       if (a.horseWounds <= 0) { a.horseWounds = 1; woundHorse(b, a); result = a.state === 'bolt' ? 'bolt' : 'horse'; }
       else result = 'wound';
     }
@@ -624,6 +658,8 @@ export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2 } = {}) 
       const hx = sin(a.heading), hz = cos(a.heading), sx = c ? c.x - a.x : 0, sz = c ? c.z - a.z : 1, sd = hypot(sx, sz) || 1;
       if ((sx * hx + sz * hz) / sd > .5 && b.r() > .3) n = 0;
     }
+    // Loosed at the very top of the draw, the arrow flies clean and strikes with all the bow's weight.
+    if (perfect && !a.def.pavise) n = max(n, 2) + 2;
     if (!n) result = 'glance';
     else {
       for (let i = 0; i < n && isActive(a) && a.state !== 'dead'; i++) woundMan(b, a, 'arrow');
@@ -634,7 +670,58 @@ export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2 } = {}) 
   if (result !== 'glance') { b.stats.wounds++; b.stats.ownHits = (b.stats.ownHits || 0) + 1; }
   if (result === 'kill' || result === 'horse') b.stats.ownKills = (b.stats.ownKills || 0) + 1;
   b.events.push({ type: 'playerHit', id: a.id, result, x: a.x, z: a.z });
+  if (result === 'kill' || result === 'horse' || result === 'bolt') {
+    if (c) c.morale = min(1, c.morale + LEADERS.cheer);
+    if (a === b.leader) leaderDown(b, true);
+  }
   return result;
+}
+
+// ---------------------------------------------------------------- the men who lead each attack
+// Each wave has one or two leaders, listed in the data. When one comes into bowshot he is marked
+// for the player's own bow. Bring him down and the men he leads lose heart; miss the chance and
+// the attack comes on as it would have. Only the game calls these, so the sim runs the same without them.
+export function callLeader(b) {
+  if (b.phase !== 'battle' || b.leader) return null;
+  const list = b.data.waves[b.wave].leaders || [];
+  if (b.leaderWave !== b.wave) { b.leaderWave = b.wave; b.leaderNext = 0; }
+  const spec = list[b.leaderNext];
+  if (!spec) return null;
+  let best = null;
+  for (const a of b.agents) {
+    if (!isActive(a) || a.type !== spec.type || a.state !== 'advance' || a.group.wave !== b.wave) continue;
+    if (spec.route && a.group.route?.points !== b.data.routes[spec.route].points) continue;
+    if (a.z < -LEADERS.from || a.z > -LEADERS.tooClose) continue;
+    if (!best || a.z > best.z) best = a;
+  }
+  if (!best) return null;
+  b.leaderNext++;
+  b.leader = best; best.leader = spec;
+  // Better horsed than the men behind him, but one perfect arrow is still enough.
+  if (best.mounted) { best.horseWounds += LEADERS.extraWounds; best.wounds += LEADERS.extraWounds; }
+  b.events.push({ type: 'leader', id: best.id, name: spec.name });
+  return best;
+}
+// Has the marked man fallen to someone else, reached the line, or turned back?
+export function watchLeader(b) {
+  const a = b.leader;
+  if (!a) return;
+  if (!isActive(a) || a.type === 'thrown' || a.state === 'bolt') leaderDown(b, false);
+  else if (a.state === 'rout' || a.state === 'melee' || a.state === 'refuse' || b.phase !== 'battle') {
+    b.events.push({ type: 'leaderGone', id: a.id, name: a.leader.name, reached: a.state === 'melee' });
+    b.leader = null;
+  }
+}
+function leaderDown(b, own) {
+  const a = b.leader, g = a.group;
+  b.leader = null;
+  if (own) {
+    earn(b, LEADERS.bounty);
+    b.stats.leaders = (b.stats.leaders || 0) + 1;
+    for (const o of g.agents) if (isActive(o) && o !== a) { o.morale -= LEADERS.shock; o.supp = min(2, o.supp + .5); }
+    g.cohesion = max(0, g.cohesion - LEADERS.cohesion);
+  }
+  b.events.push({ type: 'leaderDown', id: a.id, name: a.leader.name, own, x: a.x, z: a.z, crowns: own ? LEADERS.bounty : 0 });
 }
 
 function woundHorse(b, a) {
@@ -681,7 +768,7 @@ function killMan(b, a, cause) {
   earn(b, max(ECONOMY.minKill, a.def.ransom * ECONOMY.perKill));
   b.corpses.push({ id: -a.id, x: a.x, z: a.z, heading: a.heading, kind: 'man', cause });
   bodyHeap(b, a.x, a.z);
-  b.events.push({ type: 'death', id: a.id, x: a.x, z: a.z, cause });
+  b.events.push({ type: 'death', id: a.id, x: a.x, z: a.z, heading: a.heading, plate: a.def.armour === 'plate', cause });
   shock(b, a.x, a.z, MORALE.deathRadius, MORALE.deathShock);
 }
 
@@ -1184,7 +1271,7 @@ function recover(b) {
     if (c.men <= 0) continue;
     if (c.state === 'melee') { c.state = 'line'; c.meleeTarget = null; }
     if (c.state === 'broken' && c.men > 0) c.state = 'line';
-    c.x = c.homeX; c.z = c.homeZ;
+    c.x = c.homeX; c.z = c.homeZ; c.face = c.homeFace ?? c.face;
     c.morale = max(c.morale, .8); c.stamina = ARCHERY.stamina.max; c.volleyCooldown = 0;
     c.paged = false;
     if (c.unit !== 'archers') continue;

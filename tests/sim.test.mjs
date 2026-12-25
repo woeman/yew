@@ -128,23 +128,25 @@ check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fightin
   let hit = null;
   for (let i = 0; i < 600 && !hit && s.y > 0; i++) { const prev = { ...s }; fly(s, 1 / 120); hit = strike(prev, s, [man]); }
   check(!!hit && hit.height > 0 && hit.height < 1.8, 'a flat aimed shot strikes the man it was aimed at');
-  // The thumb assist: with the landing ring a few metres off a walking man at 80-150 m, the shot is led onto him.
+  // Pointing at a moving man leads the shot onto him, even with the view a little off him.
   {
-    const { assist } = await import('../fps/ballistics.js');
+    const { solve, pointedAt } = await import('../fps/ballistics.js');
     let hits = 0, tries = 0;
-    for (const dist of [80, 110, 150]) for (const off of [-3, 0, 3]) {
-      const m = { x: off * 2, z: -dist, vx: .4, vz: 2.2, mounted: false, state: 'advance' };
-      // Aim roughly: the pitch whose ring lands near him, a few metres wide.
-      let p0 = -.2; while (predict(0, BOW.nock, 0, 0, p0, 1).range < dist && p0 < .7) p0 += .005;
-      const a = assist([m], 0, 0, Math.atan2(-off, dist), p0, 1);
+    for (const dist of [40, 80, 110, 150]) for (const [mounted, vz] of [[false, 2.2], [true, 11]]) for (const off of [-.01, .01]) {
+      const m = { x: 6, z: -dist, vx: .4, vz, mounted, state: 'advance' };
+      const yaw = Math.atan2(-m.x, dist) + off;
       tries++;
+      if (pointedAt([m], 0, 0, yaw, -.01) !== m) continue;
+      const a = solve(0, 0, m, 1);
       if (!a) continue;
       const s2 = launch(0, BOW.nock, 0, a.yaw, a.pitch, 1);
       let h = null;
       for (let i = 0; i < 2400 && !h && s2.y > 0; i++) { const prev = { ...s2 }; fly(s2, 1 / 120); m.x += m.vx / 120; m.z += m.vz / 120; h = strike(prev, s2, [m]); }
       if (h) hits++;
     }
-    check(hits >= tries - 1, `with the ring near a walking man the assisted shot hits him (${hits}/${tries})`);
+    check(hits === tries, `pointing at a moving man or horse leads the shot onto him (${hits}/${tries})`);
+    check(solve(0, 0, { x: 0, z: -150 }, .3) === null, 'a weak draw cannot reach a man 150 m off');
+    check(pointedAt([{ x: 0, z: -60 }], 0, 0, .2, 0) === null, 'no one is picked when the view is well off him');
   }
 
   const b = S.createBattle(AGINCOURT, { seed: 5 });
@@ -168,5 +170,23 @@ check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fightin
   check(S.playerHit(b, c, close, { draw: 1, range: 30, height: 1.2 }) === 'kill', 'at close range one full-draw bodkin kills him');
   const weak = { id: 997, x: 0, z: -30, def: { armour: 'jack', wounds: 2, ransom: 2 }, wounds: 2, mounted: false, state: 'advance', morale: 1, heading: 0, group: { alive: 1 } };
   check(S.playerHit(b, c, weak, { draw: .4, range: 30, height: 1.2 }) === 'wound', 'a short draw only wounds');
+}
+// 9. The leaders: bringing one down with your own bow shakes the men behind him.
+{
+  const b = S.createBattle(AGINCOURT, { seed: 5 });
+  b.wave = 0; S.startWave(b);
+  const c = b.companies.find(c => c.unit === 'archers');
+  let a = null;
+  for (let i = 0; i < 20 * 60 && !a; i++) { S.step(b, 1 / 20); a = S.callLeader(b); b.events.length = 0; }
+  check(!!a && a.mounted && a.z < -28, 'the first rider into bowshot on the wing is marked as a leader');
+  const mates = a.group.agents.filter(o => o !== a && S.isActive(o)), before = mates.reduce((n, o) => n + o.morale, 0), gold = b.gold;
+  let n = 0;
+  while (b.leader && n++ < 6) S.playerHit(b, c, a, { draw: 1, range: 90, height: 1.2, perfect: true });
+  check(n === 1, `one perfect arrow brings the lead rider down (${n})`);
+  check(mates.reduce((n, o) => n + o.morale, 0) < before - .25 * mates.length && b.gold >= gold + 25, 'his men lose heart and he pays a bounty');
+  check(b.events.some(e => e.type === 'leaderDown' && e.own), 'the game is told he fell to your bow');
+  for (const w of AGINCOURT.waves) check((w.leaders || []).every(l => w.groups.some(g => g.type === l.type && (!l.route || g.route === l.route))), `every leader in "${w.name}" is a man in that wave`);
+  const v = S.volleyTarget(b, o => o.mounted);
+  check(!!v && v.z < 0, 'a one-tap volley finds the horsemen');
 }
 if (failed) { console.log(failed + ' failed'); process.exit(1); } else console.log('all passed');

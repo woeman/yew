@@ -4,6 +4,7 @@ import { AGINCOURT, ARCHERY, ENGLISH, ECONOMY, RANKS } from './data/agincourt.js
 import * as S from './sim/battle.js';
 import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
+import { Sound } from './audio.js?v=4';
 import { LOADING_FACTS, pick } from './data/history.js';
 
 const $ = id => document.getElementById(id);
@@ -12,6 +13,7 @@ const all = sel => [...document.querySelectorAll(sel)];
 const params = new URLSearchParams(location.search);
 const b = S.createBattle(AGINCOURT, { seed: +params.get('seed') || (Date.now() % 100000), deploy: true });
 const WAVES = AGINCOURT.waves.length;
+const sound = new Sound();
 let field, stand, speed = 2, fieldSpeed = 2, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
 let screen = 'menu', tool = null, selected = null, watching = false;
 // Timers on the game's own clock, so they stop while paused and can be stepped frame by frame.
@@ -25,6 +27,8 @@ const EARLY_AT = 12;   // French still fighting when the next wave may be called
 const NAMES = { archers: 'Archer company', menAtArms: 'Men-at-arms', cart: 'Arrow cart' };
 
 function toast(text, t = 3, key = text) {
+  // From your own bow only what concerns the shot is said; the rest would cover the target.
+  if (stand?.state.active && key && !String(key).startsWith('fp-')) return;
   if (key && said.has(key)) return;
   if (key) said.add(key);
   set('toast', text); $('toast').hidden = false; toastT = t;
@@ -34,7 +38,7 @@ function toast(text, t = 3, key = text) {
 function card(over, title, html, ...buttons) {
   set('card-over', over); set('card-title', title);
   $('card-text').innerHTML = html;
-  ['card-go', 'card-alt', 'card-alt2'].forEach((id, i) => {
+  ['card-go', 'card-alt', 'card-alt2', 'card-alt3'].forEach((id, i) => {
     const btn = $(id), spec = buttons[i];
     btn.hidden = !spec;
     if (!spec) return;
@@ -76,15 +80,15 @@ function clearAll() {
   S.removeStakes(b, [...b.stakes]);
 }
 function startDeploy() {
-  screen = 'deploy'; b.phase = 'deploy';
+  screen = 'deploy'; document.body.dataset.screen = 'deploy'; b.phase = 'deploy';
   clearAll(); undo.length = 0;
   $('menu').hidden = true; $('td').hidden = false;
-  $('deploy').hidden = false; $('cmd').hidden = true; $('council').hidden = true; $('early').hidden = true;
+  $('deploy').hidden = false; $('cmd').hidden = true; $('council').hidden = true;
   $('historical').hidden = false; $('remove').hidden = false;
   set('ready', 'Ready');
   field.overlay.zones = true; field.overlay.routes = true;
   Object.assign(field.view, { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
-  set('wave-name', 'Place the army'); set('wave-count', ' · before the battle');
+  set('wave-name', 'Place the army'); set('wave-count', '25 October 1415');
   refreshDeploy();
   toast('The French will come down the three tracks marked with arrows.', 4);
 }
@@ -111,6 +115,7 @@ function describe(p) {
 }
 function select(p) {
   selected = p && !p.household ? p : null;
+  if (screen === 'battle') tray(!!selected && selected.unit === 'archers');
   field.overlay.selected = selected; field.overlay.arcs = !!selected && screen === 'battle';
   if (screen === 'deploy' || screen === 'council') refreshDeploy();
   else refreshOrders();
@@ -163,15 +168,15 @@ function ghostFor(p) {
 // ---------------------------------------------------------------- the council before each wave
 function openCouncil(summary = '') {
   leaveBow();
-  screen = 'council'; tool = null; undo.length = 0;
+  screen = 'council'; document.body.dataset.screen = 'council'; endCine(true); tool = null; undo.length = 0;
   volleyMode = false; $('volley').classList.remove('on'); field.showZone(null);
   const w = AGINCOURT.waves[b.wave + 1];
-  $('cmd').hidden = true; $('early').hidden = true; $('who').hidden = true;
+  $('cmd').hidden = true; $('tray').hidden = true; $('who').hidden = true;
   $('deploy').hidden = false; $('council').hidden = false;
   $('historical').hidden = true; $('remove').hidden = true;
   set('ready', 'Sound the horn');
   field.overlay.zones = !watching; field.overlay.routes = true;
-  set('wave-name', `Before wave ${b.wave + 2}`); set('wave-count', ` of ${WAVES}`);
+  set('wave-name', `Before wave ${b.wave + 2}`); set('wave-count', `${WAVES - b.wave - 1} still to come`);
   set('council-over', `Wave ${b.wave + 2} of ${WAVES}: ${w.name}`);
   $('council-text').textContent = '';
   if (summary) { const s = document.createElement('span'); s.className = 'sum'; s.textContent = summary + ' '; $('council-text').append(s); }
@@ -179,7 +184,8 @@ function openCouncil(summary = '') {
   if (w.history) { const h = document.createElement('span'); h.className = 'lore'; h.textContent = w.history; $('council-text').append(h); }
   const arrows = S.summary(b).arrowsLeft;
   if (arrows < 5000) { const s = document.createElement('span'); s.className = 'warn'; s.textContent = ` Only ${arrows.toLocaleString()} arrows are left: a big wave can spend 4,000.`; $('council-text').append(s); }
-  Object.assign(field.view, { x: 0, z: -24, dist: 112, pitch: .95, yaw: 0 });
+  // The sheet covers the lower half of a phone, so the line is framed in the upper half.
+  Object.assign(field.view, portrait() ? { x: 0, z: 22, dist: 96, pitch: .95, yaw: 0 } : { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
   select(null);
 }
 function refreshCouncil() {
@@ -239,32 +245,77 @@ function bindCouncil() {
 }
 function setWaveTitle() {
   const w = AGINCOURT.waves[b.wave];
-  set('wave-name', w.name); set('wave-count', ` · wave ${b.wave + 1} of ${WAVES}`);
+  set('wave-name', w.name); set('wave-count', `Wave ${b.wave + 1} of ${WAVES}`);
+  waveMen = w.groups.reduce((n, g) => n + g.count, 0);
+}
+let waveMen = 1, bannerT = 0;
+// A title across the field: the name of a wave as it opens, and how it ended.
+function banner(over, title, line = '', sec = 2.6) {
+  const [o, t, p] = $('banner').children;
+  o.textContent = over; t.textContent = title; p.textContent = line;
+  $('banner').classList.add('on'); bannerT = sec;
+}
+
+// The opening of a wave: for a few seconds the camera stands in front of the French as they come on.
+const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+let cine = null;
+function openWave() {
+  const w = AGINCOURT.waves[b.wave];
+  banner(`Wave ${ROMAN[b.wave]}`, w.name, '', 3.2);
+  sound.cue(1); buzz(60);
+  cine = { t: 0, for: 3.2, group: null };
+}
+function endCine(quick = false) {
+  if (!cine) return;
+  cine = null; field.shot = null;
+  field.fly(quick ? .5 : 1.1);
+  document.body.classList.remove('cine');
+}
+function cineFrame(dt) {
+  if (!cine) return;
+  cine.t += dt;
+  if (!cine.group) cine.group = b.groups.find(g => g.wave === b.wave && !g.rear && g.alive > 0);
+  const g = cine.group;
+  if (g) {
+    let lead = null;
+    for (const a of g.agents) if (S.isActive(a) && (!lead || a.z > lead.z)) lead = a;
+    if (lead) {
+      if (!cine.x) { cine.x = lead.x; cine.z = lead.z; cine.side = lead.x > 0 ? -1 : 1; field.fly(.9); }
+      // Stand off to one side and let them come past.
+      const u = cine.t / cine.for, ahead = g.mounted ? 26 : 13;
+      const x = cine.x + cine.side * (5.5 - u * 1.5), z = cine.z + ahead - u * 2, p = field.at(lead);
+      cine.lx = cine.lx === undefined ? p.x : cine.lx + (p.x - cine.lx) * Math.min(1, dt * 3);
+      const dz = z - Math.min(p.z - 1, z - 4);
+      field.shot = { x, y: 2.1 + u * .5, z, yaw: Math.atan2(-(cine.lx - x), dz), pitch: -.03, fov: innerWidth < innerHeight * .9 ? 48 : 34 };
+      document.body.classList.add('cine');
+    }
+  }
+  if (cine.t > cine.for) endCine();
 }
 function soundHorn() {
   $('deploy').hidden = true; $('council').hidden = true; $('cmd').hidden = false;
   field.overlay.zones = false; field.overlay.routes = false; field.overlay.ghost = field.overlay.line = null;
-  tool = null; screen = 'battle'; select(null);
-  S.startWave(b); setWaveTitle();
+  tool = null; screen = 'battle'; document.body.dataset.screen = 'battle'; select(null);
+  S.startWave(b); setWaveTitle(); openWave();
   Object.assign(field.view, { x: 0, z: -40, dist: 110, pitch: .8, yaw: 0 });
 }
 function callEarly() {
   if (!S.canCallEarly(b)) return;
-  S.startWave(b); setWaveTitle();
+  S.startWave(b); setWaveTitle(); sound.cue(1); banner(`Wave ${ROMAN[b.wave]}`, AGINCOURT.waves[b.wave].name);
   toast(`${AGINCOURT.waves[b.wave].name}: they come on early. +${ECONOMY.earlyBonus} crowns for your nerve.`, 3, null);
 }
 
 // ---------------------------------------------------------------- end and pause
 function finish() {
   leaveBow();
-  screen = 'end';
+  screen = 'end'; document.body.dataset.screen = 'end'; endCine(true);
   const s = S.summary(b), won = b.result === 'victory';
   card(won ? 'Victory · 25 October 1415' : 'Defeat', won ? 'The French army is broken' : 'The line is broken',
     `<p>${won ? `All ${WAVES} waves beaten.` : `You held through ${b.wave} of ${WAVES} waves.`}
      ${s.frenchLost} of ${s.frenchStart} French killed, routed or captured, ${s.captured} of them held for ransom.
      The English lost ${s.englishLost} men.</p>
-     ${stand.state.shots ? `<p>You loosed ${stand.state.shots} arrows from your own bow and hit with ${stand.state.hits}, bringing down ${stand.state.kills}.</p>` : ''}
-     <p>${s.arrowsUsed.toLocaleString()} arrows loosed. ${s.impaled} horses impaled on the stakes. ${s.earned} crowns won in ransom and plunder.</p>
+     ${stand.state.shots ? `<p>You loosed ${stand.state.shots} arrows from your own bow and hit with ${stand.state.hits}, bringing down ${stand.state.kills}${s.leaders ? ` and ${s.leaders} of the men who led the attacks` : ''}. ${stand.state.perfects} left the string at the perfect moment.</p>` : ''}
+     <p>${Math.round(s.arrowsUsed).toLocaleString()} arrows loosed. ${s.impaled} horses impaled on the stakes. ${s.earned} crowns won in ransom and plunder.</p>
      ${won ? '<p><i>On the real day the English lost a few hundred men at most. The French lost several thousand, among them the dukes of Alençon, Bar and Brabant.</i></p>' : ''}`,
     ...(watching ? [['Play it yourself', restart], ['Watch again', () => { location.hash = 'watch'; location.reload(); }]] : [['Fight again', restart]]),
     ['Title', quit]);
@@ -277,7 +328,7 @@ function pause() {
   paused = true;
   const w = AGINCOURT.waves[Math.max(0, b.wave)];
   card('Paused', screen === 'battle' ? w.name : 'Agincourt, 25 October 1415', `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
-    ['Resume', () => { paused = false; }], ['Start again', restart], ['Title', quit]);
+    ['Resume', () => { paused = false; }], [sound.muted ? 'Sound: off' : 'Sound: on', () => { setMute(!sound.muted); paused = false; pause(); }], ['Start again', restart], ['Title', quit]);
 }
 
 // ---------------------------------------------------------------- battle HUD
@@ -302,39 +353,206 @@ function hud() {
   set('gold', String(s.gold));
   set('arrows', s.arrowsLeft.toLocaleString());
   set('men', `${s.men}/${s.start}`);
-  set('french', b.phase === 'battle' ? String(s.french) : '–');
+  set('french', String(s.french));
+  $('french-chip').hidden = $('wave-bar').hidden = screen !== 'battle';
   if (screen === 'council' && $('gold').dataset.last !== String(s.gold)) { $('gold').dataset.last = String(s.gold); refreshCouncil(); }
   if (screen !== 'battle') return;
+  const coming = b.pending.reduce((n, p) => n + p.count, 0);
+  $('wave-bar').firstElementChild.style.transform = `scaleX(${Math.min(1, (s.french + coming) / waveMen)})`;
+  $('stats').classList.toggle('low', s.arrowsLeft < 1200);
   $('bow-btn').disabled = !archerCompanies().length;
   $('charge').disabled = !S.meleeAvailable(b);
-  if (!$('charge').disabled) toast('The French are spent in the mud. Order the archers to charge.', 4, 'charge');
-  // Only offer the next wave once this one is nearly beaten, not while the field is still full.
-  const early = S.canCallEarly(b) && s.french <= EARLY_AT;
-  $('early').hidden = !early;
-  if (early) set('early-bonus', `+${ECONOMY.earlyBonus}`);
   refreshOrders();
+  suggest(s);
+  flanks();
   if (s.arrowsLeft < 800 && b.wave < WAVES - 1) toast('Arrows are running short. Buy more sheaves before the next wave.', 4, 'short' + b.wave);
+}
+
+// ---------------------------------------------------------------- the orders that matter now
+// Two buttons at most, each an order the field is asking for this moment. Everything else is in the
+// tray behind the orders button. A button keeps its place while its order still makes sense, and
+// ignores taps for a moment after it changes, so a thumb never hits an order that has just moved.
+const ACTS = {
+  charge: { label: 'Charge!', why: 'They are spent in the mud', hot: true, go: () => S.meleeCharge(b, target()) && toast('The archers drop their bows and go in with mallets and swords.', 3, null) },
+  volley: { label: 'Volley', why: 'On the horsemen', hot: true, go: () => autoVolley(a => a.mounted) },
+  volleyFoot: { label: 'Volley', why: 'On the men in front', go: () => autoVolley() },
+  loose: { label: 'Loose!', why: 'They are close enough', hot: true, go: () => S.setOrder(b, target(), 'atWill') },
+  hold: { label: 'Hold fire', why: 'Plate turns arrows this far off', go: () => S.setOrder(b, target(), 'hold') },
+  bodkin: { label: 'Bodkins', why: 'Points for plate armour', go: () => S.setArrowhead(b, target(), 'bodkin') },
+  broadhead: { label: 'Broadheads', why: 'For horses and light men', go: () => S.setArrowhead(b, target(), 'broadhead') },
+  rapid: { label: 'Rapid', why: 'Shoot faster while they are near', go: () => S.setOrder(b, target(), 'rapid') },
+  early: { label: 'Next wave now', why: `+${ECONOMY.earlyBonus} crowns for your nerve`, go: () => callEarly() },
+};
+function autoVolley(want) {
+  const p = S.volleyTarget(b, want);
+  const n = p && S.volleyAt(b, p.x, p.z);
+  if (!n) return toast('No company is ready to loose.', 2, null);
+  const z = zoneAt(p); field.showZone(p, z.a, z.w, z.yaw); later(2, () => { if (!volleyMode) field.showZone(null); });
+}
+function wanted(s) {
+  const list = [], arch = b.companies.filter(c => c.unit === 'archers' && c.men > 0 && c.state === 'line');
+  if (S.meleeAvailable(b) && arch.length) list.push('charge');
+  let horse = 0, plate = 0, light = 0, near = 999, nearPlate = 999, riders = 0;
+  for (const a of b.agents) {
+    if (!S.isActive(a) || a.state === 'rout' || a.state === 'down' || a.group.rear) continue;
+    const d = -a.z;
+    near = Math.min(near, d);
+    if (a.mounted) { horse++; if (d > 35 && d < 150) riders++; }
+    else if (a.def.armour === 'plate') { plate++; nearPlate = Math.min(nearPlate, d); }
+    else light++;
+  }
+  const lead = target() === 'all' ? arch[0] : selected;
+  if (lead && arch.length) {
+    const only = plate && !horse && !light;
+    if (lead.order === 'hold' && (!only || nearPlate < 90)) list.push('loose');
+    if (riders > 3 && S.volleyReady(b)) list.push('volley');
+    if (plate > horse + light && lead.arrowhead !== 'bodkin') list.push('bodkin');
+    if (horse + light > plate && lead.arrowhead === 'bodkin') list.push('broadhead');
+    if (only && nearPlate > 100 && lead.order !== 'hold') list.push('hold');
+    if (near < 60 && near > 8 && lead.order === 'atWill' && lead.stamina > 14 && s.arrowsLeft > 2500) list.push('rapid');
+    if (!riders && near < 150 && near > 20 && S.volleyReady(b) && lead.order !== 'hold') list.push('volleyFoot');
+  }
+  // Only offer the next wave once this one is nearly beaten, not while the field is still full.
+  if (S.canCallEarly(b) && s.french <= EARLY_AT) list.unshift('early');
+  return list;
+}
+const acts = [{ key: null, since: -9 }, { key: null, since: -9 }];
+function suggest(s) {
+  const list = wanted(s);
+  acts.forEach((slot, i) => {
+    const other = acts[1 - i].key, urgent = list[0] && ACTS[list[0]].hot && list[0] !== slot.key && list[0] !== other && i === 0;
+    const keep = slot.key && list.includes(slot.key) && !(urgent && tick - slot.since > 1);
+    if (keep || (slot.key && tick - slot.since < .5)) return;
+    const next = list.find(k => k !== other) || null;
+    if (next === slot.key) return;
+    slot.key = next; slot.since = tick;
+    const btn = document.querySelectorAll('#now .act')[i], a = ACTS[next];
+    btn.hidden = !a;
+    if (!a) return;
+    btn.querySelector('b').textContent = a.label; btn.querySelector('small').textContent = a.why;
+    btn.classList.toggle('hot', !!a.hot);
+    btn.style.animation = 'none'; void btn.offsetWidth; btn.style.animation = '';
+  });
+}
+function act(i) {
+  const slot = acts[i];
+  if (!slot.key || tick - slot.since < .3) return;
+  const go = ACTS[slot.key].go;
+  slot.key = null; slot.since = tick - 1;
+  document.querySelectorAll('#now .act')[i].hidden = true;
+  sound.cue(0); buzz(15);
+  go();
+}
+// The camera follows one fight. When the other wing is attacked out of sight, say so at that edge.
+let flankAt = 0;
+function flanks() {
+  if (tick < flankAt) return;
+  flankAt = tick + .4;
+  const hit = { l: null, r: null };
+  for (const c of b.companies) {
+    if (c.men <= 0 || c.state === 'broken') continue;
+    if (!c.engaged && !b.agents.some(a => S.isActive(a) && a.state !== 'rout' && Math.hypot(a.x - c.x, a.z - c.z) < 24)) continue;
+    const p = field.screen(c.x, 1, c.z);
+    if (p && p.x < -10) hit.l = c; else if (p && p.x > innerWidth + 10) hit.r = c;
+  }
+  for (const k of ['l', 'r']) { $('flank-' + k).hidden = !hit[k]; $('flank-' + k).onclick = () => { if (hit[k]) { look(hit[k].x, -16, 75, .8); camTouched = tick + 3; } }; }
+}
+
+// ---------------------------------------------------------------- the leader to bring down
+let pinned = null;
+function leaderFrame() {
+  if (screen === 'battle' && b.phase === 'battle' && !cine) S.callLeader(b);
+  S.watchLeader(b);
+  const a = b.leader, pin = $('leader-pin');
+  const st = stand.state, own = st.active && st.lock !== a && !st.follow && st.followT <= 0;
+  let p = a && (own || !st.active) && !cine && screen === 'battle' ? (q => field.screen(q.x, a.mounted ? 4 : 3.2, q.z))(field.at(a)) : null;
+  // From your own bow the pin waits at the edge of the view to show which way to turn.
+  if (p && own) p = { x: Math.max(16, Math.min(innerWidth - 16, p.x)), y: p.y };
+  const on = !!p && p.x > 0 && p.x < innerWidth && p.y > 90 && p.y < innerHeight - 130;
+  pin.hidden = !on;
+  if (on) pin.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+  if (pinned !== a) {
+    pinned = a;
+    const btn = $('bow-btn');
+    btn.classList.toggle('call', !!a);
+    btn.querySelector('span').textContent = a ? a.leader.name : 'Take a bow';
+  }
+}
+
+// Words that rise from the field where something happened.
+function float(text, x, y, z, cls = '') {
+  const p = field.screen(x, y, z);
+  if (!p || p.x < 0 || p.x > innerWidth || p.y < 60 || $('floats').childElementCount > 10) return;
+  const el = document.createElement('span');
+  el.className = cls; el.textContent = text;
+  el.style.left = Math.max(60, Math.min(innerWidth - 60, p.x)) + 'px'; el.style.top = p.y + 'px';
+  el.onanimationend = () => el.remove();
+  $('floats').append(el);
+}
+
+// ---------------------------------------------------------------- sound and touch
+const buzz = ms => { if (!sound.muted && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed yet */ } };
+function setMute(on) {
+  sound.mute(on);
+  try { localStorage.setItem('yew-mute', on ? '1' : ''); } catch { /* private window */ }
+}
+try { sound.muted = !!localStorage.getItem('yew-mute'); } catch { /* private window */ }
+addEventListener('pointerdown', () => sound.unlock(), true);
+addEventListener('keydown', () => sound.unlock(), true);
+const panOf = (x, z) => { const p = field.screen(x, 1, z); return p ? (p.x / innerWidth - .5) * 8 : 0; };
+let volleySound = 0;
+function soundFrame(dt) {
+  sound.pause(paused || !$('card').hidden);
+  let riders = 0, near = 999;
+  if (screen === 'battle') for (const a of b.agents) {
+    if (!a.mounted || !S.isActive(a)) continue;
+    if (a.speed > 3) riders++;
+    near = Math.min(near, -a.z);
+  }
+  sound.tick(dt, riders ? 1 - near / 150 : 0, riders, stand.state.drawing ? stand.state.draw : 0);
+}
+// Every volley and blow is heard once, however fast the battle runs.
+function soundEvent(e) {
+  if (e.type === 'loose' && tick - volleySound > .16) {
+    volleySound = tick;
+    const own = stand.state.active, i = sound.volleys++ % 2;
+    sound.play(5 + i, 'Volley' + i, (own ? .09 : .13) * (e.flight.mode === 'volley' ? 1.9 : 1), .94 + Math.random() * .12, Math.max(-.8, Math.min(.8, panOf(e.flight.sx, e.flight.sz) / 6)));
+  } else if (e.type === 'land') sound.hit(panOf(e.flight.x, e.flight.z), e.wounds ? 5 : e.hits ? 2 : 0);
+  else if (e.type === 'impale') { sound.hit(panOf(e.x, e.z), 4, true); buzz(35); }
+  else if (e.type === 'horseDown') sound.hit(panOf(e.x, e.z), 3);
+  else if (e.type === 'contact') { sound.hit(0, 1, true); buzz(25); }
+  else if (e.type === 'charge') sound.cue(1);
 }
 function events() {
   for (const e of b.events) {
+    soundEvent(e);
+    if (e.type === 'captured') float(`Ransom +${Math.max(1, Math.round(e.ransom * ECONOMY.perCapture))}`, e.x, 2, e.z, 'gold');
+    else if (e.type === 'leader' && !watching) {
+      const spec = b.leader?.leader;
+      if (spec && !stand.state.active) { toast(`${spec.name} in bowshot. ${spec.why}`, 4, null); buzz([20, 60, 20]); sound.cue(4); }
+    } else if (e.type === 'leaderDown' && e.own) {
+      banner('By your own bow', `${e.name} down`, `His men lose heart. +${e.crowns} crowns`, 2.8); buzz([40, 40, 80]); sound.cue(2);
+    }
     if (e.type === 'impale') toast('Horses impaled on the stakes.', 2.5, 'impale');
     else if (e.type === 'bolt' && e.id) toast('A wounded horse bolts back through its own ranks.', 3, 'bolt');
-    else if (e.type === 'captured') toast('A French lord yields and is taken for ransom.', 3, 'captured');
     else if (e.type === 'companyBroken') toast('A company has broken.', 3, 'broken' + e.id);
     else if (e.type === 'standardFell') toast('The royal standard has fallen.', 4, 'standard');
     else if (e.type === 'pageDown') toast('A page carrying arrows has been cut down.', 3, 'page');
     else if (e.type === 'waveOver') {
       const s = S.summary(b);
-      later(1.2, () => {
+      banner(`Wave ${ROMAN[b.wave]}`, 'The wave is broken', `${s.men} of ${s.start} men still stand`, 2.4); sound.cue(2); buzz(40);
+      if (stand.state.active) later(.9, leaveBow);
+      later(2.4, () => {
         if (b.phase !== 'between' || screen !== 'battle') return;
         openCouncil(`The wave is spent. ${s.men} of ${s.start} men stand, and ${ECONOMY.waveBonus} crowns come in for holding.`);
         if (watching) watchCouncil();
       });
-    } else if (e.type === 'over') later(1.5, finish);
+    } else if (e.type === 'over') { sound.cue(e.won ? 2 : 3); later(1.5, finish); }
     if (watching) watchEvent(e);
   }
   b.events.length = 0;
 }
+function tray(open) { $('tray').hidden = !open; $('orders-btn').setAttribute('aria-expanded', open); }
 function bindOrders() {
   for (const btn of all('[data-order]')) btn.onclick = () => {
     S.setOrder(b, target(), btn.dataset.order);
@@ -342,7 +560,7 @@ function bindOrders() {
   };
   $('volley').onclick = () => {
     volleyMode = !volleyMode; $('volley').classList.toggle('on', volleyMode);
-    if (volleyMode) toast('Tap the ground where every ready company should loose.', 2.5, null);
+    if (volleyMode) tray(false), toast('Tap the ground where every ready company should loose.', 2.5, null);
     else field.showZone(null);
   };
   $('charge').onclick = () => { if (S.meleeCharge(b, target())) toast('The archers drop their bows and go in with mallets and swords.', 3, null); };
@@ -350,12 +568,10 @@ function bindOrders() {
     const t = target(), pick = t === 'all' ? b.companies.find(c => c.unit === 'archers') : selected;
     S.setArrowhead(b, t, pick && pick.arrowhead === 'bodkin' ? 'broadhead' : 'bodkin');
   };
-  for (const btn of all('[data-speed]')) btn.onclick = () => {
-    speed = +btn.dataset.speed;
-    for (const o of all('[data-speed]')) o.classList.toggle('on', o === btn);
-  };
+  $('speed-btn').onclick = () => { speed = speed % 3 + 1; set('speed-btn', speed + '×'); };
+  $('orders-btn').onclick = () => tray($('tray').hidden);
+  document.querySelectorAll('#now .act').forEach((btn, i) => { btn.onclick = () => act(i); });
   $('pause-btn').onclick = pause;
-  $('early').onclick = callEarly;
   $('play').onclick = startDeploy;
   $('watch-btn').onclick = startWatch;
   $('how-btn').onclick = () => { $('menu').hidden = true; howTo(() => { $('menu').hidden = false; }); };
@@ -372,8 +588,12 @@ const archerCompanies = () => b.companies.filter(c => c.unit === 'archers' && c.
 function bowCompany() {
   const live = archerCompanies();
   if (selected && live.includes(selected)) return selected;
-  // Otherwise the company with the nearest Frenchman in front of it.
+  // A marked leader: the company best placed to shoot at him. Otherwise the one with the nearest Frenchman.
   let best = null, bd = Infinity;
+  if (b.leader) {
+    for (const c of live) { const d = Math.hypot(b.leader.x - c.x, b.leader.z - c.z); if (d < bd) { bd = d; best = c; } }
+    if (best) return best;
+  }
   for (const c of live) for (const a of b.agents) {
     if (!S.isActive(a) || a.state === 'rout') continue;
     const d = Math.hypot(a.x - c.x, a.z - c.z);
@@ -383,6 +603,7 @@ function bowCompany() {
 }
 function takeBow() {
   if (screen !== 'battle' || stand.state.active) return;
+  endCine(true);
   const c = bowCompany();
   if (!c) return toast('No archer company is standing to take a bow in.', 2.5, null);
   volleyMode = false; $('volley').classList.remove('on'); field.showZone(null);
@@ -390,12 +611,10 @@ function takeBow() {
   stand.enter(b, c);
   fieldSpeed = speed; speed = 1;
   document.body.classList.add('fp');
-  $('fp').hidden = false; $('fp-hint').style.opacity = 1;
+  $('fp').hidden = false; $('fp-hint').style.opacity = stand.state.shots >= 3 ? 0 : 1;
+  $('toast').hidden = true; tray(false);
+  sound.cue(0);
   fpHud();
-  if (!said.has('fp-intro')) {
-    said.add('fp-intro');
-    toast('Longbows raised from the Mary Rose, sunk in 1545, draw 100 lb and more. Archers trained at the butts from boyhood.', 5, null);
-  }
 }
 function leaveBow() {
   if (!stand || !stand.state.active) return;
@@ -403,35 +622,77 @@ function leaveBow() {
   speed = fieldSpeed;
   document.body.classList.remove('fp');
   $('fp').hidden = true;
-  Object.assign(field.view, { x: 0, z: -40, dist: 110, pitch: .8, yaw: 0 });
+  Object.assign(field.view, { x: stand.state.x * .6, z: -40, dist: 100, pitch: .8, yaw: 0 });
 }
 const HIT = {
   kill: 'Down', wound: 'Hit, but he comes on', glance: 'Glanced off', horse: 'Horse down', bolt: 'The horse bolts',
   tired: 'Your arm gives out', empty: 'The company\'s arrows are spent', letdown: '',
 };
 function bowHit(e) {
+  if (e.result === 'full') { buzz(12); return; }
   let text = HIT[e.result];
-  if (e.result === 'ground') text = `Missed · fell at ${Math.round(e.range)} m`;
+  if (e.result === 'ground') { text = `Missed · ${Math.round(e.range)} m`; field.fx.burst('mud', e.x, .1, e.z, 8, 1); sound.hit(0, 0, true); }
   if (e.result === 'glance' && e.agent) text = e.agent.def.pavise ? 'Turned by the pavise' : e.agent.def.armour === 'plate' ? 'Glanced off his plate' : 'Glanced off';
-  if (e.result === 'kill' && e.agent) text = `${e.agent.def.name.replace(/s$/, '')} down · ${Math.round(e.range)} m`;
+  if (e.result === 'kill' && e.agent) text = `${e.agent.def.one} down · ${Math.round(e.range)} m`;
+  const down = e.result === 'kill' || e.result === 'horse' || e.result === 'bolt';
+  if (e.agent) {
+    const plate = e.agent.def.armour === 'plate';
+    field.fx.burst('spark', e.x, e.y, e.z, plate ? 14 : 5, plate ? 1.3 : .8);
+    if (down) field.fx.burst('dust', e.x, .5, e.z, 5, 1);
+    sound.hit(0, e.result === 'glance' ? 2 : e.result === 'horse' ? 3 : plate ? 2 : 5, true);
+    if (e.result !== 'glance') {
+      field.shake = Math.min(1, field.shake + (down ? .3 : .14)); buzz(down ? 45 : 18);
+      const sight = $('fp-sight'); sight.classList.remove('hit', 'down'); void sight.offsetWidth; sight.classList.add(down ? 'down' : 'hit');
+    }
+  }
+  if (e.leader && down) return;      // the banner says it
+  const n = stand.state.streak;
+  $('fp-streak').textContent = n >= 3 ? `${n} in a row` : '';
   if (!text) return;
   const el = $('fp-hit');
-  el.textContent = text; el.className = 'on' + (e.result === 'kill' || e.result === 'horse' ? ' kill' : '');
+  el.textContent = e.perfect && down ? `Perfect · ${text}` : text; el.className = 'on' + (down ? ' kill' : '');
   hitT = 1.6;
-  if (e.result === 'glance' && e.agent && e.agent.def.armour === 'plate') toast('Broadheads skate off plate. Switch to bodkins, or wait until he is close.', 4, 'fp-plate');
+  if (e.result === 'glance' && e.agent && e.agent.def.armour === 'plate') toast('Broadheads skate off plate. Switch to bodkins, or loose on the gold ring.', 4, 'fp-plate');
   if (e.result === 'tired') toast('No one can hold a war bow at full draw for long. Draw, aim, and loose.', 4, 'fp-tired');
+}
+function fpRelease() {
+  const r = stand.release(b);
+  if (r.shot === 'empty') return bowHit({ result: 'empty' });
+  if (r.shot !== 'loose') return;
+  sound.release(r.perfect, r.volley); buzz(r.perfect ? 30 : 15);
+  const el = $('fp-hit');
+  if (r.perfect) { el.textContent = r.volley ? 'Perfect · your company looses with you' : 'Perfect'; el.className = 'on kill'; hitT = 1; }
+  else if (r.draw < .85) { el.textContent = 'Short draw'; el.className = 'on'; hitT = .8; }
 }
 function fpHud() {
   const st = stand.state;
   if (!st.active) return;
-  const c = st.company;
-  set('fp-quiver', `Arrows ${c.men > 0 ? c.arrows : 0}`);
+  const c = st.company, riding = !!st.follow || st.followT > 0;
+  $('fp').classList.toggle('riding', riding);
+  set('fp-quiver', `${c.men > 0 ? c.arrows : 0} arrows`);
   set('fp-head', c.arrowhead === 'bodkin' ? 'Bodkin' : 'Broadhead');
-  const meter = $('fp-meter');
-  meter.querySelector('i').style.transform = `scaleX(${st.draw})`;
-  meter.classList.toggle('full', st.draw >= .85 && st.sway === 0);
-  meter.classList.toggle('shake', st.sway > 0);
-  if (st.shots >= 2) $('fp-hint').style.opacity = 0;
+  // The ring closes on the man as the bow comes back, and turns gold for the moment to loose.
+  const sight = $('fp-sight'), sweet = stand.sweet();
+  const open = st.drawing ? 1 + (1 - st.draw) * 1.5 + st.sway * 45 : 2.5;
+  sight.firstElementChild.style.transform = `scale(${open.toFixed(3)})`;
+  sight.classList.toggle('drawing', st.drawing);
+  sight.classList.toggle('sweet', sweet > 0);
+  sight.classList.toggle('shake', st.sway > 0);
+  sight.classList.toggle('on', !!st.lock);
+  // A tag over the man in the sight: who he is, how far, and whether this arrowhead will bite.
+  const tag = $('fp-tag'), a = st.lock, q = a && field.at(a), p = a && !riding ? field.screen(q.x, a.mounted ? 2.9 : 2.1, q.z) : null;
+  tag.classList.toggle('on', !!p);
+  if (p) {
+    const d = Math.hypot(q.x - st.x, q.z - st.z), leader = a === b.leader;
+    const hard = a.def.armour === 'plate' && !a.mounted && c.arrowhead === 'broadhead' && d > ARCHERY.nearRange;
+    tag.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+    tag.classList.toggle('leader', leader);
+    const [n, m] = tag.children, name = leader ? a.leader.name : a.def.one;
+    if (n.textContent !== name) n.textContent = name;
+    const text = `${Math.round(d / 5) * 5} m${hard ? ' · use bodkins' : a.def.pavise ? ' · behind his pavise' : ''}`;
+    if (m.textContent !== text) m.textContent = text;
+  }
+  if (st.shots >= 3) $('fp-hint').style.opacity = 0;
   if (c.men <= 0 || c.state !== 'line') { leaveBow(); toast(c.state === 'melee' ? 'Your company has gone in with mallets and swords.' : 'Your company is broken.', 3, null); }
 }
 function bindBow() {
@@ -460,6 +721,7 @@ function bindPointer(canvas) {
   let fpPointer = null;
   canvas.addEventListener('pointerdown', e => {
     if (screen === 'menu') return;
+    if (cine) { if (cine.t > .6) endCine(true); return; }
     if (stand.state.active) {
       if (fpPointer !== null || paused || !$('card').hidden) return;
       canvas.setPointerCapture(e.pointerId);
@@ -531,8 +793,7 @@ function bindPointer(canvas) {
   const up = e => {
     if (fpPointer && fpPointer.id === e.pointerId) {
       fpPointer = null;
-      const r = stand.release(b);
-      if (r === 'empty') bowHit({ result: 'empty' });
+      fpRelease();
       return;
     }
     if (!pts.has(e.pointerId)) return;
@@ -614,7 +875,7 @@ function caption(text, sec = 2.6) {
 const look = (x, z, dist, pitch = .85) => Object.assign(field.view, { x, z, dist, pitch, yaw: 0 });
 async function startWatch() {
   watching = true; speed = 3;
-  for (const o of all('[data-speed]')) o.classList.toggle('on', o.dataset.speed === '3');
+  set('speed-btn', '3×');
   document.body.classList.add('watching');
   startDeploy();
   field.overlay.zones = false;
@@ -711,7 +972,7 @@ function watchFrame(dt, live) {
 }
 
 // ---------------------------------------------------------------- loop
-let keysTick = () => {};
+let keysTick = () => {}, pace = 1;
 let camTouched = -99;           // when the player last moved the camera; it follows the fight once they leave it alone
 const CAM_IDLE = 4;
 function frame(now) {
@@ -719,20 +980,30 @@ function frame(now) {
   last = now;
   keysTick(dt);
   const live = $('card').hidden && !paused;
+  // The battle slows for the eye: at full draw, beside a followed arrow, and as each wave opens.
+  const want = b.phase !== 'battle' ? 1 : cine ? 1 : speed * stand.pace();
+  pace += (want - pace) * Math.min(1, dt * 14);
   if (screen === 'menu') field.view.yaw += dt * .04;
   if (live && b.phase === 'battle') {
-    acc += dt * speed;
+    acc += dt * pace;
     const h = 1 / 20;
     let n = 0;
-    while (acc >= h && n++ < 12) { S.step(b, h); acc -= h; }
+    while (acc >= h && n++ < 12) {
+      for (const a of b.agents) { a.px = a.x; a.pz = a.z; }
+      S.step(b, h); acc -= h;
+    }
     if (n >= 12) acc = 0;
   }
-  const rate = live ? (b.phase === 'battle' ? speed : 1) : 0;
+  field.between = live && b.phase === 'battle' ? Math.min(1, acc * 20) : 1;
+  const rate = live ? pace : 0;
   clock += dt * rate;
-  stand.tick(b, dt * rate, bowHit);
-  field.render(b, dt * rate, clock);
+  if (live) { cineFrame(dt); leaderFrame(); }
+  stand.tick(b, dt * rate, bowHit, live ? dt : 0);
+  field.render(b, dt * rate, clock, dt);
+  soundFrame(dt);
   events();
   hud();
+  bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on');
   toastT -= dt; if (toastT <= 0) $('toast').hidden = true;
   fpHud();
   hitT -= dt; if (hitT <= 0) $('fp-hit').classList.remove('on');
@@ -753,11 +1024,11 @@ async function boot() {
   const canvas = $('view');
   field = await makeBattlefield(canvas, b);
   stand = makeStand(field);
-  field.beforeCamera = () => stand.pose(b);
+  field.beforeCamera = () => stand.pose();
   addEventListener('resize', field.size);
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   keysTick = bindPointer(canvas);
-  window.Yew = { b, S, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish };
+  window.Yew = { sound, b, S, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   if (params.get('play') || location.hash === '#play') startDeploy();
   else if (params.get('watch') || location.hash === '#watch') startWatch();

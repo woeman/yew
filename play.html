@@ -30,24 +30,27 @@
       <button class="primary" id="play">Fight the battle</button>
       <button id="watch-btn" class="plain">Watch a battle</button>
       <button id="how-btn" class="plain">How to play</button>
-      <p class="small">About ten minutes at the default speed · development build</p>
+      <p class="small">About ten minutes · best with sound on</p>
     </div>
   </section>
 
   <section id="td" class="screen" hidden>
     <header id="top">
-      <div><b id="wave-name"></b><span id="wave-count"></span></div>
-      <div class="meters">
-        <label>Crowns <span id="gold"></span></label>
-        <label>Arrows <span id="arrows"></span></label>
-        <label>Men <span id="men"></span></label>
-        <label>French <span id="french"></span></label>
-      </div>
+      <button id="pause-btn" aria-label="Pause and menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <div id="wave"><b id="wave-name"></b><span id="wave-count"></span><div id="wave-bar" hidden><i></i></div></div>
+      <button id="speed-btn" aria-label="Battle speed">2×</button>
     </header>
-    <nav id="time" aria-label="Time">
-      <button id="pause-btn" title="Pause and menu">II</button>
-      <button data-speed="1">1×</button><button data-speed="2" class="on">2×</button><button data-speed="3">3×</button>
-    </nav>
+    <div id="stats">
+      <span title="Crowns"><svg viewBox="0 0 24 24"><path d="M4 18h16M4 15l-1-8 5 4 4-6 4 6 5-4-1 8z"/></svg><b id="gold"></b></span>
+      <span title="Arrows left"><svg viewBox="0 0 24 24"><path d="M4 20 19 5M13 5h6v6M4 20l1-5M4 20l5-1"/></svg><b id="arrows"></b></span>
+      <span title="Men standing"><svg viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0M3 12h18M8 12v3a4 4 0 0 0 8 0v-3"/></svg><b id="men"></b></span>
+      <span title="French still fighting" id="french-chip"><svg viewBox="0 0 24 24"><path d="M6 21V3M6 4h12l-3 4 3 4H6"/></svg><b id="french"></b></span>
+    </div>
+    <div id="banner" aria-live="polite"><small></small><b></b><p></p></div>
+    <button id="flank-l" class="flank" hidden>‹<span>Left wing<br>attacked</span></button>
+    <button id="flank-r" class="flank" hidden><span>Right wing<br>attacked</span>›</button>
+    <div id="floats" aria-hidden="true"></div>
+    <div id="leader-pin" hidden><i></i></div>
     <div id="toast" hidden></div>
     <div id="caption" aria-live="polite"></div>
 
@@ -65,11 +68,11 @@
 
     <nav id="deploy" aria-label="Place the army" hidden>
       <div id="deploy-hint"></div>
-      <div class="row">
-        <button data-tool="archers">Archers <span></span></button>
-        <button data-tool="menAtArms">Men-at-arms <span></span></button>
-        <button data-tool="cart">Cart <span></span></button>
-        <button data-tool="stakes">Stakes <span></span></button>
+      <div class="row tools">
+        <button data-tool="archers"><span></span>Archers</button>
+        <button data-tool="menAtArms"><span></span>Men-at-arms</button>
+        <button data-tool="cart"><span></span>Carts</button>
+        <button data-tool="stakes"><span></span>Stakes</button>
       </div>
       <div class="row">
         <button id="undo">Undo</button>
@@ -80,24 +83,31 @@
     </nav>
 
     <div id="who" hidden></div>
-    <button id="early" hidden>Call the next wave now <em id="early-bonus"></em></button>
-    <nav id="cmd" aria-label="Orders to archer companies" hidden>
+    <nav id="tray" aria-label="All orders" hidden>
       <button data-order="hold">Hold</button>
       <button data-order="atWill" class="on">At will</button>
       <button data-order="rapid">Rapid</button>
-      <button id="volley">Volley</button>
+      <button id="volley">Aim a volley</button>
       <button id="charge" disabled>Charge</button>
       <button id="head" title="Arrowhead">Broadhead</button>
-      <button id="bow-btn" title="Stand in the line and shoot your own bow">Take a bow</button>
+    </nav>
+    <nav id="cmd" aria-label="Orders" hidden>
+      <button id="orders-btn" aria-expanded="false" aria-label="All orders"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+      <div id="now" aria-live="polite">
+        <button class="act" hidden><b></b><small></small></button>
+        <button class="act" hidden><b></b><small></small></button>
+      </div>
+      <button id="bow-btn" aria-label="Take a bow"><svg viewBox="0 0 48 48"><path d="M15 5c14 6 20 13 20 19s-6 13-20 19M15 5v38M6 24h32M33 19l6 5-6 5"/></svg><span>Take a bow</span></button>
     </nav>
 
     <section id="fp" hidden aria-label="Your own bow">
-      <div id="fp-sight"></div>
+      <div id="fp-tag"><b></b><small></small></div>
+      <div id="fp-sight"><i class="ring"></i><i class="dot"></i></div>
       <div id="fp-hit" aria-live="polite"></div>
-      <div id="fp-meter"><i></i></div>
-      <p id="fp-hint">Touch and hold to draw. Drag to aim. Let go to loose.</p>
+      <div id="fp-streak"></div>
+      <p id="fp-hint">Hold to draw. Loose when the ring turns gold.</p>
       <div id="fp-bar">
-        <button id="fp-out">Back to the field</button>
+        <button id="fp-out">‹ Command</button>
         <span id="fp-quiver"></span>
         <button id="fp-head">Broadhead</button>
       </div>
@@ -113,6 +123,7 @@
         <button class="primary" id="card-go"></button>
         <button class="plain" id="card-alt" hidden></button>
         <button class="plain" id="card-alt2" hidden></button>
+        <button class="plain" id="card-alt3" hidden></button>
       </div>
     </article>
   </section>
