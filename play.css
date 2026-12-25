@@ -169,6 +169,19 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #road #map canvas{cursor:grab;touch-action:none;pointer-events:auto}#road #map canvas:active{cursor:grabbing}
 #road #map:after{content:'';position:absolute;left:50%;bottom:-6px;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);background:linear-gradient(135deg,#ffe3a0,#a86d2c);box-shadow:0 0 0 2px #2a160c;pointer-events:none}
 #road-skip{position:absolute;right:10px;bottom:22px;z-index:1;min-height:40px;padding:0 14px;font-size:13px;background:#140d1bc4;border:1px solid #cc995569}
+/* what a tapped town has to tell: a slip of vellum over the foot of the map */
+#road-towns{position:absolute;right:10px;top:var(--top);z-index:1;min-height:40px;padding:0 14px;font-size:13px;background:#140d1bc4;border:1px solid #cc995569}
+#road.crossing #road-towns{display:none}
+#town{position:absolute;left:10px;right:10px;bottom:14px;z-index:2;max-width:440px;margin:0 auto;padding:9px 14px 4px;color:#33190f;text-shadow:none;background:linear-gradient(#fbeecd,#e2c48d);border:1px solid #8a5a2c;box-shadow:0 4px 16px #000a;pointer-events:auto;animation:town .28s ease-out}
+#town[hidden]{display:none}#town h3{margin:0;text-shadow:none;font:600 17px/1.2 var(--display);color:#7d1822}#town p{text-shadow:none;margin:3px 0 4px;font:16.5px/1.27 Fell;color:#33190f}
+#town.high{bottom:auto;top:calc(var(--top) + 48px)}
+#town nav{display:grid;grid-template-columns:52px 1fr 52px;margin-top:2px}#town nav button{min-height:44px;padding:0;background:none;border:0;box-shadow:none;color:#7d1822;font-size:14px;text-shadow:none}#town nav button:not([data-by="0"]){font-size:24px}
+@keyframes town{from{opacity:0;transform:translateY(10px)}}
+/* the painting of each stop, fading into the page under the title; a tap opens it out */
+#road #scene{display:block;width:calc(100% + 36px);height:clamp(92px,18vh,190px);min-height:0;margin:-10px -18px -26px;padding:0;border:0;box-shadow:none;background:none;overflow:hidden;opacity:0;transition:opacity .6s,height .35s;-webkit-mask:linear-gradient(#000 58%,#0000);mask:linear-gradient(#000 58%,#0000)}
+#road #scene.in{opacity:1}#road #scene img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 46%}
+#road #scene.whole{height:min(66vw,342px);margin-bottom:8px;-webkit-mask:none;mask:none}
+#road article>.overline,#road article>h2{position:relative;text-shadow:0 1px 6px #14101a,0 0 14px #14101a;pointer-events:none}
 /* the crossing fills the page, then the story rises from below */
 #road article{transition:opacity .7s}#road.crossing article{position:absolute;opacity:0;pointer-events:none;bottom:0;visibility:hidden}
 #road-out{position:absolute;left:10px;top:var(--top);z-index:1;min-height:40px;padding:0 12px;font-size:13px;background:#140d1bc4;border:1px solid #cc995569}
@@ -198,7 +211,7 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #road .choice button{background:linear-gradient(#2a1c2b,#150e1c);border:1px solid #cc995588;padding:10px 8px;min-height:84px;letter-spacing:0}
 #road .choice b{display:block;font-size:15px;line-height:1.2;color:var(--gold)}#road .choice small{display:block;font:italic 15px/1.2 Fell;color:#e6d3b8;margin-top:5px}
 #road .choice button:disabled{opacity:.45}#road .choice button.on{opacity:1;border-color:var(--gold);background:linear-gradient(105deg,#51202c,#812f40 45%,#64212d)}
-#road article>.primary{margin:0 auto}#road article>.primary:disabled{opacity:.6}
+#road article>.primary{margin:0 auto}#road article>.primary:disabled{opacity:.6;font-size:18px}
 #road details{margin-top:10px;text-align:left}#road summary{font:italic 16px Fell;color:#e6d3b8;text-align:center;cursor:pointer;min-height:36px;display:grid;place-items:center}
 .roll{display:grid;gap:7px;margin:8px 0 4px;text-align:left}
 .co{display:grid;grid-template-columns:1fr 11.4em;gap:0 10px;align-items:baseline;font-size:16px}
@@ -208,8 +221,8 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 .co em{grid-column:2;text-align:right;font:15px/1 Fell;color:var(--gold)}
 .co.gone{opacity:.5}.co.gone b{text-decoration:line-through}
 body.sight #top,body.sight #deploy{visibility:hidden}
-@media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%;border-bottom:0;border-right:1px solid #d9a95a}#road #map:after{display:none}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}}
-@media (max-height:480px){#road .tale{font-size:16px}}
+@media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%;border-bottom:0;border-right:1px solid #d9a95a}#road #map:after{display:none}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}#road #scene:not(.whole){height:clamp(120px,34vh,300px)}}
+@media (max-height:480px){#road #scene:not(.whole){height:92px}#road .tale{font-size:16px}}
 /* the other battles (modes.js) */
 #battles{overflow:auto;background:linear-gradient(#0c0812b0,#0c0812e6);display:block}
 .battle-list{width:min(92%,520px);margin:0 auto;padding:calc(var(--top) + 14px) 0 calc(var(--bottom) + 14px);display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:center}
