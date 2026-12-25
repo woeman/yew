@@ -396,7 +396,7 @@ function spawnGroup(b, spec, attachTo) {
   const g = {
     id: b.ids++, type: spec.type, def, mounted: def.mounted, agents: [], x: spec.x ?? (spec.rear ? b.data.baggage.x : 0), z: 0,
     cohesion: 1, gait: 0, gaitT: 0, speed: 0, broken: false, drift: 0, aim: spec.aim || 'auto', targetX: spec.x ?? 0,
-    rear: !!spec.rear, wave: b.wave, alive: 0,
+    rear: !!spec.rear, wave: b.wave, alive: 0, grit: max(1, spec.grit || 1),
   };
   const n = spec.count;
   let cols = def.mounted ? min(n, 12) : min(n, ceil(sqrt(n * 2.2)));
@@ -416,7 +416,7 @@ function spawnGroup(b, spec, attachTo) {
     if (spec.rear) sz = -sz;
     const a = {
       id: b.ids++, group: g, def, type: spec.type, mounted: def.mounted, x: g.x + sx, z: g.z + sz, sx, sz,
-      vx: 0, vz: 0, speed: 0, heading: spec.rear ? PI : 0, wounds: def.wounds, horseWounds: def.mounted ? CAVALRY.horseWounds : 0,
+      vx: 0, vz: 0, speed: 0, heading: spec.rear ? PI : 0, wounds: def.wounds, horseWounds: def.mounted ? Math.round(CAVALRY.horseWounds * (1 + (g.grit - 1) * .7)) : 0,
       stamina: 100, morale: 1, supp: 0, state: 'advance', t: 0, swing: r01(b) * MELEE.interval, reload: r01(b) * 5,
       lastObstacle: 0, crowd: 0, hit: 0, rs: sz,
     };
@@ -428,6 +428,7 @@ function spawnGroup(b, spec, attachTo) {
       // Men in plate who join partway down the track have already slogged through the mud to get there.
       if (def.weight === 'plate' && !def.mounted) a.stamina -= (spec.from || 0) * SOIL.slog;
     }
+    if (spec.tired) a.stamina = max(10, a.stamina - spec.tired);
     g.agents.push(a); b.agents.push(a);
   }
   g.alive = n;
@@ -764,7 +765,11 @@ function leaderDown(b, own) {
   if (own) {
     earn(b, LEADERS.bounty);
     b.stats.leaders = (b.stats.leaders || 0) + 1;
-    for (const o of g.agents) if (isActive(o) && o !== a) { o.morale -= LEADERS.shock; o.supp = min(2, o.supp + .5); }
+    // The men beside him see it happen. The rest of the column rides on with a little less heart.
+    for (const o of g.agents) if (isActive(o) && o !== a) {
+      const felt = (hypot(o.x - a.x, o.z - a.z) < LEADERS.near ? 1 : LEADERS.far) / (g.grit || 1);
+      o.morale -= LEADERS.shock * felt; o.supp = min(2, o.supp + .5 * felt);
+    }
     g.cohesion = max(0, g.cohesion - LEADERS.cohesion);
   }
   b.events.push({ type: 'leaderDown', id: a.id, name: a.leader.name, own, x: a.x, z: a.z, crowns: own ? LEADERS.bounty : 0 });
@@ -1069,7 +1074,7 @@ function loseMen(b, c, n, cause) {
   b.stats.englishLost += n;
   if (c.state === 'melee' && b.rush) b.rush.lost += n;
   b.events.push({ type: 'englishDown', company: c.id, n, cause });
-  if (c.men <= 0) { c.state = 'broken'; for (const o of b.companies) if (o !== c && hypot(o.x - c.x, o.z - c.z) < 25) o.morale -= .25; }
+  if (c.men <= 0) { b.events.push({ type: 'companyLost', id: c.id }); c.state = 'broken'; for (const o of b.companies) if (o !== c && hypot(o.x - c.x, o.z - c.z) < 25) o.morale -= .25; }
 }
 
 const sf = s => MELEE.staminaFloor + (1 - MELEE.staminaFloor) * s / 100;
@@ -1205,7 +1210,7 @@ function morale(b, dt) {
     if (!g.broken && g.alive > 0) {
       let fighting = 0;
       for (const a of g.agents) if (isActive(a) && a.state !== 'rout') fighting++;
-      if (fighting < g.agents.length * .25) { g.broken = true; b.frenchMorale -= MORALE.divisionBroken; b.events.push({ type: 'groupBroken', id: g.id }); }
+      if (fighting < g.agents.length * .25) { g.broken = true; b.frenchMorale -= MORALE.divisionBroken; b.events.push({ type: 'groupBroken', id: g.id, kind: g.type, rear: g.rear, x: g.x, left: fighting }); }
       // Light troops lose heart quickly once half of them are gone.
       if (g.def.weight === 'light' && !g.wavering && fighting < g.agents.length * .5) {
         g.wavering = true;
@@ -1379,7 +1384,7 @@ function checkEnd(b) {
   if (!b.standard.alive || broken >= 2 || !b.companies.some(c => !c.household && c.men > 0 && c.state !== 'broken')) return finish(b, false);
   const active = b.agents.some(a => isActive(a) && a.state !== 'rout');
   if (!active && !b.pending.length && !b.more && b.t - b.waveStart > 3) {
-    for (const a of b.agents) if (a.state === 'rout') { a.state = 'gone'; a.group.alive--; b.stats.routed++; }
+    for (const a of b.agents) if (a.state === 'rout') { a.state = 'gone'; a.group.alive--; b.stats.routed++; b.frenchLost++; }
     if (b.wave >= b.data.waves.length - 1) return finish(b, true);
     b.phase = 'between';
     earn(b, ECONOMY.waveBonus);

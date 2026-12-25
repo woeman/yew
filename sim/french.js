@@ -24,16 +24,24 @@ export function choose(b, d, i) {
 const ORDER = Object.keys(TROOPS);
 export function advance(b) {
   // Men who were driven off come on again with the next division.
-  const foot = b.stats.routed - (b.f.counted || 0), left = b.f.hand;
-  b.f.counted = b.stats.routed;
-  if (b.wave >= 0) refresh(b);
+  const foot = b.stats.routed - (b.f.counted || 0), left = b.f.hand, pressing = b.phase === 'battle', before = S.summary(b).men;
+  if (pressing && !canPress(b)) return false;
+  // Sent in on the heels of the last division, the next gives Henry no time to fill his ranks.
+  if (b.wave >= 0 && !pressing) refresh(b);
+  b.f.mended = S.summary(b).men - before;
   if (!S.startWave(b)) return false;
+  b.f.counted = b.stats.routed;
   b.f.until = b.t + RULES.spell;
   b.f.hand = [...b.f.hands[b.wave], ...left].sort((p, q) => ORDER.indexOf(p) - ORDER.indexOf(q));
   if (b.wave && floor(foot * RULES.back) >= 8) { b.f.hand.push('rallied'); b.f.back = min(40, floor(foot * RULES.back)); }
-  b.f.ready = { left: 0, centre: 0, right: 0 }; b.f.rally = 1; b.more = true;
+  b.f.ready = { left: 0, centre: 0, right: 0 }; b.more = true;
+  // A division sent in on the last one's heels has no fresh trumpets.
+  if (!pressing) b.f.rally = 1;
+  b.f.pressed = pressing;
   return true;
 }
+// The next division can go in once all of this one has been on the field for a while.
+export const canPress = b => b.phase === 'battle' && !b.f.hand.length && !b.pending.length && b.wave < DIVISIONS.length - 1 && b.t - b.f.last > RULES.press;
 // Between divisions Henry closes up his ranks and gives the best places to his best bowmen.
 function refresh(b) {
   const E = RULES.english;
@@ -56,10 +64,10 @@ export const waitFor = (b, lane) => max(0, b.f.ready[lane] - b.t);
 export function send(b, type, lane) {
   const at = b.f.hand.indexOf(type), T = TROOPS[type];
   if (b.phase !== 'battle' || at < 0 || (!T.round && waitFor(b, lane) > 0)) return false;
-  b.f.hand.splice(at, 1); b.f.sent++;
+  b.f.hand.splice(at, 1); b.f.sent++; b.f.last = b.t;
   for (const g of T.groups) b.pending.push({
     ...g, count: type === 'rallied' ? b.f.back : g.count, at: b.t + (T.round ? 8 : .1),
-    ...(T.round ? {} : { route: lane, aim: lane }),
+    ...(T.round ? {} : { route: lane, aim: lane }), ...(b.f.pressed ? { tired: RULES.crush } : {}),
   });
   if (!T.round) b.f.ready[lane] = b.t + RULES.lane;
   b.more = b.f.hand.length > 0;

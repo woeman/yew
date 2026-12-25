@@ -107,7 +107,8 @@ export const SEASONS = [
 export const LEADERS = {
   from: 165, tooClose: 28,     // marked between these distances from the line, in metres
   extraWounds: 1, household: .15,   // his own wounds, and the share of volley arrows that get through to him
-  shock: .3, cohesion: .35,    // what his men lose when the player brings him down
+  shock: .3, cohesion: .2,     // what his men lose when the player brings him down
+  near: 9, far: .3,            // those within this many metres see him fall; the rest feel only this share of it
   bounty: 25, cheer: .06,      // crowns for him; heart your company takes from each man you bring down
 };
 

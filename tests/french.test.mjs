@@ -10,7 +10,7 @@ const ok = (is, text) => { if (!is) bad++; console.log(is ? 'ok  ' : 'FAIL', tex
 const LANE = ['left', 'centre', 'right'];
 const alive = b => b.agents.filter(a => S.isActive(a) && a.state !== 'rout').length;
 
-// Shields and shot first, then riders on the wing that is weakest, then the nobles together on one side.
+// Shields and shot first, then everyone after them down the one track where the English are weakest.
 function thinker(b) {
   const f = b.f, h = f.hand;
   const line = F.lineOf(b), lanes = ['right', 'centre', 'left'];
@@ -19,12 +19,14 @@ function thinker(b) {
   if (h.includes('raiders')) F.send(b, 'raiders');
   const order = ['shields', 'crossbows', 'nobles', 'knives', 'rallied', 'riders', 'squires'];
   const next = order.find(t => h.includes(t));
-  if (next && F.waitFor(b, lane) <= 0) F.send(b, next, next === 'crossbows' ? 'centre' : lane);
+  if (next && F.waitFor(b, lane) <= 0) F.send(b, next, lane);
   const a = b.agents.filter(q => S.isActive(q) && q.state !== 'rout' && q.z > -45);
   if (f.rally && a.length > 25) F.rally(b);
 }
 // Sends whatever comes first down each track in turn, as fast as it can.
 function careless(b) { const h = b.f.hand; if (h.length) { const l = LANE[b.f.sent % 3]; F.send(b, h[0], l); } }
+// The same, but with the trumpets blown at the best moment and each division sent on the heels of the last.
+function noisy(b) { careless(b); if (b.f.rally && b.agents.filter(q => S.isActive(q) && q.state !== 'rout' && q.z > -45).length > 25) F.rally(b); if (F.canPress(b)) F.advance(b); }
 // One troop at a time, waiting for each to be beaten.
 function timid(b) { if (b.f.hand.length && alive(b) < 4 && !b.pending.length) F.send(b, b.f.hand[0], LANE[b.f.sent % 3]); }
 
@@ -51,9 +53,10 @@ const tally = (name, bot, option) => {
 };
 const smart0 = tally('thinker', thinker, 0), smart1 = tally('thinker', thinker, 1);
 const rush = tally('careless', careless, 1), slow = tally('timid', timid, 1);
-const smart = (smart0.rate + smart1.rate) / 2;
+const smart = (smart0.rate + smart1.rate) / 2, loud = tally('noisy', noisy, 1);
 ok(smart >= .5, `a thinking player usually breaks the line (${smart.toFixed(2)})`);
 ok(rush.rate < smart && rush.rate <= .5, `sending men anywhere usually fails (${rush.rate.toFixed(2)})`);
+ok(loud.rate <= smart, `trumpets and haste do not make up for having no plan (${loud.rate.toFixed(2)})`);
 ok(slow.rate <= .25, `sending them in one at a time fails, as it did (${slow.rate.toFixed(2)})`);
 ok(smart0.min > 4 && smart0.min < 14, `it runs ${smart0.min.toFixed(1)} minutes`);
 
@@ -65,6 +68,7 @@ ok(F.send(b, 'riders', 'left') && !F.send(b, 'riders', 'left') && F.send(b, 'rid
 ok(!F.send(b, 'raiders', 'left'), 'only troops in hand can be sent');
 for (let i = 0; i < 200; i++) S.step(b, .05);
 ok(b.phase === 'battle', 'the division waits while there are men in hand');
+ok(!F.canPress(b) && !F.advance(b), 'the next division cannot go in while there are men in hand');
 ok(F.rally(b) > 0 && F.rally(b) === 0, 'the trumpets sound once in each division');
 ok(DIVISIONS.every(d => d.hand.every(t => TROOPS[t])), 'every troop in a hand exists');
 console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

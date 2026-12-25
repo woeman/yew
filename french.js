@@ -1,6 +1,7 @@
 // Yew • the screens for Agincourt from the French side: a hand of troops, three tracks, and the trumpets.
 // The rules are in sim/french.js. play.js hands over the parts of the page this shares (`ui`).
 import { TROOPS, RULES, DIVISIONS } from './data/french.js';
+import { FRENCH } from './data/agincourt.js';
 import * as S from './sim/battle.js';
 import * as H from './sim/choices.js';
 import * as F from './sim/french.js';
@@ -17,12 +18,13 @@ const SIDE = { right: 'Left', centre: 'Centre', left: 'Right' };       // the si
 
 export function frenchSide(b, ui) {
   const $ = id => document.getElementById(id), { set } = ui;
+  let raid = false, shout = 0;
   let picked = null, drawn = '', warned = -1, clock = -1;
   F.command(b);
 
   const panel = document.createElement('nav');
   panel.id = 'host'; panel.hidden = true; panel.setAttribute('aria-label', 'Your division');
-  panel.innerHTML = `<div class="host-top"><span id="host-hint"></span><button id="rally">Trumpets</button></div><div id="hand"></div><div id="lanes">${F.LANES.map(l =>
+  panel.innerHTML = `<div class="host-top"><span id="host-hint"></span><button id="press" hidden>Next division</button><button id="rally">Trumpets</button></div><div id="hand"></div><div id="lanes">${F.LANES.map(l =>
     `<button data-lane="${l}"><b>${SIDE[l]}</b><small></small><i title="English still standing here"><u></u></i></button>`).join('')}</div>`;
   $('td').append(panel);
   const lanes = [...panel.querySelectorAll('[data-lane]')];
@@ -34,7 +36,8 @@ export function frenchSide(b, ui) {
   }
   function hint() {
     if (chosen()) return chosen().round ? 'Tap any track. They ride round the woods on their own.' : `${chosen().does}. Now choose a track.`;
-    if (!b.f.hand.length) return 'Every man is on the field. The next division waits for the outcome.';
+    if (F.canPress(b)) return 'All are on the field. Send the next division on their heels, and Henry gets no time to fill his ranks. Wait, and beaten men can rally.';
+    if (!b.f.hand.length) return b.wave < DIVISIONS.length - 1 ? 'Every man is on his way.' : 'Every man is on the field. This is the last of them.';
     return `Choose a troop · ${Math.ceil(F.timeLeft(b))} s until ${b.wave < DIVISIONS.length - 1 ? 'the next division pushes forward' : 'the men still waiting ride away'}`;
   }
   function refresh() {
@@ -66,6 +69,7 @@ export function frenchSide(b, ui) {
     });
     $('rally').disabled = !b.f.rally || b.phase !== 'battle' || !b.agents.some(a => S.isActive(a));
     $('rally').hidden = !b.f.rally;
+    $('press').hidden = !F.canPress(b);
   }
   lanes.forEach(btn => { btn.onclick = () => {
     const type = picked, lane = btn.dataset.lane;
@@ -78,6 +82,11 @@ export function frenchSide(b, ui) {
     const n = F.rally(b);
     if (!n) return ui.toast('There is no one on the field to hear them.', 2, null);
     ui.sound.cue(1); ui.buzz([30, 60, 30]); ui.toast(`The trumpets sound. ${n} men find fresh heart and catch their breath.`, 3, null);
+  };
+
+  $('press').onclick = () => {
+    if (!F.canPress(b)) return;
+    begin(); ui.toast(DIVISIONS[b.wave].history, 7, null);
   };
 
   // ------------------------------------------------ between divisions
@@ -97,7 +106,14 @@ export function frenchSide(b, ui) {
     ui.battle(); panel.hidden = false;
     ui.banner(`Division ${['I', 'II', 'III'][b.wave]}`, DIVISIONS[b.wave].name, '', 2.6); ui.sound.cue(1);
     if (!b.wave) ui.toast(b.data.hint, 5);
+    else if (b.f.mended > 0) ui.toast(`While you formed up, ${b.f.mended} fresh men filled Henry’s ranks.`, 5, null);
     refresh();
+  }
+  // How close it came, so that a defeat says what to try.
+  function near() {
+    const line = F.lineOf(b), open = F.LANES.map((l, i) => [line[i], SIDE[l].toLowerCase()]).filter(([m]) => m > F.GIVES).sort((p, q) => p[0] - q[0]);
+    const broken = 3 - open.length, [left, side] = open[0];
+    return ` ${broken ? 'You broke one part of the line and needed two.' : 'No part of the line gave way.'} The ${side} came nearest: ${Math.round(left * 100)} in every 100 men were still standing there, and it breaks at ${F.GIVES * 100}. ${broken ? 'Put more weight there once the first part is gone.' : 'Send your men against one or two parts of the line, not all three.'}`;
   }
   return {
     F, panel, pick, begin, muster,
@@ -118,17 +134,33 @@ export function frenchSide(b, ui) {
       if (t === 20 && b.f.hand.length && warned !== b.wave) { warned = b.wave; ui.toast(`${b.f.hand.length} ${b.f.hand.length > 1 ? 'troops have' : 'troop has'} still to go in.`, 3, null); }
       set('wave-count', b.f.hand.length ? `${b.f.hand.length} in hand` : 'All on the field');
     },
-    tick(dt) { F.defend(b, dt); },
+    tick(dt) {
+      F.defend(b, dt);
+      // Say what the raiders are doing while they do it.
+      if (!raid && b.baggage.raided > 0) { raid = true; ui.toast('Your raiders are in the English baggage, burning arrows.', 4, null); ui.buzz(40); }
+      if (b.standard.alive && b.t > shout) {
+        const n = S.danger(b).standard;
+        if (n > 3) { shout = b.t + 25; ui.toast(`${n} of your men are at the royal standard. Bring it down and the day is won.`, 4, null); }
+      }
+    },
     // The camera stands behind the men it follows, looking at the English line over their heads.
     follow(dt, act) {
       const v = ui.field.view, k = Math.min(1, dt * .8), tall = ui.portrait();
       let z = -108, x = 0;
-      if (act.length) { const lead = act.reduce((m, a) => (a.z > m.z ? a : m), act[0]); z = Math.max(-112, Math.min(-26, lead.z - 6)); x = lead.x * (tall ? .6 : .45); }
+      if (act.length) {
+        const lead = act.reduce((m, a) => (a.z > m.z ? a : m), act[0]), close = lead.z > -60;
+        z = Math.max(-112, Math.min(-26, lead.z - 6)); x = lead.x * (tall ? (close ? .9 : .7) : .45);
+        // It keeps to one fight while that lasts, and does not swing from wing to wing.
+        const here = act.filter(a => a.z > -45 && Math.abs(a.x - v.x) < 22).length;
+        if (close && here > 3) x = v.x;
+      }
       v.z += (z - v.z) * k; v.x += (x - v.x) * k; v.dist += ((tall ? 92 : 84) - v.dist) * k;
     },
     event(e) {
       if (e.type === 'rodeAway') ui.toast('The men still waiting have seen enough. They ride away.', 4, null);
-      else if (e.type === 'companyBroken') { ui.toast('An English company has broken!', 3, null); ui.buzz(40); }
+      else if (e.type === 'companyBroken' || e.type === 'companyLost') { ui.toast('An English company has broken!', 3, null); ui.buzz(40); }
+      else if (e.type === 'groupBroken' && e.rear) ui.toast(raid ? 'The raiders make off with their plunder.' : 'The raiders are beaten before they reach the carts.', 4, null);
+      else if (e.type === 'groupBroken') ui.toast(`Your ${(FRENCH[e.kind]?.name || 'men').toLowerCase()} on the ${e.x < -14 ? 'right' : e.x > 14 ? 'left' : 'centre'} have broken${b.f.rally ? '. Sound the trumpets to turn some of them round' : ''}.`, 3.5, null);
       else if (e.type === 'standardFell') ui.toast('The royal standard is down!', 4, null);
       else if (e.type === 'impale') ui.toast('Your horses are on the stakes. Send riders where the stakes are down, or men on foot.', 4, 'impale');
       else if (e.type === 'captured') ui.toast('Men too tired to stand are giving themselves up.', 4, 'yield');
@@ -144,7 +176,7 @@ export function frenchSide(b, ui) {
       const how = !b.standard.alive ? 'The royal standard has fallen, and the English with it.' : 'Two parts of the English line gave way.';
       ui.card(won ? 'Victory for France' : 'Defeat', won ? 'The English line is broken' : 'The line still stands',
         `<p>${won ? `${how} It took ${n === 1 ? 'one division' : n === 2 ? 'two divisions' : 'all three divisions'}.` : `All three divisions have gone in${b.f.fled ? ', and the last men rode away without fighting' : ''}. ${s.men} of ${s.start} English still stand.`}
-          You sent ${s.frenchStart} men forward and lost ${s.frenchLost}, ${s.captured} of them prisoners. The English lost ${s.englishLost}.</p>
+         ${won ? '' : near()} You sent ${s.frenchStart} men forward and lost ${s.frenchLost}, ${s.captured} of them prisoners. The English lost ${s.englishLost}.</p>
          <p>${Math.round(s.arrowsUsed).toLocaleString()} arrows came down on your men.</p><p><i>${won ? 'This is not what happened. ' : ''}${b.data.won}</i></p>${ui.beside(H.decisions(b))}`,
         ['Fight again', ui.restart], ['Title', ui.quit]);
     },

@@ -17,7 +17,9 @@ export const TROOPS = {
 export const RULES = {
   lane: 13,                // seconds before the same track can take another troop
   handover: 3,             // seconds a troop takes to come up once it is sent
-  rally: { heart: .4, breath: 30 },   // what the trumpets give every man on the field, once in each division
+  rally: { heart: .4, breath: 12 },   // what the trumpets give every man on the field, once in each division
+  press: 35,               // seconds after the last troop is sent before the next division may follow
+  crush: 25,               // the breath those men lose, pushing up through the crowd in front
   back: .4,                // share of the foot who fled that will come on again with the next division
   arrows: 1500,            // arrows in each English cart: Henry had been on the road since Harfleur
   spell: 110,              // seconds a division has to send its men before the next one pushes forward (the last rides away)

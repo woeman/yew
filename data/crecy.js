@@ -20,7 +20,7 @@ export const CRECY = {
   guns: { at: [[-16, 6], [16, 6], [34, 4]], range: 170 },
   field: { depth: 250, behind: 80, halfWidthNear: 72, halfWidthFar: 92, wetBase: .16, wetNoise: .16, centreWet: .05, flood: false },
   weather: ['dry', 'dry', 'dry', 'dry', 'dry', 'dry'],
-  light: [1, .9, .72, .5, .3, .16],     // how much of the day is left as each wave comes
+  light: [1, .9, .74, .54, .38, .26],     // how much of the day is left as each wave comes
   army: [
     { unit: 'archers', x: -58, z: -4, face: -.28 }, { unit: 'archers', x: -42, z: -2, face: -.18 }, { unit: 'archers', x: -26, z: 0, face: -.08 },
     { unit: 'menAtArms', x: -13, z: 0 }, { unit: 'archers', x: -2, z: 2 }, { unit: 'menAtArms', x: 11, z: 0 },
@@ -53,18 +53,18 @@ export const CRECY = {
     { name: 'Charge after charge', herald: 'They come as they arrive, one lord’s men after another, on every side. The light is going. Save your volleys for the horses.',
       history: 'One English account counts fifteen charges, though the number is disputed. Each lord attacked as he reached the field, so the French never struck all together.',
       leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'mountedMaa', route: 'right', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
-      groups: [{ type: 'mountedMaa', count: 20, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 20, route: 'right', delay: 10, aim: 'right' },
-               { type: 'coutilier', count: 26, route: 'centre', from: 40, delay: 6 }, { type: 'mountedMaa', count: 18, route: 'centre', delay: 22, aim: 'centre' }] },
+      groups: [{ type: 'mountedMaa', count: 20, route: 'left', delay: 0, aim: 'left', grit: 1.5 }, { type: 'mountedMaa', count: 20, route: 'right', delay: 6, aim: 'right', grit: 1.5 },
+               { type: 'coutilier', count: 32, route: 'centre', from: 40, delay: 6 }, { type: 'mountedMaa', count: 22, route: 'centre', delay: 16, aim: 'centre', grit: 1.5 }] },
     { name: 'The Prince hard pressed', herald: 'Men-at-arms on foot are coming for the Prince’s banner, with riders on both wings. Bodkins, and hold the centre whatever happens.',
       history: 'Edward, Prince of Wales, was sixteen and led the front division. No one called him the Black Prince until the 1500s.',
       leaders: [{ type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }, { type: 'mountedMaa', route: 'right', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
-      groups: [{ type: 'footMaa', count: 84, route: 'centre', from: 110, delay: 0, aim: 'centre' }, { type: 'banner', count: 2, delay: 0, attach: 0 },
+      groups: [{ type: 'footMaa', count: 84, route: 'centre', from: 110, delay: 0, aim: 'centre', grit: 1.2 }, { type: 'banner', count: 2, delay: 0, attach: 0 },
                { type: 'mountedMaa', count: 18, route: 'right', delay: 8, aim: 'right' }, { type: 'mountedMaa', count: 18, route: 'left', delay: 16, aim: 'left' }] },
     { name: 'In the dark', herald: 'It is night. They are riding at the noise, and you will hardly see them before they are on the slope. This is the last of them.',
       history: 'The attacks went on after dark and stopped around midnight. King Philip was wounded in the face by an arrow and had to be led away.',
       leaders: [{ type: 'mountedMaa', route: 'centre', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'banner', name: 'Banner lord', why: 'The last lord still leading men forward.' }],
-      groups: [{ type: 'mountedMaa', count: 24, route: 'centre', delay: 0, aim: 'centre' }, { type: 'varlet', count: 26, route: 'left', delay: 7 }, { type: 'varlet', count: 26, route: 'right', delay: 10 },
-               { type: 'footMaa', count: 72, route: 'centre', from: 110, delay: 8, aim: 'centre' }, { type: 'banner', count: 2, delay: 8, attach: 3 }] },
+      groups: [{ type: 'mountedMaa', count: 26, route: 'centre', delay: 0, aim: 'centre', grit: 1.6 }, { type: 'varlet', count: 26, route: 'left', delay: 5, grit: 1.6 }, { type: 'varlet', count: 26, route: 'right', delay: 8, grit: 1.6 },
+               { type: 'footMaa', count: 84, route: 'centre', from: 110, delay: 8, aim: 'centre', grit: 1.5 }, { type: 'banner', count: 2, delay: 8, attach: 3 }] },
   ],
   // The decisions of the day, read by sim/choices.js. `henry` marks what the king did.
   choices: {
