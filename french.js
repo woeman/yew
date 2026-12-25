@@ -38,7 +38,7 @@ export function frenchSide(b, ui) {
   }
   function hint() {
     if (chosen()) return chosen().round ? 'Tap any track. They ride round the woods on their own.' : `${chosen().does}. Now choose a track.`;
-    if (F.canCall(b)) return 'Few are still fighting. Call them back, and those who get away can come on again with the next division.';
+    if (F.canCall(b)) return 'Few are still fighting. Call them back, and those who get away can come on again.';
     if (!b.f.hand.length) return b.wave < DIVISIONS.length - 1 ? 'Every man is on his way.' : 'Every man is on the field. This is the last of them.';
     if (F.timeLeft(b) <= 0) return 'Time is up. Send the men you still have, or they go in with the next division.';
     return `Choose a troop · ${Math.ceil(F.timeLeft(b))} s until ${b.wave < DIVISIONS.length - 1 ? 'the next division pushes forward' : 'the men still waiting ride away'}`;
