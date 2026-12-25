@@ -3,45 +3,17 @@
 import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=5';
 import { lift } from './ridge.js';
+import { planks } from './harfleur.js';
 
 const { sin, cos, abs, max, min, floor, PI } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const lambert = (color, extra) => new T.MeshLambertMaterial({ color, ...extra });
 
-// A tree in full leaf: a trunk, a few boughs, and masses of leaf made of small loose triangles.
-function woods(scene, b, r, bank) {
-  const wood = new Batch(), leaf = new Batch();
-  const bark = [0x3a2c22, 0x463528].map(c => new T.Color(c)), greens = [0x3c4a1f, 0x4c5a26, 0x2c3a1b, 0x5d6430].map(c => new T.Color(c));
-  const tree = (x, z, h) => {
-    const y = bank(x, z) - .4, top = V(x + r(-.6, .6), y + h * .62, z + r(-.6, .6));
-    wood.log(V(x, y, z), top, .035 * h, .02 * h, bark[floor(r(0, 2))], 5);
-    const crowns = 5 + floor(r(0, 3));
-    for (let i = 0; i < crowns; i++) {
-      const a = i / crowns * PI * 2 + r(0, 1), out = h * r(.1, .27), cx = x + cos(a) * out, cz = z + sin(a) * out, cy = y + h * r(.5, .9), rad = h * r(.15, .24);
-      wood.log(V(x, y + h * .4, z), V(cx, cy, cz), .012 * h, .005 * h, bark[0], 3);
-      for (let k = 0; k < 34; k++) {
-        const u = r(0, PI * 2), v = r(-.7, 1), s = Math.sqrt(max(0, 1 - v * v)), px = cx + cos(u) * s * rad, py = cy + v * rad * .8, pz = cz + sin(u) * s * rad;
-        // Lit from above, dark underneath.
-        const c = greens[floor(r(0, 4))].clone().multiplyScalar(.55 + .55 * (v + .7) / 1.7 + r(-.08, .12)), j = leaf.p.length / 3, w = rad * r(.3, .5);
-        for (let q = 0; q < 3; q++) { const g = u + q * 2.1 + r(-.4, .4); leaf.vertex(V(px + cos(g) * w * .8, py + r(-.5, .5) * w, pz + sin(g) * w * .8), c); }
-        leaf.i.push(j, j + 1, j + 2);
-      }
-    }
-  };
-  const f = b.field, depth = f.def.depth;
-  for (let i = 0; i < 74; i++) {
-    const s = i % 2 ? 1 : -1, z = r(-depth - 30, 88), wall = z > -30 ? 9 : 4;
-    tree(s * (f.halfWidth(z) + r(wall, 50)), z, r(8, 15));
-  }
-  for (let i = 0; i < 42; i++) tree(r(-130, 130), -depth - r(22, 60), r(8, 14));
-  wood.draw(scene, 'Trunks and boughs', new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
-  leaf.draw(scene, 'August leaves', new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
-}
-
 // The mill Edward watched from: a boarded box turning on one post, with four cloth sails.
-function windmill(scene, x, y, z) {
+function windmill(scene, x, y, z, r) {
   const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = -.5; g.name = 'The windmill';
-  const oak = lambert(0x5c4a3a), dark = lambert(0x3a2d22), roof = lambert(0x54463a, { flatShading: true }), cloth = lambert(0xcdbf9f, { side: T.DoubleSide });
+  const boards = planks(r); boards.wrapS = boards.wrapT = T.RepeatWrapping;
+  const oak = lambert(0x8f7860, { map: boards }), dark = lambert(0x3a2d22), roof = lambert(0x7d6a58, { map: boards, flatShading: true }), cloth = lambert(0xcdbf9f, { side: T.DoubleSide });
   const add = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0, to = g) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, ry, rz); to.add(m); return m; };
   add(new T.CylinderGeometry(.35, .45, 6, 8), dark, 0, 3, 0);
   for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(.17, .2, 5.4, 5), dark, cos(i * PI / 2 + PI / 4) * 1.5, 2.1, sin(i * PI / 2 + PI / 4) * 1.5, sin(i * PI / 2 + PI / 4) * -.62, 0, cos(i * PI / 2 + PI / 4) * .62);
@@ -91,8 +63,7 @@ function guns(scene, at) {
 }
 
 export function ridgeScenery(scene, b, r, bank, fx, live) {
-  woods(scene, b, r, bank);
-  const sails = windmill(scene, 27, bank(27, 66), 66);
+  const sails = windmill(scene, 27, bank(27, 66), 66, r);
   wagons(scene, r, bank);
   const pieces = b.data.guns ? guns(scene, b.data.guns.at) : [];
   const flash = new T.PointLight(0xffb45e, 0, 50, 1.4); scene.add(flash);
@@ -112,9 +83,8 @@ export function ridgeScenery(scene, b, r, bank, fx, live) {
       for (const g of pieces) {
         g.kick *= Math.exp(-dt * 4); g.body.position.z = g.kick * .5;
         if (g.wait >= 0 && (g.wait -= dt) < 0) {
-          g.kick = 1; flash.position.set(g.x, 1.6, g.z - 2.5); flash.intensity = 420;
-          fx.burst('fire', g.x, 1, g.z - 1.6, 10, 1.3); fx.burst('powder', g.x, 1.1, g.z - 2.4, 14, 1.5);
-          fx.burst('mud', g.shot.x, .2, g.shot.z, 16, 1.8); fx.burst('dust', g.shot.x, .5, g.shot.z, 6, 1.5);
+          g.kick = 1; flash.position.set(g.x, 1.6, g.z - 2.5); flash.intensity = 620;
+          fx.gun(g.x, 1, g.z - 1.5, .95); fx.ball(g.shot.x, g.shot.z, 1.1);
           g.on?.(g.x);
         }
       }

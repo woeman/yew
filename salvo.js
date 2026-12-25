@@ -3,10 +3,10 @@ import * as T from './three.module.min.js';
 import {delay} from './line.js?v=5';
 
 const gravity=9.81, V=()=>new T.Vector3(), axis=new T.Vector3(0,0,1);
-const capacity=420, groundCount=220, lodgedCount=80;
+const lodgedCount=80;
 const {min,max,abs,random}=Math;
 
-function shape(wake){
+function shape(wake,plain=false){
   const p=[],rgba=[],index=[];
   function point(x,y,z,c,a=1){
     p.push(x,y,z);
@@ -23,7 +23,10 @@ function shape(wake){
       index.push(a,b,a+1,b,b+1,a+1);
     }
   }
-  if(!wake){
+  if(plain&&!wake){
+    band(-.86,-.04,.010,.011,3,0x7d5836);
+    band(-.05,0,.019,0,3,0xb3b9ba);
+  }else if(!wake){
     band(-.86,-.06,.009,.011,6,0x654226);
     band(-.075,-.04,.012,.017,5,0xa59172);
     band(-.04,0,.018,0,4,0xb3b9ba);
@@ -54,7 +57,10 @@ function shape(wake){
   return geo;
 }
 
-export function makeSalvo(scene,line,impact){
+// opts, for the tower defence view: capacity (arrows in the air), ground (shafts left standing), plain (a shaft
+// with fewer corners) and landed(x,z), called as each one strikes the earth.
+export function makeSalvo(scene,line,impact,opts={}){
+  const capacity=opts.capacity||420, groundCount=opts.ground||220;
   const active=[], stuck=[], dirt=[], dir=V(), delta=V(), contact=V(), prev=V(), spread=V();
   const rot=new T.Quaternion(), scale=V(), mat=new T.Matrix4(), inv=new T.Matrix4();
   const gold=new T.Color(0xffd09a), bright=new T.Color(0xfff3da), perfect=new T.Color(0xffad61);
@@ -68,7 +74,7 @@ export function makeSalvo(scene,line,impact){
     scene.add(mesh);
     return mesh;
   }
-  const arrows=batch('Yew • ash war arrows',shape(false),new T.MeshLambertMaterial({
+  const arrows=batch('Yew • ash war arrows',shape(false,opts.plain),new T.MeshLambertMaterial({
     side:T.DoubleSide,vertexColors:true,emissive:0x150e09
   }),capacity+groundCount+lodgedCount);
   const trails=batch('Yew • flight wakes',shape(true),new T.MeshBasicMaterial({
@@ -122,7 +128,7 @@ export function makeSalvo(scene,line,impact){
   }
   function embed(s,r,kind){
     s.alive=false;
-    matrix(s);
+    matrix(s,opts.plain?1.35:1);
     mat.setPosition(contact.copy(s.p).addScaledVector(dir,r?.045:.09));
     if(r){
       const parent=kind===1?r.shield:r.root;
@@ -134,6 +140,7 @@ export function makeSalvo(scene,line,impact){
       if(!dirt[cursor])dirt[cursor]=new T.Matrix4();
       dirt[cursor].copy(mat);
       cursor=(cursor+1)%groundCount;
+      if(opts.landed)opts.landed(s.p.x,s.p.z);
     }
     impact(r,s.p,kind,s.hero,s.focus,s.power);
   }
@@ -195,7 +202,7 @@ export function makeSalvo(scene,line,impact){
       active[live++]=s;
       if(s.wait>0)continue;
       arrows.setMatrixAt(arrows.count++,matrix(s,s.hero?1.12:api.fat));
-      scale.setScalar(s.focus?1.5:s.hero?1.18:1);
+      if(opts.plain)scale.set(api.wake,api.wake,1.5);else scale.setScalar(s.focus?1.5:s.hero?1.18:1);
       trails.setMatrixAt(trails.count,mat.compose(s.p,rot,scale));
       trails.setColorAt(trails.count++,s.focus?perfect:s.hero?bright:gold);
     }
@@ -219,6 +226,15 @@ export function makeSalvo(scene,line,impact){
     return n;
   }
   // fat: how much thicker than life an arrow is drawn, so it can be seen from a distance.
-  const api={reset,tick,fire,volley,shower,fat:1.65};
+  // A shaft standing in a fallen man or horse: height up from the ground, leaning back the way it came.
+  function plant(x,y,z){
+    dir.set(random()*.7-.35,-.8,.35+random()*.5).normalize();rot.setFromUnitVectors(axis,dir);
+    if(!dirt[cursor])dirt[cursor]=new T.Matrix4();
+    dirt[cursor].compose(contact.set(x,y,z),rot,scale.set(1.35,1.35,1));
+    cursor=(cursor+1)%groundCount;
+  }
+  // wake: how much wider than life the pale streak behind an arrow is drawn.
+  // day: how much light there is for the streaks to catch.
+  const api={reset,tick,fire,volley,shower,plant,fat:1.65,wake:1,day(k){trails.material.color.setScalar(k);}};
   return api;
 }

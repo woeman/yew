@@ -30,9 +30,20 @@ Drawn in `render/arms1346.js`. The arms were checked against published lists of 
 | No armour on the horses | The article says the French horses had none. Cloth covers were common and are assumed here. |
 | Royal arms strewn with lilies | The three-lily shield came later in the century. |
 
-Still wrong for 1346: the helmets are the pointed, visored bascinets of the 1415 model, a generation or more too late, and the plate at knee and elbow is heavier than most men had.
+Helmets (`render/helms1346.js`). The snouted visor of the Agincourt model came in about 1380, so nobody wears it here. The encyclopedia article on the bascinet has it open-faced or with a fairly flat visor in the 1330s and 1340s, with mail hung from its edge on staples, and says that by the middle of the century the great helm was giving way to it. So most men wear the open bascinet, plainer men a kettle hat over a mail hood, and about three riders in ten a great helm. That share is a guess, and so is the gold circlet that marks King John. Visored bascinets existed by 1346 and are left out.
+
+Still wrong for 1346: the plate at knee and elbow is heavier than most men had, and every man on foot or horseback has the same face.
 
 The loading pictures are imagined scenes. `crecy-genoese`, `crecy-blind-king` and `crecy-windmill` were painted with an image model (Muse Image 2) for Yew, to match `crecy-the-slope`, which came from the ChatGPT art batches. In the windmill picture the tips of the bows curl more than a longbow's would. The facts beside them (`data/loading.js`) rest on the sources above; the books they name were not opened.
+
+## The march to Crécy
+
+Crécy opens with the march there when it is chosen from the list of battles. Text is in `data/march1346.js`, the town stories in `data/places.js`. Checked against the encyclopedia articles on the [Crécy campaign](https://en.wikipedia.org/wiki/Cr%C3%A9cy_campaign), the [Battle of Blanchetaque](https://en.wikipedia.org/wiki/Battle_of_Blanchetaque) and the [siege of Calais](https://en.wikipedia.org/wiki/Siege_of_Calais_(1346)); the baptism of Louis IX at Poissy is from the [Paris Region tourist board](https://www.visitparisregion.com/en/notre-dame-collegiate-church-in-poissy).
+
+- On record: the landing on 12 July, Caen stormed on 26 July and plundered for five days, the broken bridge at Rouen, the bridge mended at Poissy and the march north on 16 August, the camp by Acheux on 24 August, and about 3,500 men holding the ford.
+- Loose: the ford is dated 24 August. The article puts the camp at Acheux on that evening and the fight on the next morning; the day is given differently in different accounts. Edward landed at Saint-Vaast-la-Hougue, which lies off the left edge of the map, so the first stop is Caen.
+- The road drawn between Caen, Poissy and Acheux is a guess through Lisieux and past Beauvais. Only the named stops are certain.
+- The painting is the one made for October 1415, so some trees are already turning. The French banner on this map is strewn with lilies, as it was in 1346.
 
 ## What the game adds
 

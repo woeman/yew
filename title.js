@@ -4,13 +4,15 @@ const $ = id => document.getElementById(id);
 
 // Everything the first battle draws. Fetched behind the title so that Play is quick, and so that the
 // offline worker has a whole game to keep. tests/title.test.mjs checks that each file is there.
-export const FIRST_FIELD = `Bill.bytes BillFar.bytes BillPaint.webp Billman.bytes BillmanFar.bytes BillmanFarPaint.png
-BillmanMini.bytes BillmanNormal.jpg BillmanPaint.webp FallowBump.webp Longbow.bytes LongbowFar.bytes
+export const FIRST_FIELD = `road/map.webp GroundGrain.webp Bill.bytes BillFar.bytes BillPaint.webp Billman.bytes BillmanFar.bytes BillmanFarPaint.png
+BillmanMini.bytes BillmanNormal.jpg BillmanPaint.webp Longbow.bytes LongbowFar.bytes
 LongbowPaint.webp ManAtArms.bytes ManAtArmsFar.bytes ManAtArmsFarPaint.png ManAtArmsMini.bytes ManAtArmsNormal.jpg
-ManAtArmsPaint.webp MountFar.bytes MountGear.webp MountRig.bytes Soil.webp Stake.bytes
+ManAtArmsPaint.webp MountFar.bytes MountGear.webp MountRig.bytes Stake.bytes
 StakeFar.bytes StakeNormal.jpg StakePaint.webp StormBay.webp StormBayFace.webp StormBayN.webp
 StormBlaze.webp StormBlazeN.webp StormGrey.webp StormGreyFace.webp TownWall.jpg heraldry/albret-surcoat.jpg
-heraldry/france-shield.jpg heraldry/royal-shield.jpg sound/line.bin`.split(/\s+/);
+heraldry/france-shield.jpg heraldry/royal-shield.jpg sound/line.bin road/english.webp road/french.webp
+road/cog.webp road/seal-red.webp road/seal-blue.webp road/rose.webp road/living.webp
+road/scenes/landing.webp road/scenes/guns.webp`.split(/\s+/);
 
 export function showTitle({ fresh, label, note }) {
   $('menu').hidden = false; $('menu').classList.toggle('fresh', fresh);

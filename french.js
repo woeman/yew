@@ -52,7 +52,7 @@ export function frenchSide(b, ui) {
       $('hand').textContent = '';
       for (const t in count) {
         const T = TROOPS[t], btn = document.createElement('button'), n = t === 'rallied' ? b.f.back : F.menIn(b, T.groups[0]);
-        btn.dataset.troop = t; btn.className = t === picked ? 'on' : ''; btn.setAttribute('aria-pressed', t === picked);
+        btn.dataset.troop = t; btn.className = `i-${T.icon}${t === picked ? ' on' : ''}`; btn.setAttribute('aria-pressed', t === picked);
         btn.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[T.icon]}"/></svg><b>${T.name}</b><small>${n} men${count[t] > 1 ? ` · ×${count[t]}` : ''}</small>`;
         btn.onclick = () => pick(t);
         $('hand').append(btn);
@@ -134,7 +134,7 @@ export function frenchSide(b, ui) {
          <p><b>Keep at one part.</b> Leave it in peace and Henry moves men there. Between divisions he fills scattered gaps with ease, but a part that is torn open stays open.</p>
          <p><b>The mud</b> decides the day. Every man and horse who uses a track churns it deeper, and men in plate who wade through it arrive with no strength left. Use fresh ground, or send lighter men.</p>
          <p><b>The arrows</b> run out in the end. Great shields and crossbowmen draw them first, and raiders can burn the carts.</p>
-         <p>No division can wait for ever. Send your men before their time is up.</p>`, ['Go on', orderOfBattle]);
+         <p>No division can wait for ever. Send your men before their time is up.</p>`, ['Go on', () => ui.film(orderOfBattle)]);
     },
     hud() {
       const s = S.summary(b), coming = b.pending.reduce((n, p) => n + p.count, 0);

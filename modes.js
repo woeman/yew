@@ -20,6 +20,12 @@ const BATTLES = {
 export const isMode = mode => mode in BATTLES;
 export const battleFor = (mode, seed) => (BATTLES[mode] || (() => AGINCOURT))(seed);
 
+// Crécy chosen from the list opens with the march there; fighting it again does not.
+const MARCH = 'yew-march';
+export function marchesFirst(mode) {
+  try { const m = sessionStorage.getItem(MARCH); sessionStorage.removeItem(MARCH); return mode === 'crecy' && m === mode; } catch { return false; }
+}
+
 // ---------------------------------------------------------------- the best score on this phone
 // Each level has its own; Fair keeps the name it had before there were levels.
 const KEY = (mode, at = FAIR) => 'yew-best-' + mode + (at === FAIR ? '' : '-' + LEVELS[at].id);
@@ -34,7 +40,7 @@ export function keepBest(mode, score, at) {
 const endlessBest = mode => { const s = bestOf(mode, level()); return s ? `Your best on ${LEVELS[level()].name}: ${s.waves} ${s.waves === 1 ? 'wave' : 'waves'}` : `Not yet tried on ${LEVELS[level()].name}`; };
 
 const CARDS = [
-  { mode: 'crecy', when: '26 August 1346', title: 'Crécy', sub: 'Hold the Ridge', text: 'Edward III on a hilltop, horse pits instead of stakes, and charges that go on into the dark.', note: () => 'Six waves · about ten minutes' },
+  { mode: 'crecy', when: '26 August 1346', title: 'Crécy', sub: 'Hold the Ridge', text: 'Edward III on a hilltop, horse pits instead of stakes, and charges that go on into the dark. It opens with the march across France.', note: () => 'Six waves · about ten minutes' },
   { mode: 'french', when: '25 October 1415', title: 'The French side', sub: 'Break the English line', text: 'Agincourt from the other end of the field. Three divisions, three muddy tracks, and Henry’s archers waiting.', note: () => 'Three divisions · about eight minutes' },
   { mode: 'endless-agincourt', when: 'A battle that never was', title: 'Endless: the mud', sub: 'The field at Agincourt', text: 'Waves that keep coming and keep growing. See how long your line can stand.', note: () => endlessBest('endless-agincourt') },
   { mode: 'endless-crecy', when: 'A battle that never was', title: 'Endless: the ridge', sub: 'The slope at Crécy', text: 'The same, uphill, through one night after another.', note: () => endlessBest('endless-crecy') },
@@ -51,10 +57,10 @@ export function showBattles(goTo, back) {
     for (const [tag, cls, text] of [['small', 'when', c.when], ['b', '', c.title], ['i', '', c.sub], ['span', '', c.text], ['small', 'note', c.note()]]) {
       const el = document.createElement(tag); el.className = cls; el.textContent = text; btn.append(el);
     }
-    btn.onclick = () => goTo(c.mode);
+    btn.onclick = () => { try { sessionStorage.setItem(MARCH, c.mode); } catch { /* closed */ } goTo(c.mode); };
     list.append(btn);
   }
-  const out = document.createElement('button'); out.className = 'plain'; out.textContent = 'Back';
+  const out = document.createElement('button'); out.className = 'plain'; out.textContent = '‹ Back';
   out.onclick = () => { box.remove(); back(); };
   list.append(out); box.append(list);
   document.getElementById('game').append(box);

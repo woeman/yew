@@ -12,21 +12,12 @@ const el = (tag, cls = '', text) => { const e = document.createElement(tag); if 
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`;
 
 // ---------------------------------------------------------------- medals, drawn
-// A struck disc with a sign for each battle. The metal is the level it was won at.
-const SIGNS = {
-  harfleur: 'M13 37h22M15 33l19-9 3 6-19 7zM18 37a4.5 4.5 0 1 0 .1 0M33 21l4-4',
-  corbie: 'M17 39V11M17 12h17l-5 6 5 6H17',
-  bethencourt: 'M10 25h28M14 25v7M24 25v7M34 25v7M10 36c4-3 7 3 11 0s7 3 11 0 4 0 6 0',
-  agincourt: 'M15 39l6-27M24 39V10M33 39l-6-27M12 31h24',
-  calais: 'M14 38V19h20v19M14 19v-5h4v3h4v-3h4v3h4v-3h4v5M21 38v-8a3 3 0 0 1 6 0v8',
-  crecy: 'M20 39l2-17h4l2 17zM24 20L13 11M24 20l11-9M24 20l-9 11M24 20l9 11',
-  french: 'M24 10c-6 7-5 12 0 17 5-5 6-10 0-17M23 27c-5-9-13-6-10 1 2 3 5 2 6 0M25 27c5-9 13-6 10 1-2 3-5 2-6 0M17 30h14M24 30v9',
-  'endless-agincourt': 'M24 25c-4-6-12-6-12 0s8 6 12 0 12-6 12 0-8 6-12 0M14 38h20',
-  'endless-crecy': 'M24 21c-4-6-12-6-12 0s8 6 12 0 12-6 12 0-8 6-12 0M11 39l13-9 13 9',
-};
+// Struck medals, painted on one sheet (assets/ui/medals.webp): a column for each battle and a row for each metal.
+// The metal is the level it was won at. The last row is the empty place a medal has still to fill.
+const SIGNS = ['harfleur', 'corbie', 'bethencourt', 'agincourt', 'calais', 'crecy', 'french', 'endless-agincourt', 'endless-crecy'];
 function medal(id, metal, size = '') {
   const m = el('i', `medal m${metal ?? -1} ${size}`);
-  m.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="rim" cx="24" cy="24" r="22"/><circle class="beads" cx="24" cy="24" r="19.4"/><path d="${SIGNS[id]}"/></svg>`;
+  m.style.setProperty('--n', SIGNS.indexOf(id)); m.style.setProperty('--m', metal ?? METALS.length);
   return m;
 }
 const nameOf = id => MEDALS.find(m => m.id === id).name;
