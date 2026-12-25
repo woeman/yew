@@ -21,6 +21,7 @@ for (const [k, x] of made) {
 const has = (d, ...names) => names.every(n => needed(d.look).some(k => k.startsWith(n)));
 check(has(CRECY, 'smallgun', 'hornbow', 'thunder', 'pit', 'spade', 'crickets'), 'Crécy has its own guns, crossbows, storm and pits');
 check(!has(AGINCOURT, 'smallgun') && !has(AGINCOURT, 'thunder'), 'other fields do not make Crécy’s sounds');
+check([AGINCOURT, CRECY, FRENCH_DAY, ...Object.values(BATTLES)].every(d => has(d, 'hooves', 'rumble', 'press', 'host', 'drums', 'flight', 'hail', 'crash', 'tumble', 'yell', 'hurt')), 'every battle has hooves, arrow storms, shouting and the crash of a charge');
 check(has(BATTLES.harfleur, 'fire') && has(BATTLES.bethencourt, 'river'), 'fire at Harfleur, water at Béthencourt');
 check([AGINCOURT, CRECY, FRENCH_DAY, ...Object.values(BATTLES)].every(d => has(d, 'clash', 'fall', 'roar', 'march', 'melee')), 'every battle has the sounds of fighting');
 const pieces = ['title', 'harfleur', 'corbie', 'bethencourt', 'agincourt', 'crecy'];
