@@ -6,7 +6,8 @@ import { makeRoad, roll } from './road.js';
 import * as S from './sim/battle.js';
 import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
-import { Sound } from './audio.js?v=4';
+import { Sound } from './audio.js?v=5';
+import { makeField, volumeSliders } from './sound/field.js';
 import { LOADING_FACTS, pick } from './data/history.js';
 
 const $ = id => document.getElementById(id);
@@ -26,6 +27,11 @@ const D = camp ? C.battleOf(camp) : AGINCOURT;
 const b = S.createBattle(D, { seed: +params.get('seed') || (Date.now() % 100000), deploy: true });
 const WAVES = D.waves.length;
 const sound = new Sound();
+// The captains' words are shown as well as spoken, so nothing is lost with the sound off.
+const around = makeField(sound, { onSay(who, text) {
+  $('say').hidden = !who;
+  if (who) { set('say-who', who.name); set('say-text', text); }
+} });
 let field, stand, speed = 2, fieldSpeed = 2, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
 let screen = 'menu', tool = null, selected = null, watching = false;
 // Timers on the game's own clock, so they stop while paused and can be stepped frame by frame.
@@ -281,7 +287,7 @@ let cine = null;
 function openWave() {
   const w = D.waves[b.wave];
   banner(`Wave ${ROMAN[b.wave]}`, w.name, '', 3.2);
-  sound.cue(1); buzz(60); battery();
+  sound.cue(1); buzz(60); battery(); later(3.6, around.waveOpens(b));
   cine = { t: 0, for: 3.2, group: null };
 }
 // At Harfleur the great guns speak as each wave opens.
@@ -351,7 +357,7 @@ function soundHorn() {
 }
 function callEarly() {
   if (!S.canCallEarly(b)) return;
-  S.startWave(b); setWaveTitle(); sound.cue(1); banner(`Wave ${ROMAN[b.wave]}`, D.waves[b.wave].name);
+  S.startWave(b); setWaveTitle(); sound.cue(1); later(1.5, around.waveOpens(b)); banner(`Wave ${ROMAN[b.wave]}`, D.waves[b.wave].name);
   toast(`${D.waves[b.wave].name}: they come on early. +${ECONOMY.earlyBonus} crowns for your nerve.`, 3, null);
 }
 
@@ -400,6 +406,7 @@ function pause() {
   const w = D.waves[Math.max(0, b.wave)];
   card('Paused', screen === 'battle' ? w.name : `${D.name}, ${D.date}`, `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
     ['Resume', () => { paused = false; }], [sound.muted ? 'Sound: off' : 'Sound: on', () => { setMute(!sound.muted); paused = false; pause(); }], ['Start again', restart], ['Title', quit]);
+  $('card-text').append(volumeSliders(around));
 }
 
 // ---------------------------------------------------------------- battle HUD
@@ -436,6 +443,7 @@ function hud() {
   refreshOrders();
   suggest(s);
   flanks();
+  around.watchQuivers(b);
   if (s.arrowsLeft < 800 && b.wave < WAVES - 1) toast('Arrows are running short. Buy more sheaves before the next wave.', 4, 'short' + b.wave);
 }
 
@@ -581,6 +589,7 @@ function soundFrame(dt) {
     near = Math.min(near, -a.z);
   }
   sound.tick(dt, riders ? 1 - near / 150 : 0, riders, stand.state.drawing ? stand.state.draw : 0);
+  around.tick(b, screen, dt, S);
 }
 // Every volley and blow is heard once, however fast the battle runs.
 function soundEvent(e) {
@@ -596,7 +605,7 @@ function soundEvent(e) {
 }
 function events() {
   for (const e of b.events) {
-    soundEvent(e);
+    soundEvent(e); around.event(e, b, panOf);
     if (e.type === 'captured') float(`Ransom +${Math.max(1, Math.round(e.ransom * ECONOMY.perCapture))}`, e.x, 2, e.z, 'gold');
     else if (e.type === 'leader' && !watching) {
       const spec = b.leader?.leader;
@@ -889,7 +898,7 @@ function bindPointer(canvas) {
         field.overlay.ghost = e.pointerType === 'mouse' ? ghostFor(p) : null;
       } else if (g.kind === 'stakes' && p) {
         const list = tap ? S.stakeLine(b, p.x - 3, p.z, p.x + 3, p.z) : S.stakeLine(b, g.start.x, g.start.z, p.x, p.z);
-        if (list.length) undo.push({ type: 'stakes', list });
+        if (list.length) { undo.push({ type: 'stakes', list }); [0, .22, .4].forEach(t => later(t, () => around.hit('mallet', .3, 0, .1))); }
         else toast(S.stakesLeft(b) ? S.canPlace(b, 'stakes', p.x, p.z) || 'No room for stakes there.' : 'Every stake is planted. Undo a line to plant elsewhere.', 2.5, null);
         field.overlay.line = null;
         if (!S.stakesLeft(b)) tool = null;
