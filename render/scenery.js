@@ -1,8 +1,8 @@
 // Yew • what makes each field its own place: light, ground, and the things that stand around it.
 // A battle's data names its `look`. The battle rules never read any of this.
 import * as T from '../three.module.min.js';
-import { Batch } from '../world.js?v=4';
-import { loadCrowd } from '../line.js?v=4';
+import { Batch } from '../world.js?v=5';
+import { loadCrowd } from '../line.js?v=5';
 import { makeTown, houses, church, wallTexture, MOAT } from './harfleur.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot } = Math;

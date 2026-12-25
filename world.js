@@ -374,8 +374,8 @@ export function storm(scene, glow, r, rain=644) {
 export async function makeWorld(scene,renderer){
   const loader=new T.TextureLoader();
   const [soil,bump]=await Promise.all([
-    loadAsset(()=>loader.loadAsync(new URL('./assets/Soil.png',import.meta.url).href)),
-    loadAsset(()=>loader.loadAsync(new URL('./assets/FallowBump.png',import.meta.url).href))
+    loadAsset(()=>loader.loadAsync(new URL('./assets/Soil.webp',import.meta.url).href)),
+    loadAsset(()=>loader.loadAsync(new URL('./assets/FallowBump.webp',import.meta.url).href))
   ]);
   soil.colorSpace=T.SRGBColorSpace;
   for(const map of [soil,bump]){

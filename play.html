@@ -15,6 +15,37 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./play.css">
+<!-- Everything play.js imports, so a phone asks for it all at once and not one layer at a time.
+     tests/preload.test.mjs keeps the list true. -->
+<link rel="modulepreload" href="./play.js">
+<link rel="modulepreload" href="./data/agincourt.js">
+<link rel="modulepreload" href="./campaign.js">
+<link rel="modulepreload" href="./data/campaign.js">
+<link rel="modulepreload" href="./data/battles.js">
+<link rel="modulepreload" href="./road.js">
+<link rel="modulepreload" href="./sim/battle.js">
+<link rel="modulepreload" href="./sim/choices.js">
+<link rel="modulepreload" href="./data/choices.js">
+<link rel="modulepreload" href="./render/battle3d.js">
+<link rel="modulepreload" href="./three.module.min.js">
+<link rel="modulepreload" href="./line.js?v=5">
+<link rel="modulepreload" href="./assets.js">
+<link rel="modulepreload" href="./render/view.js">
+<link rel="modulepreload" href="./salvo.js?v=5">
+<link rel="modulepreload" href="./world.js?v=5">
+<link rel="modulepreload" href="./render/fx.js">
+<link rel="modulepreload" href="./render/horses.js">
+<link rel="modulepreload" href="./mount.js?v=4">
+<link rel="modulepreload" href="./render/pace.js">
+<link rel="modulepreload" href="./render/arms.js">
+<link rel="modulepreload" href="./render/scenery.js">
+<link rel="modulepreload" href="./render/harfleur.js">
+<link rel="modulepreload" href="./render/mood.js">
+<link rel="modulepreload" href="./fps/stand.js">
+<link rel="modulepreload" href="./bow.js">
+<link rel="modulepreload" href="./fps/ballistics.js">
+<link rel="modulepreload" href="./audio.js?v=4">
+<link rel="modulepreload" href="./data/history.js">
 </head>
 <body>
 <main id="game">

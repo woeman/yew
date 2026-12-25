@@ -39,7 +39,7 @@ export function makeStand(field) {
   bow.pose(0, -1, false);
   // The bow hangs in a frame of its own, so narrowing the view on the target does not blow up the hands.
   const frame = new T.Group();
-  camera.add(frame); frame.add(bow.root);
+  camera.add(frame); frame.add(bow.root); frame.visible = false;   // drawn only while the player holds it
 
   // Arrows in flight and arrows stuck in the mud.
   const MAX = 48;
@@ -101,7 +101,7 @@ export function makeStand(field) {
 
   function enter(b, c) {
     if (!c) return false;
-    st.active = true; st.company = c;
+    st.active = true; st.company = c; frame.visible = true;
     // The middle of the front rank.
     st.slot = Math.floor((Math.ceil(c.start / c.def.ranks) - 1) / 2);
     st.base = c.face || 0;
@@ -112,7 +112,7 @@ export function makeStand(field) {
     return true;
   }
   function exit() {
-    st.active = false; st.drawing = false; st.draw = 0; st.lock = null; st.follow = null; st.followT = 0;
+    st.active = false; frame.visible = false; st.drawing = false; st.draw = 0; st.lock = null; st.follow = null; st.followT = 0;
     field.hideSlot = null; field.fp = null;
     bow.pose(0, -1, false);
   }
