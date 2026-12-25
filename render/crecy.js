@@ -112,9 +112,8 @@ export function ridgeScenery(scene, b, r, bank, fx, live) {
       for (const g of pieces) {
         g.kick *= Math.exp(-dt * 4); g.body.position.z = g.kick * .5;
         if (g.wait >= 0 && (g.wait -= dt) < 0) {
-          g.kick = 1; flash.position.set(g.x, 1.6, g.z - 2.5); flash.intensity = 420;
-          fx.burst('fire', g.x, 1, g.z - 1.6, 10, 1.3); fx.burst('powder', g.x, 1.1, g.z - 2.4, 14, 1.5);
-          fx.burst('mud', g.shot.x, .2, g.shot.z, 16, 1.8); fx.burst('dust', g.shot.x, .5, g.shot.z, 6, 1.5);
+          g.kick = 1; flash.position.set(g.x, 1.6, g.z - 2.5); flash.intensity = 620;
+          fx.gun(g.x, 1, g.z - 1.5, .95); fx.ball(g.shot.x, g.shot.z, 1.1);
           g.on?.(g.x);
         }
       }

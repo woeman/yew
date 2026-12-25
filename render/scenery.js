@@ -92,8 +92,8 @@ async function siege(scene, b, r, bank, fx) {
         g.hinge.rotation.x = -g.lift * 1.35;
         g.barrel.position.z = g.kick * .9;
         if (g.wait >= 0 && (g.wait -= dt) < 0) {
-          g.kick = 1; flash.position.set(g.x, 2.4, g.z - 5); flash.intensity = 900;
-          fx.burst('fire', g.x, 1.6, g.z - 4.5, 16, 2.2); fx.burst('powder', g.x, 1.8, g.z - 5.5, 20, 2);
+          g.kick = 1; flash.position.set(g.x, 2.4, g.z - 5); flash.intensity = 650;
+          fx.gun(g.x, 1.6, g.z - 4.2, 1.5);
           const [x, y] = g.aim; strike(x + r(-5, 5), y + r(-1.5, 1.5) - g.shots * .7, 2.5 + g.shots * .35); g.shots++;
           g.on?.(g.x);
         }
@@ -159,7 +159,7 @@ async function river(scene, b, r, bank, fx, look, clock) {
         else z += 0;
         const y = z > z0 && z < z1 ? .5 : max(0, bank(x, z));
         men.place(i, x, y, z, PI + (go && z < 27 ? (i % 4 < 2 ? -.9 : .9) : 0), (.97 + .06 * off) * big);
-        fx.shadow(x, z + .3, big, 1.6 * big);
+        fx.shadow(x, z, big);
         if (go) men.animate(i, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), .8); else men.animate(i, floor(off * 5), t / 5 + off, 5, 0, 0);
       }
       men.commit(N);
