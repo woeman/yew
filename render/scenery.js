@@ -3,6 +3,7 @@
 import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=5';
 import { loadCrowd } from '../line.js?v=5';
+import { folk, headOf, loadHeads } from './folk.js';
 import { makeTown, houses, church, planks, wallTexture, MOAT } from './harfleur.js';
 import { ridgeScenery } from './crecy.js';
 import { RIVER } from './ground.js';
@@ -111,7 +112,8 @@ async function river(scene, b, r, bank, fx, look, clock) {
   const patch = mend.draw(scene, 'The break, mended with doors', mat);
   houses(scene, r, 12, i => { let x, z; do { x = (i % 2 ? 1 : -1) * r(16, 80); z = r(76, 104); } while (flown('river', x, z, 3)); return [x, bank(x, z), z, .9]; }, { wall: 0xa89a86, roof: 0x7a6440 });
   // The army crossing: it waits on the far side until the break is mended, then never stops coming.
-  const N = 48, men = await loadCrowd('Billman', false, N, { palette: true, normal: true, bare: true, tint: new T.Color(1.5, 1.4, 1.25) });
+  const N = 48, men = await loadCrowd('Longbow', true, N, { folk: folk('Longbow', true), kit: (await loadHeads())('Longbow') });
+  for (let i = 0; i < N; i++) { men.is(i, 9000 + i); men.cap(i, headOf(9000 + i, 'archer')); }
   men.mesh.name = 'The army crossing'; scene.add(men.mesh);
   let walked = 0, over = false;
   return {

@@ -23,7 +23,7 @@ const PARTS = { Longbow: { trunk: [2, 3, 4], arm: [6, 7, 31, 32], leg: [36, 37, 
 const any = list => list.map(j => `abs(jointId.x-${j}.)<.5`).join('||');
 
 // The body: jack, hose and St George's cross, which Henry ordered every man to wear before and behind.
-export function clothe(material, file, cross) {
+function clothe(material, file, cross) {
   const part = PARTS[file], before = material.onBeforeCompile;
   material.customProgramCacheKey = () => 'yew-folk-v1' + file + cross;
   material.onBeforeCompile = s => {
@@ -121,7 +121,9 @@ export async function loadHeads() {
 }
 
 // A man's own numbers, and what he wears on his head.
-export const numbers = id => [pick(id, 11), pick(id, 12), pick(id, 13), pick(id, 14)];
+const numbers = id => [pick(id, 11), pick(id, 12), pick(id, 13), pick(id, 14)];
 const HEADS = { archer: [['kettle', .42], ['cap', .64], ['hood', .82], ['bascinet', .92], ['coif', 1]], foot: [['kettle', .40], ['bascinet', .62], ['hood', .80], ['cap', .93], ['coif', 1]] };
 export const headOf = (id, kind) => { const n = pick(id, 15); return HEADS[kind].find(([, to]) => n < to)[0]; };
-export const girth = id => .95 + .12 * pick(id, 16);
+const wide = id => .95 + .12 * pick(id, 16);
+
+export const folk = (file, cross) => ({ numbers, girth: wide, clothe: file && (m => clothe(m, file, cross)) });      // for loadCrowd

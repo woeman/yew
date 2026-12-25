@@ -448,7 +448,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   // Weapons ride on the same joint palette: one small mesh for each kind.
   const arms=Object.entries(kit||{}).flatMap(([name,made])=>{
     if(made.helm){
-      const hm=made.material(texture),one=(g,size)=>({helm:made.helm,size,...batch(share(g),hm,file+' • '+name+(size===SMALL?' • small':''),false,!!made.folk)});
+      const hm=made.material(texture),one=(g,size)=>({helm:made.helm,size,sized:!!made.small,...batch(share(g),hm,file+' • '+name+(size===SMALL?' • small':''),false,!!made.folk)});
       return made.small?[one(made.geometry,0),one(made.small,SMALL)]:[one(made.geometry,0)];
     }
     const wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
@@ -492,7 +492,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
         if(seen[i]===UNSEEN)continue;
         last=i;add(seen[i]===SMALL?small:full,i);
         if(arms.length)for(const w of arms){
-          if(w.helm){if(w.helm===helm[i]&&(!mini||(w.size===SMALL)===(seen[i]===SMALL)))add(w,i);}
+          if(w.helm){if(w.helm===helm[i]&&(!w.sized||(w.size===SMALL)===(seen[i]===SMALL)))add(w,i);}
           else if(w.held===held[i]||w.held==='all')add(w,i);
         }
       }

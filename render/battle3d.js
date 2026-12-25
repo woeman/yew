@@ -11,7 +11,7 @@ import { makeFx } from './fx.js';
 import { makeHorses, fetchHorses } from './horses.js';
 import { see, level, UNSEEN, SMALL } from './view.js';
 import { makePacer, warm } from './pace.js';
-import { clothe, girth, headOf, loadHeads, numbers } from './folk.js';
+import { folk, headOf, loadHeads } from './folk.js';
 import { weapon, bannerCloth, chargeAtlas, coatFor, woolFor, kitFor, paviseMesh, trapperSheet, ENGLISH } from './arms.js';
 import { lookOf, makeScenery } from './scenery.js';
 import { makeGround } from './ground.js';
@@ -202,7 +202,7 @@ export async function makeBattlefield(canvas, b) {
   const dressOf = a => (old ? coat1346(a, b) : coatFor(a));
   const flag = { geometry: bannerCloth(), map: arms.france, held: 'banner' };
   // The plain men differ in dress, face and build. At Crécy the French foot have the helmets of 1346.
-  const heads = await loadHeads(), folk = (file, cross) => ({ numbers, girth, clothe: file && (m => clothe(m, file, cross)) });
+  const heads = await loadHeads();
   const helms = old ? await loadHelms() : null, headgear = close => (old ? helms.foot(close) : {});
   const heavyKit = close => ({ ...headgear(close), lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
   const lightKit = close => ({ ...(old ? headgear(close) : heads('Billman')), ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
