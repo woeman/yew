@@ -276,10 +276,10 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
   const mat = new T.ShaderMaterial({
     uniforms,
     vertexShader: `
-      varying vec3 xyz,N;${bend()}
-      void main(){ xyz=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; gl_Position=projectionMatrix*viewMatrix*vec4(xyz,1.); }`,
+      varying vec3 xyz,N; varying float rise;${bend()}
+      void main(){ xyz=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; rise=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(xyz,1.); }`,
     fragmentShader: `
-      varying vec3 xyz,N;
+      varying vec3 xyz,N; varying float rise;
       uniform sampler2D paintA,paintB,grainL,grainN,churn; uniform vec4 area,grid; uniform vec3 fogTint,key,shade,mud,skyLow,skyHigh,sun; uniform float day,t,fogNear,fogFar,damp;
       void main(){
         vec2 p=xyz.xz, uv=(p-area.xy)/area.zw;
@@ -300,6 +300,7 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
         float low=B.a-.55*(mix(l2.g,l1.g,.4)-.5);
         float flooded=smoothstep(.40,.56,wetness.g+.42*(low-.42));
         float pool=max(flooded*.95,smoothstep(.80,.98,low*.72+damp*.55+churned*.34)*.85);
+        pool*=1.-smoothstep(.04,.30,rise);                // water lies on the flat, not on the banks
         float wet=max(max(churned*.9,damp*.6*(1.-green*.7)),smoothstep(.25,.6,wetness.g+.3*(low-.4)));
         green*=1.-.85*churned;
 
@@ -324,7 +325,7 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
         vec3 lake=normalize(vec3(n2.z*.05+sin(p.y*5.+p.x*1.3+t*2.4)*.012*close,1.,n2.w*.05+sin(p.x*4.3-p.y*2.+t*2.)*.012*close));
         vec3 back=reflect(-V,lake); float fres=.04+.96*pow(1.-max(0.,dot(V,lake)),4.);
         vec3 sky=mix(skyLow*.8,skyHigh,smoothstep(0.,.42,back.y))*(.8+.2*sin(back.x*9.+back.y*14.+t*.04));
-        vec3 water=mix(mud*.55*shade+sky*.07,sky*.86,fres)+pow(clamp(dot(back,sun),0.,1.),260.)*(.30-.24*smoothstep(8.,40.,cameraPosition.y))*key*lit;
+        vec3 water=mix(mud*vec3(.9,.80,.66)*(.8+.45*l2.g)*shade+sky*(.10+.22*smoothstep(.35,.75,l2.r)),sky*.86,fres)+pow(clamp(dot(back,sun),0.,1.),70.)*smoothstep(.55,.9,l1.g)*.12*key*lit;
         colour=mix(colour,water,pool);
         // From high above, the field is lifted out of the dusk so men stand out against it.
         colour*=1.+.18*smoothstep(10.,50.,cameraPosition.y);

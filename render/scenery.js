@@ -109,9 +109,9 @@ async function river(scene, b, r, bank, fx, look, clock) {
   for (let i = 0; i < 9; i++) { const z = gap[0] + .6 + i, x = r(-1.2, 1.2); mend.log(V(x - 1.1, .56, z), V(x + 1.1, .58, z + r(-.4, .4)), .12, .12, oak[2], 4); }
   way.draw(scene, 'The causeway', mat);
   const patch = mend.draw(scene, 'The break, mended with doors', mat);
-  houses(scene, r, 12, i => { const x = (i % 2 ? 1 : -1) * r(16, 80), z = r(76, 104); return [x, bank(x, z), z, .9]; }, { wall: 0xa89a86, roof: 0x7a6440 });
+  houses(scene, r, 12, i => { let x, z; do { x = (i % 2 ? 1 : -1) * r(16, 80); z = r(76, 104); } while (flown('river', x, z, 13)); return [x, bank(x, z), z, .9]; }, { wall: 0xa89a86, roof: 0x7a6440 });
   // The army crossing: it waits on the far side until the break is mended, then never stops coming.
-  const N = 48, men = await loadCrowd('Billman', false, N, { palette: true, normal: true, tint: new T.Color(0xa89c8a) });
+  const N = 48, men = await loadCrowd('Billman', false, N, { palette: true, normal: true, bare: true, tint: new T.Color(1.5, 1.4, 1.25) });
   men.mesh.name = 'The army crossing'; scene.add(men.mesh);
   let walked = 0, over = false;
   return {
@@ -170,10 +170,18 @@ function baggage(kit, r, bank, z) {
 }
 
 // ---------------------------------------------------------------- what grows
+// The opening shot of a battle flies along these lines (SIGHTS in play.js), so nothing tall may stand in them: [x, z] to [x, z].
+const FLIGHT = { ridge: [50, 128, 8, 44], siege: [26, -112, -7, 33], fields: [-30, -178, 14, 36], river: [26, 82, 10, 58] };
+function flown(look, x, z, room) {
+  const f = FLIGHT[look]; if (!f) return false;
+  const dx = f[2] - f[0], dz = f[3] - f[1], u = max(0, min(1, ((x - f[0]) * dx + (z - f[1]) * dz) / (dx * dx + dz * dz)));
+  return (x - f[0] - dx * u) ** 2 + (z - f[1] - dz * u) ** 2 < room * room;
+}
+
 function planting(scene, b, look, r, land, sheet, mat, ground) {
   const f = b.field, depth = f.def.depth, behind = f.def.behind, trees = [], tufts = [], y = land.at, name = look.name;
   const routes = Object.values(b.routes || {}), clear = (x, z) => routes.reduce((m, rt) => min(m, rt.project(x, z).d - rt.half), 99);
-  const tree = (x, z, h, kind) => trees.push({ x, y: y(x, z) - .15, z, h, kind }), side = i => (i % 2 ? -1 : 1), KIND = ['oak', 'elm', 'ash'];
+  const tree = (x, z, h, kind) => { if (kind === 'shrub' || !flown(name, x, z, 11)) trees.push({ x, y: y(x, z) - .15, z, h, kind }); }, side = i => (i % 2 ? -1 : 1), KIND = ['oak', 'elm', 'ash'];
   const edge = z => f.halfWidth(z);
   // Bushes in a broken line where the open ground ends, thick at the foot of the wood.
   const brush = (n, from, to, lo, hi) => { for (let i = 0; i < n; i++) { const z = r(from, to), x = side(i) * (edge(z) + r(lo, hi)); tree(x, z, r(.8, 2.1), 'shrub'); } };

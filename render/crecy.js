@@ -3,15 +3,17 @@
 import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=5';
 import { lift } from './ridge.js';
+import { planks } from './harfleur.js';
 
 const { sin, cos, abs, max, min, floor, PI } = Math;
 const V = (x, y, z) => new T.Vector3(x, y, z);
 const lambert = (color, extra) => new T.MeshLambertMaterial({ color, ...extra });
 
 // The mill Edward watched from: a boarded box turning on one post, with four cloth sails.
-function windmill(scene, x, y, z) {
+function windmill(scene, x, y, z, r) {
   const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = -.5; g.name = 'The windmill';
-  const oak = lambert(0x5c4a3a), dark = lambert(0x3a2d22), roof = lambert(0x54463a, { flatShading: true }), cloth = lambert(0xcdbf9f, { side: T.DoubleSide });
+  const boards = planks(r); boards.wrapS = boards.wrapT = T.RepeatWrapping;
+  const oak = lambert(0x8f7860, { map: boards }), dark = lambert(0x3a2d22), roof = lambert(0x7d6a58, { map: boards, flatShading: true }), cloth = lambert(0xcdbf9f, { side: T.DoubleSide });
   const add = (geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0, to = g) => { const m = new T.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.set(rx, ry, rz); to.add(m); return m; };
   add(new T.CylinderGeometry(.35, .45, 6, 8), dark, 0, 3, 0);
   for (let i = 0; i < 4; i++) add(new T.CylinderGeometry(.17, .2, 5.4, 5), dark, cos(i * PI / 2 + PI / 4) * 1.5, 2.1, sin(i * PI / 2 + PI / 4) * 1.5, sin(i * PI / 2 + PI / 4) * -.62, 0, cos(i * PI / 2 + PI / 4) * .62);
@@ -61,7 +63,7 @@ function guns(scene, at) {
 }
 
 export function ridgeScenery(scene, b, r, bank, fx, live) {
-  const sails = windmill(scene, 27, bank(27, 66), 66);
+  const sails = windmill(scene, 27, bank(27, 66), 66, r);
   wagons(scene, r, bank);
   const pieces = b.data.guns ? guns(scene, b.data.guns.at) : [];
   const flash = new T.PointLight(0xffb45e, 0, 50, 1.4); scene.add(flash);

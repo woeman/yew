@@ -40,8 +40,9 @@ export function plantSheet(rand) {
   // A mass of leaves seen from outside: dark within, bright at the front.
   const mass = (n, size, reach, tone) => { for (let i = 0; i < n; i++) { const u = i / n, a = r(0, 2 * PI), d = sqrt(r()) * reach * (1 + .18 * sin(a * 5 + 1) + .12 * sin(a * 9)); leaf(128 + cos(a) * d, 128 + sin(a) * d, r(0, 7), size * r(.7, 1.3), size * r(.26, .42), (46 + 190 * u) * r(.8, 1.08), tone); } };
   const boughs = (n, dark = 60) => { x.strokeStyle = `rgb(${dark},${dark * .82 | 0},${dark * .66 | 0})`; for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + r(-.3, .3); let px = 128, py = 128, t = a; x.lineWidth = 5; for (let k = 0; k < 5; k++) { const q = t + r(-.5, .5), l = r(17, 27); x.beginPath(); x.moveTo(px, py); px += cos(q) * l; py += sin(q) * l; x.lineTo(px, py); x.stroke(); x.lineWidth *= .68; const s = q + (k % 2 ? .8 : -.8); x.beginPath(); x.moveTo(px, py); x.lineTo(px + cos(s) * l, py + sin(s) * l); x.stroke(); } } };
-  cell(AT.leaves, () => { boughs(5, 50); mass(620, 24, 112); });
-  cell(AT.sprays, () => { boughs(7, 56); mass(400, 23, 114); });
+  const fresh = v => { const k = r(.78, 1.12); return `rgb(${v * k | 0},${min(255, v * r(.94, 1.06)) | 0},${v * r(.4, .72) | 0})`; };
+  cell(AT.leaves, () => { boughs(5, 50); mass(980, 17, 113, fresh); });
+  cell(AT.sprays, () => { boughs(7, 56); mass(620, 17, 115, fresh); });
   const gold = v => { const k = r(.75, 1.15); return `rgb(${min(255, v * 1.14 * k) | 0},${min(255, v * r(.78, 1.05)) | 0},${v * r(.45, .8) | 0})`; };
   cell(AT.autumn, () => { boughs(8, 62); mass(360, 22, 114, gold); });
   cell(AT.twigs, () => { boughs(10, 74); boughs(6, 90); mass(60, 20, 112, gold); });

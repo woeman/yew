@@ -93,7 +93,8 @@ export function makeWater(scene, land, ground, clock, [x0, x1, z0, z1], y, { tin
         vec2 uv=(p.xz-area.xy)/area.zw; float shadow=(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)?texture2D(paintB,uv).b:0.;
         vec3 under=mix(tint*2.6+vec3(.03,.024,.012),tint,smoothstep(.0,1.1,depth))*(shade+key*.5*(1.-.7*shadow));
         vec3 c=mix(under+sky*.05,sky*(1.-.45*shadow),f*.92);
-        c+=pow(max(0.,dot(R,sun)),300.)*key*(.5-.42*smoothstep(8.,40.,cameraPosition.y))*(1.-shadow)+pow(max(0.,dot(R,sun)),30.)*key*.02*(1.-shadow);
+        float glint=n(q*vec2(1.1,2.6)+vec2(t*.5,-t*.8));       // the hidden sun comes back as sparks, not as a disc
+        c+=pow(max(0.,dot(R,sun)),70.)*smoothstep(.62,.95,glint)*key*.34*near_*(1.-shadow)+pow(max(0.,dot(R,sun)),30.)*key*.02*(1.-shadow);
         c+=smoothstep(.12,.0,abs(depth-.07))*.05*(shade+key*.4);                    // a pale line where it laps
         c*=mix(vec3(.30,.36,.5),vec3(1.),day);
         gl_FragColor=vec4(mix(c,fogTint,min(.92,smoothstep(fogNear,fogFar,far))),smoothstep(-.02,.30,depth)*.95);
