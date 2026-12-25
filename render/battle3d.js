@@ -2,12 +2,15 @@
 // (sim/battle.js) and never changes it. World units are metres; the English
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
-import { loadCrowd, fetchCrowd, loadProp } from '../line.js?v=5';
+import { loadCrowd, fetchCrowd, loadProp, SPRAWLS } from '../line.js?v=5';
 import { makeSalvo } from '../salvo.js?v=5';
 import { sky, storm, noiseMap, sampler } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
-import { makeFx } from './fx.js';
+import { makeFx, MAN, HORSE, LYING } from './fx.js';
+import { setGrade } from './grade.js';
+import { makeRain } from './rain.js';
+import { armsMaterial, makeBanners } from './banners.js';
 import { makeHorses, fetchHorses } from './horses.js';
 import { see, level, UNSEEN, SMALL } from './view.js';
 import { makePacer, warm } from './pace.js';
@@ -23,7 +26,7 @@ import { GROUND } from '../fps/ballistics.js';
 import { helmOf, loadHelms } from './helms1346.js';
 import { ancientArms, banners1346, coat1346, genoeseCoat, heater, houseOf, lordsAtlas, makeReins, paintTrapper } from './arms1346.js';
 
-const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
+const { sin, cos, abs, max, min, floor, ceil, PI, hypot, atan2, exp } = Math;
 const sat = x => max(0, min(1, x));
 const smooth = x => x * x * (3 - 2 * x);
 const frac = x => x - floor(x);
@@ -86,76 +89,12 @@ function makePits(scene, max) {
   };
 }
 
-function bannerTexture(colours, cross) {
-  const c = document.createElement('canvas');
-  c.width = 64; c.height = 96;
-  const x = c.getContext('2d');
-  x.fillStyle = colours[0]; x.fillRect(0, 0, 64, 96);
-  x.fillStyle = colours[1];
-  if (cross) { x.fillRect(26, 0, 12, 96); x.fillRect(0, 30, 64, 12); }
-  else for (const [px, py] of [[16, 20], [44, 20], [30, 52], [16, 80], [44, 80]]) { x.beginPath(); x.arc(px, py, 6, 0, 7); x.fill(); }
-  x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, 88, 64, 8);
-  const t = new T.CanvasTexture(c);
-  t.colorSpace = T.SRGBColorSpace;
-  return t;
-}
-
-// Banners over each French group and the English royal standard, painted from ChatGPT's heraldry
-// (assets/heraldry). The vanguard flies the arms of Charles d'Albret, Constable of France, who led it;
-// the rest fly the royal arms of France. Without the pictures, plain painted flags stand in.
-function armsMaterial(tex, colours, cross) {
-  if (tex) { tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; }
-  const map = tex || bannerTexture(colours, cross);
-  const m = new T.SpriteMaterial({ map, fog: true });
-  m.userData.aspect = tex && tex.image ? tex.image.width / tex.image.height : 64 / 96;
-  return m;
-}
-function makeBanners(scene, arms = {}, agincourt = true, own = null) {      // own: gives a group a banner of its own, or null
-  const french = armsMaterial(arms.france, ['#1d2f6b', '#c9a33b']);
-  const albret = arms.albret ? armsMaterial(arms.albret) : french;
-  const royal = armsMaterial(arms.royal, ['#a3221c', '#d8b247']);
-  const VANGUARD = agincourt ? 2 : -1;   // wave index of the vanguard on foot
-  const pool = [];
-  const pole = new T.Mesh(new T.CylinderGeometry(.04, .05, 5, 5), new T.MeshLambertMaterial({ color: 0x3b2a1e }));
-  pole.position.y = 2.5;
-  const standard = new T.Group(); standard.add(pole);
-  const flag = new T.Sprite(royal); flag.scale.set(1.8, 1.8 / royal.userData.aspect, 1); flag.position.y = 4.6; standard.add(flag);
-  scene.add(standard);
-  function get(i) {
-    if (!pool[i]) { pool[i] = new T.Sprite(french); scene.add(pool[i]); }
-    return pool[i];
-  }
-  return function update(b, cam) {
-    let k = 0;
-    const far = cam.position.y;
-    const size = max(2, far * .045);
-    for (const g of b.groups) {
-      if (g.alive <= 0 || g.broken) continue;
-      let x = 0, z = 0, n = 0;
-      for (const a of g.agents) if (isActive(a) && a.state !== 'rout') { x += a.x; z += a.z; n++; }
-      if (!n) continue;
-      const s = get(k++);
-      s.visible = true;
-      s.material = own?.(g, b) || (g.wave === VANGUARD ? albret : french);
-      const w = size * .8, h = w / s.material.userData.aspect;
-      s.position.set(x / n, 4 + h * .9 + lift(z / n), z / n);
-      s.scale.set(w, h, 1);
-    }
-    for (let i = k; i < pool.length; i++) pool[i].visible = false;
-    standard.position.set(b.standard.x, 0, b.standard.z);
-    standard.visible = b.standard.alive;
-    const fw = max(1.8, size * .7);
-    flag.scale.set(fw, fw / royal.userData.aspect, 1);
-    flag.position.y = 4.6 + max(0, size * .45 - 1.3);
-  };
-}
-
 // ---------------------------------------------------------------- the scene
 export async function makeBattlefield(canvas, b) {
   setHill(b.data.hill); GROUND.lift = lift;
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
+  setGrade(renderer);
   renderer.toneMappingExposure = 1.3;
   const scene = new T.Scene();
   const look = lookOf(b.data);
@@ -187,12 +126,12 @@ export async function makeBattlefield(canvas, b) {
   const clock = { value: 0 }, noise = noiseMap();
   // No eclipse over the battle: the black sun is a painted mood, not an event of the day.
   sky(scene, clock, noise.tex, { eclipse: 0, tone: mood.live });
-  const rain = storm(scene, glow, sampler(1326));
+  const rain = storm(scene, glow, sampler(1326), 0), shower = makeRain(scene, clock, mood.live);      // the crows, and the rain
   const terrain = makeGround(scene, renderer, b, clock, noise.n, look, grain);
   const stakes = b.data.pits ? makePits(scene, 500) : makeStakes(scene, 400, await stakeModel);
   const [france, albret, royalArms] = await shields, old = b.data.arms === 'ancient';
   const arms = old ? ancientArms(france, royalArms) : { france, albret, royal: royalArms };
-  const banners = makeBanners(scene, arms, look.name === 'agincourt', old ? banners1346(tex => armsMaterial(tex)) : null);
+  const banners = makeBanners(scene, clock, mood.live, arms, look.name === 'agincourt', old ? banners1346(tex => armsMaterial(tex)) : null);
 
   // Men and horses.
   // The man-at-arms (made with Meshy for Yew) and the billman (Meshy community, CC0) are fitted to the
@@ -263,10 +202,11 @@ export async function makeBattlefield(canvas, b) {
     pool.set(id, m);
     return m;
   }
-  const fx = makeFx(scene, renderer);
+  const fx = makeFx(scene, renderer, { live: mood.live, ground: terrain.bank, dry: { agincourt: .1, river: .35, fields: .6, siege: .85, ridge: .75 }[look.name] ?? .5 });
+  const wetAt = (x, z) => b.field.inPool(x, z);
   const place3d = await makeScenery(scene, b, look, sampler(1066), terrain, fx, clock, noise.n);
   terrain.paint();
-  const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {});
+  const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {}, { capacity: 760, ground: 900, plain: true, landed: (x, z) => fx.arrow(x, z, wetAt(x, z)) });
   const deadMen = [];       // [x, z, yaw, french, seconds since he fell]
   // The sim steps 20 times a second. Men and horses are drawn part-way between their last two
   // places, so they glide, most of all beside a slowed arrow.
@@ -288,13 +228,18 @@ export async function makeBattlefield(canvas, b) {
   const tmpA = [], tmpB = [];
   let lastWave = -1;
 
+  // A man goes down: [x, z, yaw, french, seconds since he fell, coat, how he lies, onto his face or his back].
+  function fall(x, z, yaw, fr, coat, helm) {
+    deadMen.push([x, z, yaw, fr, 0, coat, floor(Math.random() * SPRAWLS), Math.random() < .55 ? 1 : -1, helm]);
+    if (fr && Math.random() < .5) salvo.plant(x + (Math.random() - .5) * .5, .42 * big, z + (Math.random() - .5) * .5);
+  }
   function readEvents(b) {
     for (const e of b.events) {
       if (e.type === 'loose') {
         const f = e.flight, c = b.companies.find(k => k.id === f.from);
         if (!c) continue;
         companySlots(c, slots);
-        const n = min(f.n, 60, slots.length * 3);
+        const n = min(ceil(f.n * 1.5), 90, slots.length * 4);
         tmpA.length = tmpB.length = 0;
         const ux = (f.x - f.sx) / max(1, f.range), uz = (f.z - f.sz) / max(1, f.range);
         for (let i = 0; i < n; i++) {
@@ -308,29 +253,27 @@ export async function makeBattlefield(canvas, b) {
         salvo.shower(tmpA, tmpB, f.t);
       } else if (e.type === 'englishDown') {
         const c = b.companies.find(k => k.id === e.company);
-        if (c) for (let i = 0; i < e.n; i++) { const x = c.x + (Math.random() - .5) * c.front, z = c.z - Math.random() * 2; deadMen.push([x, z, PI + Math.random() - .5, 0, 0]); fx.burst('mud', x, .3, z, 2, .7); }
+        if (c) for (let i = 0; i < e.n; i++) { const x = c.x + (Math.random() - .5) * c.front, z = c.z - Math.random() * 2; fall(x, z, PI + Math.random() - .5, 0); }
       } else if (e.type === 'death') {
         const man = b.agents.find(o => o.id === e.id) || e;
-        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0, dressOf(man), old && helmOf(man).replace('king', 'bascinet')]);
-        fx.burst('mud', e.x, .3, e.z, 4, .8);
+        fall(e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, dressOf(man), old && helmOf(man).replace('king', 'bascinet'));
       } else if (e.type === 'land') {
-        const f = e.flight, d = max(1, f.range), ux = (f.x - f.sx) / d, uz = (f.z - f.sz) / d;
-        for (let i = min(12, floor(f.n * .4)); i > 0; i--) {
-          const ang = Math.random() * PI * 2, rr = Math.sqrt(Math.random()), al = cos(ang) * rr * f.a, ac = sin(ang) * rr * f.w;
-          const x = f.x + ux * al - uz * ac, z = f.z + uz * al + ux * ac;
-          fx.burst(b.field.inPool(x, z) ? 'water' : 'mud', x, .1, z, 2, .7);
-        }
-        if (e.hits) fx.burst('spark', f.x, 1.2, f.z, min(6, e.hits), 1);
+        // Each arrow throws up its own mud as it strikes (salvo.landed), and each man hit shows it (drawFrench).
+        if (e.flight.n > 20) api.shake = min(1, api.shake + .05);
       } else if (e.type === 'impale') {
-        fx.burst('chip', e.x, 1, e.z, 12, 1.5); fx.burst('mud', e.x, .2, e.z, 14, 1.7); fx.burst('dust', e.x, .5, e.z, 5, 1.2);
+        fx.burst('chip', e.x, 1.2, e.z, 16, 1.5); fx.crash(e.x, e.z, 0, 1.25);
         api.shake = min(1, api.shake + .5);
       } else if (e.type === 'horseDown') {
-        fx.burst('mud', e.x, .2, e.z, 12, 1.4); fx.burst('dust', e.x, .4, e.z, 4, 1);
+        fx.crash(e.x, e.z, b.agents.find(o => o.id === e.id)?.heading || 0, 1); for (let i = 0; i < 2; i++) salvo.plant(e.x + Math.random() - .5, .9, e.z + Math.random() * 1.6 - .8);
         api.shake = min(1, api.shake + .16);
       } else if (e.type === 'contact') {
         const a = b.agents.find(o => o.id === e.id);
-        if (a) { fx.burst('mud', a.x, .4, a.z, 12, 1.6); fx.burst('dust', a.x, .5, a.z, 5, 1.2); }
+        if (a) { fx.crash(a.x, a.z, 0, a.mounted ? 1.2 : .7); fx.steel(a.x, 1.3 * big, a.z + .6, 8, 1.2); }
         api.shake = min(1, api.shake + .4);
+      } else if (e.type === 'stakeBroken') {
+        const st = b.stakes.find(o => o.id === e.id); if (st && !b.data.pits) fx.burst('chip', st.x, .8, st.z, 14, 1.2);
+      } else if (e.type === 'bolt' && e.from !== undefined) {
+        const a = b.agents.find(o => o.id === e.from); if (a) salvo.shower([new T.Vector3(a.x, 1.4, a.z)], [new T.Vector3(e.x, .6, e.z)], e.t);
       } else if (e.type === 'wave' && e.wave !== lastWave) {
         lastWave = e.wave;
       }
@@ -356,7 +299,7 @@ export async function makeBattlefield(canvas, b) {
           if (ka >= archers.max) continue;
           archers.is(ka, id); archers.cap(ka, headOf(id, 'archer'));
           archers.place(ka, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.96 + .08 * off) * big);
-          fx.shadow(s.x, s.z + .35 * big, .95 * big, 1.7 * big);
+          fx.shadow(s.x, s.z, big);
           if (shooting) {
             const ph = frac(t / (c.order === 'rapid' ? 4 : 6) + off);
             archers.animate(ka, floor(off * 5), t / 4 + off, 5 + floor(hash(id, 4) * 3), ph, 1);
@@ -365,9 +308,9 @@ export async function makeBattlefield(canvas, b) {
         } else {
           if (ke >= english.max) continue;
           english.dress(ke, ENGLISH); english.arm(ke, i % 3 ? 'axe' : 'lance'); if (old) english.cap(ke, i % 4 ? 'bascinet' : 'kettle');
-          english.place(ke, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big);
-          fx.shadow(s.x, s.z + .35 * big, 1.05 * big, 1.8 * big);
-          const fighting = c.engaged > 0;
+          const fighting = c.engaged > 0, blow = fighting ? lunge(t, off) : 0;
+          english.place(ke, s.x - sin(c.face) * blow * .5, 0, s.z - cos(c.face) * blow * .5, c.face + PI + (off - .5) * .1, (.98 + .06 * off) * big, blow * .16);
+          fx.shadow(s.x, s.z, big);
           english.animate(ke, floor(off * 5), t / 5 + off, fighting ? 6 + (i & 1) : 5, fighting ? frac(t * .5 + off) : stride ? frac(t * .6 + off) : 0, fighting ? 1 : stride);
           ke++;
         }
@@ -375,6 +318,9 @@ export async function makeBattlefield(canvas, b) {
     }
     archers.commit(ka); english.commit(ke);
   }
+
+  // A man fighting throws his weight in behind each blow and steps back out of reach.
+  const lunge = (t, off) => { const u = frac(t * .5 + off); return u < .3 ? smooth(u / .3) : u < .75 ? 1 - smooth((u - .3) / .45) : -.35 * sin((u - .75) * 4 * PI); };
 
   // From your own bow: a comrade or a cart right in front of the eye would hide the field, so it is left out.
   function inTheWay(x, z, reach) {
@@ -384,6 +330,12 @@ export async function makeBattlefield(canvas, b) {
     return d < reach && -dx * sin(f.yaw) - dz * cos(f.yaw) > d * .25;
   }
 
+  // An arrow has just found this man or horse.
+  function struck(a, w) {
+    if (a.hit === a.shown) return;
+    a.shown = a.hit;
+    if (a.hit) { if (a.def.armour === 'plate') fx.steel(w.x, (a.mounted ? 1.9 : 1.25) * big, w.z + .3, 5, 1); else fx.burst('chip', w.x, 1.1 * big, w.z + .3, 3, .5); }
+  }
   function drawFrench(b, t, dt) {
     let kf = 0, kl = 0, kp = 0, nf = 0, nl = 0;
     pickNear(b);
@@ -399,9 +351,11 @@ export async function makeBattlefield(canvas, b) {
         const w = place(a), hurt = a.hit ? max(0, 1 - (b.t - a.hit) * 2.2) : 0;
         m.place(w.x, w.z, a.face, 1 + (big - 1) * .8);
         m.pose(m.dist, t, a.speed, max(a.state === 'refuse' ? 1 : 0, hurt), 0);
-        fx.shadow(w.x, w.z + .3, 1.5 * big, 3.4 * big, a.face);
-        // Hooves throw up the wet plough.
-        if (a.speed > 5 && Math.random() < dt * a.speed * .55) fx.burst(Math.random() < .3 ? 'dust' : 'mud', w.x - sin(a.face) * 1.1, .1, w.z - cos(a.face) * 1.1, 2, .9);
+        if (m.seen === UNSEEN) continue;
+        fx.shadow(w.x, w.z, 1 + (big - 1) * .8, HORSE);
+        struck(a, w);
+        // Hooves throw up the wet plough, or the dust of dry fields.
+        if (a.speed > 3.5 && Math.random() < dt * a.speed * .5) fx.hoof(w.x, w.z, a.face, a.speed, wetAt(w.x, w.z) ? 1 : mood.rain * .5);
         continue;
       }
       const heavy = HEAVY.has(a.type), close = nearest.has(a);
@@ -413,9 +367,14 @@ export async function makeBattlefield(canvas, b) {
       const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
       // A man thrown or beaten down rises again as he finds his feet.
       a.lie = (a.lie || 0) + ((a.state === 'down' ? .9 : 0) - (a.lie || 0)) * api.turn;
-      const flinch = a.hit ? max(0, .3 - (b.t - a.hit)) * .6 : 0;
-      crowd.place(k, w.x, 0, w.z, yaw, (.97 + .07 * off) * big, a.lie + flinch);
-      fx.shadow(w.x, w.z + .35 * big, 1.05 * big, 1.8 * big);
+      const flinch = a.hit ? max(0, .4 - (b.t - a.hit)) * .9 : 0, melee = a.state === 'melee', going = sat(a.speed / 1.2), blow = melee ? lunge(t, off) : 0;
+      // On the march they lean into the mud and roll with each heavy step. A blow or an arrow rocks them back.
+      const step = frac(t * .6 + off) * 2 * PI, lean = a.lie * (1 - going * .1) + going * (.05 + .035 * sin(step * 2)) + blow * .16 - flinch;
+      crowd.place(k, w.x, a.lie * .13, w.z + blow * .5, yaw, (.97 + .07 * off) * big, lean, going * sin(step) * (heavy ? .07 : .045));
+      fx.shadow(w.x, w.z, big, a.lie > .4 ? LYING : MAN, yaw);
+      struck(a, w);
+      if (melee && Math.random() < dt * 1.1) fx.steel(w.x + (Math.random() - .5) * .6, (1 + Math.random() * .6) * big, w.z + .7 * big, 4, .8);
+      if (going > .5 && Math.random() < dt * 1.3) { if (wetAt(w.x, w.z)) fx.arrow(w.x, w.z, true); else { fx.burst(fx.dry > .5 ? 'dust' : 'mud', w.x, .1, w.z, 1, .5); if (Math.random() < .3) fx.mark(1, w.x, w.z, .3 * big, .5, 0, -yaw); } }
       if (a.state === 'melee') crowd.animate(k, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
       else if (a.speed > .3) crowd.animate(k, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
       else crowd.animate(k, floor(off * 5), t / 4 + off, 5, 0, 0);
@@ -439,7 +398,7 @@ export async function makeBattlefield(canvas, b) {
       // They fall every way, not in the ranks they rode in.
       const fell = min(1, m.dead / 1.3), turn = (hash(c.id, 3) - .5) * 2.6 * fell;
       m.place(c.x + (hash(c.id, 5) - .5) * 1.6 * fell, c.z + (hash(c.id, 7) - .5) * 2.4 * fell, c.heading + turn, 1 + (big - 1) * .8);
-      m.dead = min(1.3, m.dead + dt);
+      m.dead = min(1.3, m.dead + dt); fx.shadow(c.x, c.z, 1.9 * big, LYING, 0, .8 * fell);
       if (m.dead > 1 && !m.soiled) m.soil();
       m.pose(m.dist, t, 0, 0, min(1, m.dead / 1.3));
     }
@@ -448,16 +407,23 @@ export async function makeBattlefield(canvas, b) {
     reins?.(b, 1 + (big - 1) * .8);
   }
 
+  const soiled = new T.Color(), MUDDY = new T.Color(.62, .53, .44);
   function drawDead(dt) {
     let k = 0, ke = 0;
     for (const man of deadMen) {
-      const [x, z, yaw, fr] = man;
+      const [x, z, yaw, fr, was, , lies, way] = man;
       man[4] += dt;
-      const fell = min(1, man[4] / .5);
+      // The knees go, then the weight of the man takes him over, and he settles into the mud.
+      const u = min(1, man[4] / .8), over = u < .35 ? .16 * smooth(u / .35) : .16 + .84 * ((u - .35) / .65) ** 2.2;
+      const knees = .3 * smooth(min(1, u / .4)) * (1 - over), rock = man[4] > .8 && man[4] < 1.1 ? .05 * sin((man[4] - .8) / .3 * PI) : 0;
+      if (was < .78 && man[4] >= .78) fx.fallen(x + sin(yaw) * way * .8, z + cos(yaw) * way * .8, .3);
       const crowd = fr ? fallen : fallenEnglish, i = fr ? k : ke;
       if (i >= crowd.max) continue;
-      if (fr) { crowd.dress(i, man[5]); if (old) crowd.cap(i, man[6]); } else { crowd.is(i, i * 31 + 7); crowd.cap(i, headOf(i * 31 + 7, 'archer')); }
-      crowd.place(i, x, .05, z, yaw, big, fell * fell);
+      if (fr) { crowd.dress(i, man[5]); if (old) crowd.cap(i, man[8]); } else { const id = abs(floor(x * 97 + z * 31)); crowd.is(i, id); crowd.cap(i, headOf(id, 'archer')); }
+      crowd.colour(i, soiled.setRGB(1, 1, 1).lerp(MUDDY, min(1, max(0, man[4] - .7) / 2.5)));
+      crowd.sprawl(i, lies);
+      crowd.place(i, x, .15 * over * big - knees * big, z, yaw, big, way * (over - rock));
+      fx.shadow(x + sin(yaw) * way * .85 * over * big, z + cos(yaw) * way * .85 * over * big, big, over > .6 ? LYING : MAN, yaw, over > .6 ? .75 : 1);
       if (fr) k++; else ke++;
     }
     fallen.commit(k); fallenEnglish.commit(ke);
@@ -648,13 +614,14 @@ export async function makeBattlefield(canvas, b) {
     camera.updateProjectionMatrix();
   }
   const pacer = makePacer(() => size());
-  let mudT = 0;
+  let mudT = 0, airT = 0;
   function render(b, dt, t, real = dt) {
     pacer.tick(real);
     api.turn = 1 - exp(-real * 9);
     clock.value = t;
     readEvents(b);
-    salvo.fat = api.fp ? .8 : 1.9;
+    salvo.fat = api.fp ? .8 : 2.3; salvo.wake = api.fp ? .8 : 1.6 + 2.2 * sat((camera.position.y - 8) / 50);
+    fx.scale = 1 + (big - 1) * 1.5;
     salvo.tick(dt, []);
     // The camera first: what it cannot see is neither posed nor drawn.
     if (api.beforeCamera) api.beforeCamera();
@@ -664,13 +631,16 @@ export async function makeBattlefield(canvas, b) {
     drawFrench(b, t, dt);
     drawDead(dt);
     place3d.tick(dt, t, big); place3d.thin(camera);
-    fx.commitShadows(); fx.tick(dt);
+    // Mist creeps over the wet ground, and dust hangs over the dry.
+    airT -= dt;
+    if (airT <= 0 && !api.fp) { airT = .7; fx.add(fx.dry > .5 ? 'haze' : 'mist', api.view.x + (Math.random() - .5) * 90, 1.2, api.view.z - 45 * Math.random() - 5, .4, 0, .1, fx.dry > .5 ? 2 : 1); }
+    fx.commitShadows(mood.rain); fx.tick(dt);
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
     banners(b, camera);
-    if (mood.tick(b, dt)) { daylight(); terrain.mat.uniforms.day.value = mood.live.day; }
-    rain.amount = mood.rain; 
+    if (mood.tick(b, dt)) { daylight(); terrain.mat.uniforms.day.value = mood.live.day; salvo.day(.38 + .62 * mood.live.day); }
+    rain.amount = 0; shower(mood.rain, camera);
     // Haze lies along the ground: seen from high above, the field is clearer.
     const above = max(0, camera.position.y - 12);
     scene.fog.near = look.fog[0] + above * 1.3; scene.fog.far = look.fog[1] * (1 - .3 * mood.rain) + above * 2;
