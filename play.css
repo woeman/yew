@@ -52,7 +52,7 @@ body.cine #stats,body.cine #cmd,body.cine #tray,body.cine #toast,body.cine .flan
 #tray button.on{background:linear-gradient(105deg,#51202c,#812f40 45%,#64212d);border-color:var(--gold)}
 .flank{position:absolute;top:46%;display:flex;align-items:center;gap:6px;pointer-events:auto;background:#64212de0;border:1px solid var(--gold);padding:6px 9px;font:600 24px/1 var(--display)}
 .flank span{font:italic 14px/1.1 Fell;letter-spacing:0;text-align:left}
-.flank b{font-weight:400}
+.flank b{font:inherit;color:inherit;letter-spacing:0;text-transform:none}
 #flank-l{left:0}#flank-r{right:0}
 #flank-c{top:auto;bottom:calc(var(--bottom) + 96px);left:50%;transform:translateX(-50%);white-space:nowrap;animation:peril .7s ease-in-out infinite alternate}
 #td:has(#tray:not([hidden])) #flank-c{bottom:calc(var(--bottom) + 164px)}
