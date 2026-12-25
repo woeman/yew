@@ -63,6 +63,8 @@ const MAKE = {
     .bar(HEMP, [-.35, .25, 0], [0, .08, .02], .004).bar(HEMP, [.35, .25, 0], [0, .08, .02], .004).bar(STEEL, [-.055, .4, 0], [-.055, .54, 0], .006).bar(STEEL, [.055, .4, 0], [.055, .54, 0], .006).bar(STEEL, [-.055, .54, 0], [.055, .54, 0], .006),
   // A crossbowman's quiver of short bolts, hung from the belt at his right hip (joint 1), and the hook he spans the bow with.
   quiver: s => { s.joint = 1; s.at = [.25, .72, .03]; s.rod(-.2, .13, .055, .075, HIDE, 7).rod(.11, .14, .08, .08, DARK, 7); for (let j = 0; j < 7; j++) s.rod(.1, .24 + .02 * (j % 3), .008, .012, j % 2 ? [.5, .46, .38] : ASH, 3, .04 * cos(j * 2.4), .04 * sin(j * 2.4)); return s.bar(STEEL, [-.14, .16, -.2], [-.14, .02, -.21], .008).bar(STEEL, [-.14, .02, -.21], [-.11, .05, -.23], .008); },
+  // An archer's sword, in his right hand (joint 33 of his own skeleton) with the point ahead of him.
+  sidearm: s => { s.joint = 33; s.at = [.303, .874, -.084]; return s.bar(DARK, [0, -.02, .07], [0, 0, -.05], .014).bar(STEEL, [0, -.08, -.06], [0, .09, -.03], .010).bar(STEEL, [0, 0, -.05], [0, .10, -.66], .012).bar(STEEL, [0, .10, -.66], [0, .115, -.74], .006); },
   torch: s => s.rod(-.35, .5, .016, .02, OAK).rod(.42, .68, .034, .05, PITCH, 6),
   banner: s => s.rod(-.95, 2.35, .022, .016, ASH).rod(2.35, 2.52, .02, .001, STEEL, 4),
 };

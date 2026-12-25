@@ -2,8 +2,8 @@
 // here each horse has a row in a palette texture, as the men do, so forty horses take a handful of draw
 // calls instead of four each. Seen from high up they use shorter triangle lists (MountFar.bytes).
 import * as T from '../three.module.min.js';
-import { mountParts, gearMaterial, outfits } from '../mount.js?v=4';
-import { skin, boneRows } from '../line.js?v=5';
+import { mountParts, gearMaterial, outfits } from '../mount.js?v=5';
+import { skin, boneRows } from '../line.js?v=6';
 import { loadAsset } from '../assets.js';
 import { view, level, UNSEEN, SMALL, SMALL_STEP } from './view.js';
 import { makeGait, buckle } from './hooves.js';

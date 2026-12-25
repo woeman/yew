@@ -3,7 +3,7 @@
 // over the top for the charge; plainer men wore a broad-brimmed kettle hat over a mail hood.
 // The faces and the kettle hat come from the archer's model, which every battle has already loaded. The rest is drawn here.
 import * as T from '../three.module.min.js';
-import { modelOf, skin } from '../line.js?v=5';
+import { modelOf, skin } from '../line.js?v=6';
 
 export { Head, on, angle, smooth, face, cup, aventail, kettle, helmMaterial, OPEN, BROW };
 const { sin, cos, abs, PI, min, max } = Math;

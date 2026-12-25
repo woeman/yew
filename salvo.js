@@ -1,6 +1,6 @@
 // Arrowstorm • analytic ballistics, short tapered wakes and embedded shafts.
 import * as T from './three.module.min.js';
-import {delay} from './line.js?v=5';
+import {delay} from './line.js?v=6';
 
 const gravity=9.81, V=()=>new T.Vector3(), axis=new T.Vector3(0,0,1);
 const lodgedCount=80;

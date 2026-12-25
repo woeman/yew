@@ -128,10 +128,24 @@ function rig(stream,bow,file) {
   }
   compose(bind);
   const inverse=bones.map(m=>m.clone().invert());
-  const walker=legs(names,parent,bones,inverse,near);
+  const walker=legs(names,parent,inverse,near);
   const local=new Float32Array(bind.length),other=new Float32Array(bind.length);
+  // The clip without its legs, for a man who has his own.
+  function part(move,phase,out) {
+    const t=clamp(phase)*move.intervals,row=Math.min(t|0,move.intervals-1),n=out.length;
+    for(const j of walker.body)mix(out,10*j,move.keys,10*j+row*n,move.keys,10*j+(row+1)*n,t-row);
+  }
   // man: whose own step, sway and glance are laid over the clip (render/gait.js). slim: how much broader he is drawn than he is tall.
   function evaluate(dst,row,idle,phase,move,action,blend,man=null,slim=1) {
+    if(man) {
+      if(blend>=1)part(clips[move],action,local);
+      else {
+        part(clips[idle],phase,local);
+        if(blend>0){part(clips[move],action,other);for(const j of walker.body)mix(local,10*j,local,10*j,other,10*j,blend);}
+      }
+      walker.pose(local,man,dst,16*row*count);walker.stand(dst,16*row*count,man,slim);
+      return;
+    }
     if(blend>=1) sample(clips[move],action,local);
     else {
       sample(clips[idle],phase,local);
@@ -140,11 +154,10 @@ function rig(stream,bow,file) {
         for(let i=0;i<local.length;i+=10) mix(local,i,local,i,other,i,blend);
       }
     }
-    if(man)walker.pose(local,man);else compose(local);
+    compose(local);
     for(let i=0;i<count;i++) {
       bones[i].multiply(inverse[i]).toArray(dst,16*(row*count+i));
     }
-    if(man)walker.stand(dst,16*row*count,man,slim);
   }
   // A pose made by hand: from the first idle, each [joint, x, y, z] turns that joint and all it carries, in the
   // model's own axes (it looks towards -z).
@@ -171,7 +184,7 @@ function reshoe(g,names) {
   for(let i=0;i<at.count;i++) {
     const y=at.getY(i);if(y>.17)continue;
     const j=id.getX(i),k=shin.indexOf(j)>=0?shin.indexOf(j):foot.indexOf(j);if(k<0)continue;
-    const own=Math.round(255*Math.min(1,(.17-y)/.05)),was=w.getX(i)/255+(id.getY(i)===foot[k]||id.getY(i)===shin[k]?w.getY(i)/255:0);
+    const own=Math.round(255*Math.min(1,(.17-y)/.05)),was=w.getX(i)+(id.getY(i)===foot[k]||id.getY(i)===shin[k]?w.getY(i):0);
     if(was<.5)continue;
     const array=w.array,n=4*i;
     const had=[0,1,2,3].reduce((s,c)=>s+(id.array[n+c]===foot[k]?array[n+c]:0),0),share=Math.max(own,had);
@@ -180,11 +193,11 @@ function reshoe(g,names) {
   return g;
 }
 // Lays a man's own movement over the pose of a clip, and bends his legs to the places his feet have on the ground.
-function legs(names,parent,bones,inverse,near) {
+function legs(names,parent,inverse,near) {
   const J=n=>names.indexOf(n),count=names.length,hips=J('Hips'),shaft=J('Bill')<0?J('Grip'):J('Bill');
   const turn=new Float32Array(3*count),set=(j,x,y,z)=>{turn[3*j]=x;turn[3*j+1]=y;turn[3*j+2]=z;};
   const [spine,chest,upperL,foreL,upperR,foreR,neck,head]=['Spine','Chest','UpperArmL','ForearmL','UpperArmR','ForearmR','Neck','Head'].map(J);
-  const pos=new T.Vector3(),rot=new T.Quaternion(),size=new T.Vector3(),e=new T.Euler(0,0,0,'YXZ'),R=new T.Matrix4();
+  const R=new T.Matrix4(),H=new Float64Array(16);
   const at=j=>new T.Vector3().setFromMatrixPosition(inverse[j].clone().invert());
   // The rest pose of each leg: hip, knee, ankle, the way the boot points, and the frame of each bone.
   const ahead=new T.Vector3(0,0,-1);
@@ -195,22 +208,38 @@ function legs(names,parent,bones,inverse,near) {
     for(let i=0;i<p.count;i++)if(id.getX(i)===j[2]&&p.getY(i)<.08){const x=p.getX(i),z=p.getZ(i);if(z<toe[1])toe=[x,z];if(z>heel[1])heel=[x,z];}
     return {j,hip,knee,ankle,a:hip.distanceTo(knee),b:knee.distanceTo(ankle),upper:frame(hip,knee),lower:frame(knee,ankle),way:toe[1]<heel[1]?Math.atan2(heel[0]-toe[0],heel[1]-toe[1]):0};
   });
-  function pose(a,m) {
+  function lean(m) {
     // The weapon: upright in the hand, or sloped over the shoulder on the road, and brought down as he nears the enemy.
-    const slope=m.slope*(1-m.act)*(1-m.ready);
+    const free=1-m.act,slope=m.slope*free*(1-m.ready),jolt=m.arm*.32*free,give=m.give*free;
     set(hips,0,m.turn,m.list);set(spine,-m.bend*.45,m.twist*.35,m.cant*.4);set(chest,-m.bend*.55,m.twist*.65,m.cant*.6);
-    const free=1-m.act;
-    set(upperR,(m.arm+.10*m.run*m.go)*free,0,(.05+.04*m.tired)*free);set(foreR,(Math.max(0,m.arm)*.55+(.10+1.0*m.run)*m.go)*free,0,0);
-    set(upperL,-m.arm*.32*free+.10*slope,0,0);set(foreL,.95*slope+.25*m.run*m.go*free,.12*slope,0);
-    set(shaft,m.arm*.22*free-.10*slope+m.bend*.6*free+m.lay,0,0);
+    // raise: a sword or mallet in the right hand, swung up and brought down (the archers, who have no clip for it).
+    set(upperR,(m.arm+.10*m.run*m.go)*free+2.35*m.raise,0,(.05+.04*m.tired)*free+.25*m.raise);set(foreR,(Math.max(0,m.arm)*.55+(.10+1.0*m.run)*m.go)*free+.55*m.raise,0,0);
+    set(upperL,-jolt+.10*slope+give*.5,0,-.16*slope);set(foreL,.95*slope+.25*m.run*m.go*free+give,.30*slope,0);
+    set(shaft,m.arm*.22*free-.10*slope+m.bend*.6*free+m.lay-give*1.1,0,-give*.4);
     set(neck,-m.tip*.4,m.neck*.4,m.heed*.4);set(head,-m.tip*.6,m.neck*.6,m.heed*.6);
-    for(let j=0;j<count;j++) {
-      const o=10*j,b=bones[j];
-      b.compose(pos.fromArray(a,o),rot.fromArray(a,o+3),size.fromArray(a,o+7));
-      if(parent[j]>=0)b.premultiply(bones[parent[j]]);
-      const x=turn[3*j],y=turn[3*j+1],z=turn[3*j+2];
-      if(j===hips){b.elements[12]+=m.hx;b.elements[13]+=m.hy;b.elements[14]+=m.hz;}
-      if(x||y||z){const E=b.elements,px=E[12],py=E[13],pz=E[14];E[12]=E[13]=E[14]=0;b.premultiply(R.makeRotationFromEuler(e.set(x,y,z)));E[12]=px;E[13]=py;E[14]=pz;}
+  }
+  // Four hundred men a frame come through here, so the sums are written out: W holds a bone as three axes and a place,
+  // U the way back from its rest. The legs are left to stand().
+  const body=names.map((_,j)=>j).filter(j=>!/^(Thigh|Shin|Foot)/.test(names[j])),W=new Float64Array(12*count),U=new Float64Array(12*count);
+  inverse.forEach((m,j)=>{for(let c=0;c<4;c++)for(let k=0;k<3;k++)U[12*j+3*c+k]=m.elements[4*c+k];});
+  function pose(A,m,dst,base) {
+    lean(m);
+    for(let n=0;n<body.length;n++) {
+      const j=body[n],o=10*j,w=12*j,x=A[o+3],y=A[o+4],z=A[o+5],r=A[o+6],sx=A[o+7],sy=A[o+8],sz=A[o+9],x2=x+x,y2=y+y,z2=z+z;
+      const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2,rx=r*x2,ry=r*y2,rz=r*z2;
+      const b0=(1-yy-zz)*sx,b1=(xy+rz)*sx,b2=(xz-ry)*sx,b3=(xy-rz)*sy,b4=(1-xx-zz)*sy,b5=(yz+rx)*sy,b6=(xz+ry)*sz,b7=(yz-rx)*sz,b8=(1-xx-yy)*sz,b9=A[o],b10=A[o+1],b11=A[o+2],a=12*parent[j];
+      if(a<0){W[w]=b0;W[w+1]=b1;W[w+2]=b2;W[w+3]=b3;W[w+4]=b4;W[w+5]=b5;W[w+6]=b6;W[w+7]=b7;W[w+8]=b8;W[w+9]=b9;W[w+10]=b10;W[w+11]=b11;}
+      else for(let k=0;k<3;k++){const p=W[a+k],g=W[a+3+k],h=W[a+6+k];W[w+k]=p*b0+g*b1+h*b2;W[w+3+k]=p*b3+g*b4+h*b5;W[w+6+k]=p*b6+g*b7+h*b8;W[w+9+k]=p*b9+g*b10+h*b11+W[a+9+k];}
+      if(j===hips){W[w+9]+=m.hx;W[w+10]+=m.hy;W[w+11]+=m.hz;}
+      const ex=turn[3*j],ey=turn[3*j+1],ez=turn[3*j+2];
+      if(ex||ey||ez) {
+        const ca=Math.cos(ex),sa=Math.sin(ex),cb=Math.cos(ey),sb=Math.sin(ey),cc=Math.cos(ez),sc=Math.sin(ez);
+        const m0=cb*cc+sb*sc*sa,m4=sb*cc*sa-cb*sc,m8=ca*sb,m1=ca*sc,m5=ca*cc,m9=-sa,m2=cb*sc*sa-sb*cc,m6=sb*sc+cb*cc*sa,m10=ca*cb;
+        for(let k=w;k<w+9;k+=3){const X=W[k],Y=W[k+1],Z=W[k+2];W[k]=m0*X+m4*Y+m8*Z;W[k+1]=m1*X+m5*Y+m9*Z;W[k+2]=m2*X+m6*Y+m10*Z;}
+      }
+      const i=base+16*j;
+      for(let k=0;k<3;k++){const p=W[w+k],g=W[w+3+k],h=W[w+6+k];dst[i+k]=p*U[w]+g*U[w+1]+h*U[w+2];dst[i+4+k]=p*U[w+3]+g*U[w+4]+h*U[w+5];dst[i+8+k]=p*U[w+6]+g*U[w+7]+h*U[w+8];dst[i+12+k]=p*U[w+9]+g*U[w+10]+h*U[w+11]+W[w+9+k];}
+      dst[i+3]=dst[i+7]=dst[i+11]=0;dst[i+15]=1;
     }
   }
   // Writes the skin matrix that carries a bone from its rest place and frame (columns d, n, f) to a new one.
@@ -226,7 +255,7 @@ function legs(names,parent,bones,inverse,near) {
   }
   const boot=new T.Matrix4(),e2=new T.Euler(0,0,0,'YXZ');
   function stand(dst,base,m,slim) {
-    const H=dst.subarray(base+16*hips,base+16*hips+16);
+    for(let k=0;k<16;k++)H[k]=dst[base+16*hips+k];
     for(let i=0;i<2;i++) {
       const L=leg[i],f=m.feet[i],h=L.hip;
       const x=H[0]*h.x+H[4]*h.y+H[8]*h.z+H[12],y=H[1]*h.x+H[5]*h.y+H[9]*h.z+H[13],z=H[2]*h.x+H[6]*h.y+H[10]*h.z+H[14];
@@ -248,7 +277,7 @@ function legs(names,parent,bones,inverse,near) {
       boot.toArray(dst,base+16*L.j[2]);
     }
   }
-  return {pose,stand};
+  return {body,pose,stand};
 }
 
 export function skin(material,texture) {
@@ -600,7 +629,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
       if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
       if(roll){lie.setFromAxisAngle(ahead,roll);q.multiply(lie);}
       m.compose(p.set(x,y,z),q,s.set(size*wide[i],size,size*wide[i])).toArray(matrix,16*i);
-      return true;
+      return seen[i]!==SMALL||view.now-posed[i]>=SMALL_STEP;      // whether animate will pose him
     },
     colour(i,c){c.toArray(colour,3*i);},
     // Man i goes in this way of his own (render/gait.js), or null to play the clips as they stand.

@@ -31,20 +31,22 @@ export function makeMan(id, kind = 'light') {
     roll: K.roll * about(5, .4), swing: K.swing * about(6, .5), bob: K.bob * about(7, .3), lean: K.lean + (r(8) - .4) * .09,
     toes: .10 + .22 * r(9), odd: (r(10) - .5) * .035 + lame * .045, lame, bad: r(11) < .5 ? 0 : 1, chin: (r(12) - .5) * .16, cock: (r(13) - .5) * .10,
     hunch: r(14) ** 2 * .10, shy: (r(15) - .5) * .12, restless: .6 + .9 * r(16), jog: about(19, .09),
-    home: [-(.10 + .06 * r(22)), (r(23) - .5) * .17, .10 + .06 * r(24), (r(25) - .5) * .17],      // where his feet stand at rest: x, ahead
+    home: [-(.075 + .10 * r(22)), (r(23) - .5) * .26, .075 + .10 * r(24), (r(25) - .5) * .26],      // where his feet stand at rest: x, ahead
     // Where he is now.
     t: -1e9, x: 0, z: 0, yaw: 0, size: 1, vx: 0, vz: 0, v: 0, go: 0, going: false, phase: r(26), run: 0, trip: 0, snag: 0, jolt: 0, tired: 0, duck: 0, ready: 0,
-    hipY: HIP - .05, push: 0, look: 0, gaze: 0, nod: 0, dip: 0, lookAt: 0, rest: r(27) < .5 ? -1 : 1, restAt: 0, onto: 0, blow: 0, heave: r(28) * 9, act: 0, flinch: 0, mud: 0, step: .6, duty: .6, heed: 0, next: 0, from: 0, last: 1, clip: 6, force: 1, hit: 1, cut: 0, aside: 0, bow: false, draw: 0, every: 6, shot: 0, fresh: true, shaped: 0,
+    hipY: HIP - .05, push: 0, look: 0, gaze: 0, nod: 0, dip: 0, lookAt: 0, rest: r(27) < .5 ? -1 : 1, restAt: 0, onto: 0, blow: 0, heave: r(28) * 9, act: 0, flinch: 0, mud: 0, step: .6, duty: .6, heed: 0, next: 0, from: 0, last: 1, clip: 6, force: 1, hit: 1, cut: 0, aside: 0, swung: 0, raise: 0, give: 0, bow: false, draw: 0, every: 6, shot: 0, fresh: true, shaped: 0,
     // Each foot: its place on the field and the way it points, where it was lifted, how far through its swing, how it is rolled.
     feet: [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, fx: 0, fz: 0, fyaw: 0, tx: 0, tz: 0, down: true, u: 0, p: 0, roll: 0, off: 0, lx: 0, lz: 0, y: 0, way: 0, dir: 0, far: 0, slip: 0, bias: 0 })),
     // The pose, for line.js.
     hx: 0, hy: 0, hz: 0, turn: 0, list: 0, bend: 0, twist: 0, cant: 0, arm: 0, neck: 0, tip: 0, slope: r(17) < .55 ? .7 + .3 * r(18) : 0, lay: (r(29) - .5) * .14,
   };
 }
+let DT = 0;
+const soft = k => 1 - exp(-DT * k);                    // how far to go towards a goal in this moment
 const dice = m => pick(m.id + 13, ++m.n);
 
 // How far one step carries him at v metres a second. Men lengthen the step and quicken it together.
-export const stepAt = (v, run) => { const walk = .552 * sqrt(max(v, .12)), jog = max(.42, v / 2.75); return walk + (jog - walk) * run; };
+export const stepAt = (v, run) => { const walk = min(.88, .56 * sqrt(max(v, .12))), jog = min(1.25, max(.42, v / 2.75)); return walk + (jog - walk) * run; };
 const dutyAt = (v, run) => { const walk = .69 - .045 * min(v, 1.9); return walk + (.40 - walk) * run; };      // share of a stride that a foot is down
 
 // Set his feet down where they would be at this moment of his stride.
@@ -69,11 +71,11 @@ function land(m, f, sure) {
 // o: { run, fight, tired, mud, duck, ready }, each 0 to 1.
 export function tread(m, x, z, yaw, size, t, hurry, o) {
   const dt = t - m.t, gone = hypot(x - m.x, z - m.z);
-  if (dt > LOST || dt < 0 || gone > max(1, 16 * dt) * size) plant(m, x, z, yaw, size, t);
+  if (dt > LOST || dt < 0 || gone > max(.25, 8 * dt) * size) plant(m, x, z, yaw, size, t);
   else if (dt <= 0) { m.x = x; m.z = z; m.size = size; }
   else {
     m.t = t; m.size = size;
-    const soft = k => 1 - exp(-dt * k), fast = m.fresh ? 1 : soft(9); m.fresh = false;
+    DT = dt; const fast = m.fresh ? 1 : soft(9); m.fresh = false;
     const wx = (x - m.x) / dt / size, wz = (z - m.z) / dt / size, was = m.v;
     m.vx += (wx - m.vx) * fast; m.vz += (wz - m.vz) * fast; m.v = hypot(m.vx, m.vz);
     m.x = x; m.z = z;
@@ -82,16 +84,16 @@ export function tread(m, x, z, yaw, size, t, hurry, o) {
     m.push += (max(-1, min(1, (m.v - was) / dt / 3)) - m.push) * soft(5);
     m.tired += (o.tired - m.tired) * soft(1.5); m.duck += (o.duck - m.duck) * soft(3); m.ready += (o.ready - m.ready) * soft(2.2); m.mud += (o.mud - m.mud) * soft(3); m.flinch *= exp(-dt * 6);
     m.snag *= exp(-dt * 3.4); m.trip += (m.snag - m.trip) * soft(9); m.jolt += (m.flinch - m.jolt) * soft(22);
-    move(m, dt, hurry, o, soft);
-    idle(m, dt, t, o, soft);
+    move(m, dt, hurry, o);
+    idle(m, dt, t, o);
   }
   shape(m, t, o);
 }
 
-function move(m, dt, hurry, o, soft) {
+function move(m, dt, hurry, o) {
   const s = m.size, F = m.feet, v = m.v, show = v * hurry;
   const going = !o.fight && (m.going ? v > STOP : v > START);
-  m.run += (max(o.run * ramp(.3, .9, v), ramp(1.95 * m.jog, 2.4 * m.jog, show) * (m.kind === 'plate' ? .8 : 1) * (1 - m.tired * .6)) - m.run) * soft(4);
+  m.run += (max(o.run * ramp(.3, .9, v), (m.kind === 'plate' ? .7 * ramp(2.3, 2.9, v) : ramp(1.95 * m.jog, 2.45 * m.jog, v)) * (1 - m.tired * .6)) - m.run) * soft(4);
   m.go += ((going ? 1 : 0) - m.go) * soft(going ? 9 : 6);
   const step = stepAt(show, m.run) * m.stride * (1 - .16 * o.mud - .10 * m.tired) * (1 - .25 * m.trip), D = dutyAt(show, m.run) + .03 * o.mud * (1 - m.run);
   m.step = step; m.duty = D;
@@ -114,7 +116,7 @@ function move(m, dt, hurry, o, soft) {
         if (f.down) { if (p > D + (1 - D) * .75) { f.p = 1; continue; } lift(m, f); }      // too late to lift it: wait for the next
         f.u = max(f.u, (p - D) / (1 - D));
         // Where he will be when it lands, and as far ahead of that as his reach allows.
-        const left = (1 - p) * 2 * step, reach = (D * 2 * step * (.375 - .05 * m.run) + f.far * step) * sore, wide = (i ? -1 : 1) * m.wide * (1 - .5 * m.run) + f.slip;
+        const left = (1 - p) * 2 * step, reach = (D * 2 * step * (.44 - .09 * m.run) + f.far * step) * sore, wide = (i ? -1 : 1) * m.wide * (1 - .5 * m.run) + f.slip;
         const c = cos(m.yaw), n = sin(m.yaw);
         f.tx = m.x + (ux * (left + reach) + c * wide) * s; f.tz = m.z + (uz * (left + reach) - n * wide) * s;
         f.dir = m.yaw - (i ? 1 : -1) * m.toes * (1 - .7 * m.run);
@@ -135,7 +137,7 @@ function move(m, dt, hurry, o, soft) {
 }
 
 // What he does with himself when nothing is asked of him: shift his weight, look about, shuffle his feet.
-function idle(m, dt, t, o, soft) {
+function idle(m, dt, t, o) {
   if (t > m.restAt) {
     if (m.restAt) { m.rest = -m.rest * (.4 + .7 * dice(m)) || 1; if (!m.going && dice(m) < .45) m.feet[dice(m) < .5 ? 0 : 1].bias = (dice(m) - .5) * .22; }
     m.restAt = t + (2.5 + 7 * dice(m)) / m.restless;
@@ -157,12 +159,12 @@ function shape(m, t, o) {
   const pace = ramp(.2, 1.3, v), sore = m.lame * walk * cos(a + (m.bad ? PI : 0) - 1.9);
   for (let i = 0; i < 2; i++) foot(m, F[i], g, run);
   // The hips ride over the foot that is down, dip on the side of the leg that swings, and turn with the stride.
-  m.hx = -.030 * m.sway * g * (1 - .5 * run) * sin(a - .32) + m.onto * .036 * m.sway;
-  m.turn = -(.13 * pace + .05 * run) * m.sway ** .5 * g * cos(a);
+  m.hx = -.030 * m.sway * g * (1 - .5 * run) * sin(a - .32) + m.onto * .050 * m.sway;
+  m.turn = -(.13 * pace + .05 * run) * m.sway ** .5 * g * cos(a) - .12 * m.blow;
   m.list = -(.062 * pace) * m.sway * g * sin(a + .63) - m.onto * .055;
   m.hz = -.012 * g - .03 * m.push - .10 * m.blow;
   const bob = walk * -.017 * m.bob * cos(2 * a - .75) + g * run * -.026 * cos(2 * a - 2.4);
-  let low = HIP - .018 - .016 * abs(m.onto) - g * (.018 + .022 * run) - .045 * o.fight - .05 * m.trip - .025 * m.duck - .02 * m.tired + bob - .022 * max(0, sore);
+  let low = HIP - .005 - .008 * abs(m.onto) - g * (.006 + .034 * run) - .030 * o.fight - .05 * m.trip - .025 * m.duck - .02 * m.tired + bob - .022 * max(0, sore);
   // He can stand no higher than his planted legs allow, and softly gives at the knee before they are straight.
   for (let i = 0; i < 2; i++) {
     const f = F[i], side = i ? .098 : -.098, dx = f.lx - side - m.hx, dz = f.lz - .008 - m.hz, flat = dx * dx + dz * dz;
@@ -173,9 +175,11 @@ function shape(m, t, o) {
   // The back leans into the going and against a blow. The shoulders turn against the hips and stay nearer level than they do.
   const breath = sin(t * (1.5 + 2.4 * m.tired) + m.heave) * (.006 + .030 * m.tired) * (1 - .5 * g);
   m.bend = (m.lean + .030 * v + .10 * run + .05 * o.mud + .07 * m.tired) * g + m.hunch * (.4 + .6 * g) + .10 * m.push + .15 * m.duck + .34 * m.trip + .11 * o.fight + .26 * m.blow - 1.0 * min(.5, m.jolt) + breath + .022 * walk * cos(2 * a - .3);
-  m.twist = (.15 * pace + .10 * run) * m.roll ** .5 * g * cos(a - .12) + m.shy * still;
+  m.twist = (.15 * pace + .10 * run) * m.roll ** .5 * g * cos(a - .12) + m.shy * still - .30 * m.blow;
   m.cant = (.050 * m.roll * pace * g * sin(a + .3) + m.onto * .062) + .04 * sin(t * .43 + m.heave) * still * m.restless * .5 + sore * .05;
-  m.arm = (.30 * pace + .26 * run) * m.swing * g * cos(a - .15) + .22 * m.trip;
+  m.arm = (.30 * pace + .20 * run) * m.swing * g * cos(a - .15) + .22 * m.trip;
+  // The arm that carries the weapon gives a little at each footfall.
+  m.give = (.045 * pace + .05 * run) * m.swing ** .5 * g * cos(2 * a - 1.1) + .02 * still * sin(t * .37 * m.restless + m.heave * 2);
   // His head stays level and looks where he looks while the rest goes on below it.
   m.neck = -(m.turn + m.twist) * .85 - m.look; m.tip = -m.bend * .62 + m.dip + m.chin + .30 * m.duck + .12 * m.tired * (1 - o.fight);
   m.heed = -(m.list + m.cant) * .8 + m.cock + m.look * .10;
@@ -215,9 +219,13 @@ export function spar(m, t) {
   }
   const u = t < m.from ? 1 : min(1, (t - m.from) / m.last);
   m.hit = u; m.cut = ease(min(1, u * 5)) * ease(min(1, (1 - u) * 4));
-  m.blow = (u < .5 ? ease(u * 2) : 1 - ease(u * 2 - 1)) * m.force - .12 * (1 - m.cut) * (.5 + .5 * sin(t * .9 + m.heave));
+  // He gathers himself, drives in fast, and comes back slowly.
+  m.blow = (u < .32 ? -.42 * ease(u / .32) : u < .5 ? -.42 + 1.42 * ramp(.32, .5, u) : 1 - ramp(.52, 1, u)) * m.force - .12 * (1 - m.cut) * (.5 + .5 * sin(t * .9 + m.heave));
+  m.swung = u < .32 ? .22 + .78 * ease(u / .32) : u < .5 ? 1 - .85 * ramp(.32, .5, u) : .15 + .07 * ramp(.6, 1, u);
   m.aside = .17 * sin(t * .47 * m.restless + m.heave * 3) + .08 * sin(t * 1.13 + m.heave);
 }
+// Out of the fight, or not yet ready for it: he recovers.
+export function rest(m, dt) { const k = exp(-dt * 7); m.blow *= k; m.cut *= k; m.aside *= exp(-dt * 3); m.swung *= k; }
 // An archer at his work: takes his place in the rhythm when shooting begins, and lets the last arrow go when it ends.
 export function shoot(m, shooting, t, dt, every) {
   if (m.going) m.bow = false;                         // nobody shoots on the move

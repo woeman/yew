@@ -2,7 +2,7 @@
 // A battle's data names its `look`. The battle rules never read any of this.
 import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=5';
-import { loadCrowd } from '../line.js?v=5';
+import { loadCrowd } from '../line.js?v=6';
 import { makeMan, tread } from './gait.js';
 import { folk, headOf, loadHeads } from './folk.js';
 import { makeTown, houses, church, planks, wallTexture, MOAT } from './harfleur.js';
@@ -133,7 +133,7 @@ async function river(scene, b, r, bank, fx, look, clock) {
         else z += 0;
         const y = z > z0 && z < z1 ? .5 : max(0, bank(x, z));
         const man = column[i], size = (.97 + .06 * off) * big;
-        if (men.place(i, x, y, z, man.yaw, size)) { tread(man, x, z, PI + (go && z < 27 ? (i % 4 < 2 ? -.9 : .9) : 0), size, t, 1, doing); men.place(i, x, y, z, man.yaw, size); }
+        if (men.place(i, x, y, z, man.yaw, size)) tread(man, x, z, PI + (go && z < 27 ? (i % 4 < 2 ? -.9 : .9) : 0), size, t, 1, doing);
         fx.shadow(x, z, big);
         men.animate(i, floor(off * 4), t / 5 + off, 5, 0, 0);
       }

@@ -2,7 +2,7 @@
 // (sim/battle.js) and never changes it. World units are metres; the English
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
-import { loadCrowd, fetchCrowd, loadProp, SPRAWLS } from '../line.js?v=5';
+import { loadCrowd, fetchCrowd, loadProp, SPRAWLS } from '../line.js?v=6';
 import { makeSalvo } from '../salvo.js?v=5';
 import { sky, storm, noiseMap, sampler } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
@@ -12,7 +12,7 @@ import { setGrade } from './grade.js';
 import { makeRain } from './rain.js';
 import { armsMaterial, makeBanners } from './banners.js';
 import { makeHorses, fetchHorses } from './horses.js';
-import { makeMan, tread, spar, shoot } from './gait.js';
+import { makeMan, tread, spar, rest, shoot } from './gait.js';
 import { see, level, UNSEEN, SMALL } from './view.js';
 import { makePacer, warm } from './pace.js';
 import { folk, headOf, loadHeads } from './folk.js';
@@ -147,7 +147,7 @@ export async function makeBattlefield(canvas, b) {
   const heavyKit = close => ({ ...headgear(close), lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
   const lightKit = close => ({ ...(old ? headgear(close) : heads('Billman')), ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
   const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
-    loadCrowd('Longbow', true, 220, { folk: folk('Longbow', true), kit: heads('Longbow') }),
+    loadCrowd('Longbow', true, 220, { folk: folk('Longbow', true), kit: { ...heads('Longbow'), sidearm: weapon('sidearm') } }),
     loadCrowd('ManAtArms', false, 60, { palette: true, coat, mail, kit: { ...headgear(), lance: weapon('lance'), axe: weapon('axe') } }),
     loadCrowd('ManAtArms', false, 420, { palette: true, coat: lords, mail, kit: heavyKit() }),
     loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, folk: folk(), kit: lightKit() }),
@@ -287,7 +287,7 @@ export async function makeBattlefield(canvas, b) {
   // What each man is doing, for his gait (render/gait.js): one set of numbers, filled in afresh for every man.
   const doing = { run: 0, flee: false, fight: 0, tired: 0, mud: 0, duck: 0, ready: 0 };
   const company = new Map();
-  const englishman = (id, kind) => { let m = company.get(id); if (!m) company.set(id, m = makeMan(id, kind)); return m; };
+  const englishman = (id, kind) => { let m = company.get(id); if (!m || m.kind !== kind) company.set(id, m = makeMan(id, kind)); return m; };
   function drawEnglish(b, t, dt) {
     let ka = 0, ke = 0;
     const hide = api.hideSlot;
@@ -304,20 +304,25 @@ export async function makeBattlefield(canvas, b) {
           if (ka >= archers.max) continue;
           const man = englishman(id, 'light'), size = (.96 + .08 * off) * big;
           archers.is(ka, id); archers.cap(ka, headOf(id, 'archer'));
-          shoot(man, shooting, t, dt, c.order === 'rapid' ? 4 : 6);
-          doing.fight = c.engaged > 0 ? .5 : 0; doing.tired = sat(1 - (c.stamina ?? 100) / 100) * .8; doing.ready = 0; man.slope = 0;
-          if (archers.place(ka, s.x, 0, s.z, man.yaw, size)) { tread(man, s.x, s.z, c.face + PI + (off - .5) * .1, size, t, hurry, doing); archers.place(ka, s.x, 0, s.z, man.yaw, size); }
-          fx.shadow(s.x, s.z, big);
+          // Hand to hand they drop the bow's work and lay about them with sword and mallet.
+          const hand = c.engaged > 0; if (hand) { man.bow = false; spar(man, t); } else rest(man, dt);
+          man.raise += ((hand ? man.swung : 0) - man.raise) * (1 - exp(-dt * 24)); archers.arm(ka, hand || man.raise > .02 ? 'sidearm' : null);
+          const x = s.x - sin(c.face) * man.blow * .4 + cos(c.face) * man.aside, z = s.z - cos(c.face) * man.blow * .4 - sin(c.face) * man.aside;
+          shoot(man, shooting && !hand, t, dt, c.order === 'rapid' ? 4 : 6);
+          doing.fight = hand ? 1 : 0; doing.tired = sat(1 - (c.stamina ?? 100) / 100) * .8; doing.ready = 0; man.slope = 0;
+          if (archers.place(ka, x, 0, z, man.yaw, size)) tread(man, x, z, c.face + PI + (off - .5) * .1, size, t, hurry, doing);
+          fx.shadow(x, z, big);
+          if (hand && Math.random() < dt * .5) man.flinch = .8;
           archers.walk(ka, man); archers.animate(ka, floor(off * 4), t / 5 + off, man.clip, man.shot, man.act);
           ka++;
         } else {
           if (ke >= english.max) continue;
           english.dress(ke, ENGLISH); english.arm(ke, i % 3 ? 'axe' : 'lance'); if (old) english.cap(ke, i % 4 ? 'bascinet' : 'kettle');
           const man = englishman(id, 'plate'), size = (.98 + .06 * off) * big, fighting = c.engaged > 0;
-          doing.fight = fighting ? 1 : 0; doing.tired = sat(1 - (c.stamina ?? 100) / 100); doing.ready = fighting ? 1 : 0;
-          if (fighting) spar(man, t); else { man.blow *= .9; man.cut *= .9; man.aside *= .95; }
+          doing.fight = fighting ? 1 : 0; doing.tired = sat(1 - (c.stamina ?? 100) / 100); doing.ready = fighting || man.cut > .01 ? 1 : 0;
+          if (fighting && man.ready > .9) { spar(man, t); if (Math.random() < dt * .5) man.flinch = .7; } else rest(man, dt);
           const x = s.x - sin(c.face) * man.blow * .45 + cos(c.face) * man.aside, z = s.z - cos(c.face) * man.blow * .45 - sin(c.face) * man.aside;
-          if (english.place(ke, x, 0, z, man.yaw, size)) { tread(man, x, z, c.face + PI + (off - .5) * .1, size, t, hurry, doing); english.place(ke, x, 0, z, man.yaw, size); }
+          if (english.place(ke, x, 0, z, man.yaw, size)) tread(man, x, z, c.face + PI + (off - .5) * .1, size, t, hurry, doing);
           fx.shadow(x, z, big);
           fight(english, ke, man, t, off);
           ke++;
@@ -384,15 +389,15 @@ export async function makeBattlefield(canvas, b) {
       // On the march they labour in the mud, stoop under the arrows, and bring their weapons down as they come close.
       const size = (.97 + .07 * off) * big, close3 = a.z > -30 - 16 * off && !a.def.shoot && !a.group.rear, soil = b.field.soil(w.x, w.z), going = sat(a.speed / 1.2);
       doing.run = rout ? (heavy ? .35 : 1) : a.group.rear || a.def.burner ? .6 : 0; doing.flee = rout; doing.fight = melee ? 1 : 0;
-      doing.tired = heavy ? sat(1 - (a.stamina ?? 100) / 85) : .15; doing.mud = wetAt(w.x, w.z) ? 1 : soil / 3; doing.duck = sat((a.supp || 0) * .8); doing.ready = melee || (close3 && !rout) ? 1 : 0;
-      if (a.type === 'banner' || a.type === 'torch' || a.type === 'pavisier') man.slope = 0;
-      if (a.type === 'banner' || a.type === 'torch') doing.ready = melee ? 1 : 0;
-      if (melee) spar(man, t); else { man.blow *= .9; man.cut *= .85; man.aside *= .95; }
+      doing.tired = heavy ? sat(1 - (a.stamina ?? 100) / 85) : .15; doing.mud = wetAt(w.x, w.z) ? 1 : soil / 3; doing.duck = sat((a.supp || 0) * .8); doing.ready = melee || man.cut > .01 || (close3 && !rout) ? 1 : 0;
+      if (a.type === 'banner' || a.type === 'torch' || a.type === 'pavisier' || a.def.shoot) man.slope = 0;
+      if (a.type === 'banner' || a.type === 'torch') doing.ready = melee || man.cut > .01 ? 1 : 0;
+      if (melee && man.ready > .9) spar(man, t); else rest(man, dt);
       const x = w.x + man.aside, z = w.z + man.blow * .45;
-      if (crowd.place(k, x, a.lie * .13, z, man.yaw, size, a.lie)) { tread(man, x, z, melee ? (off - .5) * .5 : a.face, size, t, hurry, doing); crowd.place(k, x, a.lie * .13, z, man.yaw, size, a.lie); }
+      if (crowd.place(k, x, a.lie * .13, z, man.yaw, size, a.lie)) tread(man, x, z, melee ? (off - .5) * .5 : a.face, size, t, hurry, doing);
       fx.shadow(x, z, big, a.lie > .4 ? LYING : MAN, man.yaw);
       struck(a, w);
-      if (melee && Math.random() < dt * 1.1) fx.steel(w.x + (Math.random() - .5) * .6, (1 + Math.random() * .6) * big, w.z + .7 * big, 4, .8);
+      if (melee && Math.random() < dt * 1.1) { man.flinch = .8; fx.steel(w.x + (Math.random() - .5) * .6, (1 + Math.random() * .6) * big, w.z + .7 * big, 4, .8); }
       if (going > .5 && Math.random() < dt * 1.3) { if (wetAt(w.x, w.z)) fx.arrow(w.x, w.z, true); else { fx.burst(fx.dry > .5 ? 'dust' : 'mud', w.x, .1, w.z, 1, .5); if (Math.random() < .3) fx.mark(1, w.x, w.z, .3 * big, .5, 0, -man.yaw); } }
       // A man on the ground lies as the clip has him, until he is nearly up.
       if (a.lie > .3) { crowd.walk(k, null); crowd.animate(k, 0, t / 4 + off, 5, 0, 0); man.t = -1e9; } else fight(crowd, k, man, t, off);
@@ -635,7 +640,7 @@ export async function makeBattlefield(canvas, b) {
   let mudT = 0, airT = 0;
   function render(b, dt, t, real = dt) {
     pacer.tick(real);
-    api.turn = 1 - exp(-real * 9); hurry = Math.sqrt(max(1, min(3, dt / max(1e-4, real))));
+    api.turn = 1 - exp(-real * 9); hurry = Math.sqrt(max(1, min(2.2, dt / max(1e-4, real))));
     clock.value = t;
     readEvents(b);
     salvo.fat = api.fp ? .8 : 2.3; salvo.wake = api.fp ? .8 : 1.6 + 2.2 * sat((camera.position.y - 8) / 50);

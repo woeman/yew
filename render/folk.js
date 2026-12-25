@@ -2,7 +2,7 @@
 // and hose, what he wears on his head, his skin, his hair and beard, and the build of his face and body.
 // It is all done with one set of four numbers a man and a few more heads, so a thousand men cost what they did.
 import * as T from '../three.module.min.js';
-import { modelOf } from '../line.js?v=5';
+import { modelOf } from '../line.js?v=6';
 import { Head, on, angle, face, cup, aventail, kettle, helmMaterial, OPEN, BROW } from './helms1346.js';
 
 const { sin, cos, PI, floor } = Math;
@@ -53,13 +53,13 @@ function clothe(material, file, cross) {
 // The French light men keep the paint and the tint of their coats. Their hose are dyed apart, and some coats are better kept.
 function hosed(material) {
   const before = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'yew-folk-hosed-v1';
+  material.customProgramCacheKey = () => 'yew-folk-hosed-v2';
   material.onBeforeCompile = s => {
     before(s);
     s.vertexShader = `attribute vec4 who; varying vec3 vHose,vRest; varying vec2 vWorn; ${table('HOSE', HOSE)}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vRest=position; vWorn=vec2((${any(PARTS.Bill.leg)})?1.:0.,fract(who.x*37.)); vHose=${from('HOSE', HOSE, 'who.y')}*(.85+.4*fract(who.y*53.));`);
+      vRest=position; vWorn=vec2(jointId.w>98.?2.:(${any(PARTS.Bill.leg)})?1.:0.,fract(who.x*37.)); vHose=${from('HOSE', HOSE, 'who.y')}*(.85+.4*fract(who.y*53.));`);
     s.fragmentShader = `varying vec3 vHose,vRest; varying vec2 vWorn;\n` + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)), hose=step(.5,vWorn.x)*step(.12,vRest.y)*(1.-smoothstep(.50,.53,vRest.y));
+      float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)), hose=step(.5,vWorn.x)*step(.12,vRest.y)*max(step(1.5,vWorn.x),1.-smoothstep(.50,.53,vRest.y));
       diffuseColor.rgb*=.95+.75*vWorn.y;`).replace('#include <color_fragment>', `#include <color_fragment>
       diffuseColor.rgb=mix(diffuseColor.rgb,vHose*clamp(lum/.035,.55,1.5),hose);
       float dirt=smoothstep(.55,.04,vRest.y+.12*sin(vRest.x*61.+vWorn.y*40.)*sin(vRest.y*47.+vRest.z*53.))*(.25+.5*vWorn.y);
