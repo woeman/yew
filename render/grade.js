@@ -9,7 +9,7 @@ export function setGrade(renderer) {
     vec3 CustomToneMapping( vec3 color ) {
       vec3 c=ACESFilmicToneMapping(color);
       float l=dot(c,vec3(.2126,.7152,.0722));
-      c=max(vec3(0.),mix(vec3(l),c,1.12));
+      c=max(vec3(0.),mix(vec3(l),c,.94));
       c=c*mix(vec3(.90,.97,1.12),vec3(1.06,1.005,.91),smoothstep(.02,.42,l));
       vec3 s=sqrt(c);                                       // contrast is judged by eye, so near to how it will be shown
       s=mix(s,s*s*(3.-2.*s),.42);
