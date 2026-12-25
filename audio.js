@@ -247,6 +247,29 @@ export class Sound {
     else if (CALLS[kind]) this.play(14,CALLS[kind],kind===1 ? .29 : .343);
   }
 
+  // A great gun: a low thump, the crack of the powder and a long roll after it. Made here, not recorded.
+  boom(pan=0, level=1) {
+    if (this.silent || !this.ctx || !this.master) return;
+    const c = this.ctx, t = c.currentTime, out = c.createGain();
+    out.gain.value = .55*level;
+    const side = c.createStereoPanner ? c.createStereoPanner() : null;
+    if (side) { side.pan.value = clamp((pan+1)/2)*2-1; out.connect(side); side.connect(this.master); } else out.connect(this.master);
+    const thump = c.createOscillator(), tg = c.createGain();
+    thump.frequency.setValueAtTime(92,t); thump.frequency.exponentialRampToValueAtTime(30,t+.5);
+    tg.gain.setValueAtTime(.95,t); tg.gain.exponentialRampToValueAtTime(.001,t+.9);
+    thump.connect(tg); tg.connect(out); thump.start(t); thump.stop(t+1);
+    if (!this.noise) {
+      this.noise = c.createBuffer(1,c.sampleRate*2.6|0,c.sampleRate);
+      const d = this.noise.getChannelData(0); let low = 0;
+      for (let i=0;i<d.length;i++) { low += .16*((Math.random()*2-1)-low); d[i] = low*2.2; }
+    }
+    const roll = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    roll.buffer = this.noise; f.type = 'lowpass'; f.frequency.setValueAtTime(3200,t); f.frequency.exponentialRampToValueAtTime(130,t+1.6);
+    g.gain.setValueAtTime(1.2,t); g.gain.exponentialRampToValueAtTime(.16,t+.28); g.gain.exponentialRampToValueAtTime(.001,t+2.5);
+    roll.connect(f); f.connect(g); g.connect(out); roll.start(t);
+    roll.onended = () => { out.disconnect(); side?.disconnect(); };
+  }
+
   dispose() {
     this.disposed = true;
     globalThis.document?.removeEventListener('visibilitychange',this.visibility);

@@ -5,10 +5,11 @@ import * as T from '../three.module.min.js';
 import { loadMounts } from '../mount.js?v=3';
 import { loadCrowd, loadProp } from '../line.js?v=4';
 import { makeSalvo } from '../salvo.js?v=4';
-import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=3';
+import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=4';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
 import { makeFx } from './fx.js';
+import { lookOf, makeScenery, RIVER } from './scenery.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
 const sat = x => max(0, min(1, x));
@@ -18,16 +19,27 @@ const NEAR = 18;      // men drawn in full detail when the camera is down among 
 const hash = (i, s) => frac(sin((i + 1) * 52.127 + s * 31.19) * 2381.07);
 
 // ---------------------------------------------------------------- terrain
-function makeTerrain(scene, field, clock, n, soil, bump) {
+function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
   const f = field, depth = f.def.depth, behind = f.def.behind;
   // Height: flat where men fight, banks rising into the woods and behind the French.
   function bank(x, z) {
     const hw = f.halfWidth(z);
     const e = smooth(sat(max((abs(x) - hw + 2) / 18, (-z - depth - 10) / 30, (z - behind) / 30)));
-    return e * (1.2 + 7 * n(65 + x * .041, 68 - z * .044)) + .25 * sat(z / behind) * 2;
+    const hill = n(65 + x * .041, 68 - z * .044);
+    if (look.name === 'siege') {
+      // The town's side of the field is flat; the flooded valley lies along both edges.
+      const side = smooth(sat((abs(x) - hw + 2) / 14)), camp = smooth(sat((z - 40) / 30));
+      return side * (1 - camp) * (-1.5 + 2.1 * hill * hill) + camp * (.6 + 2.2 * hill);
+    }
+    if (look.name === 'river' && z > 10) {
+      const wet = smooth(sat((z - RIVER.from + 5) / 6)) * smooth(sat((RIVER.to + 5 - z) / 6));
+      return (1 - wet) * (.25 + (z > RIVER.to ? 1.4 * hill : e * 4 * hill)) - 1.3 * wet - .2;
+    }
+    if (look.name !== 'agincourt') return e * (.6 + 4.5 * hill);
+    return e * (1.2 + 7 * hill) + .25 * sat(z / behind) * 2;
   }
   const W = f.half + 60, z0 = -depth - 90, z1 = behind + 60;
-  const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [];
+  const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [], path = [];
   for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) {
     // The outermost columns reach far into the woods, so a wide screen never sees past the edge.
     const x = j === 0 ? -W - 220 : j === nx ? W + 220 : -W + 2 * W * j / nx, z = z0 + (z1 - z0) * i / nz;
@@ -36,6 +48,9 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
     const wet = sat((.75 * gully + .33 * clod - .067 * rut - .194) * 1.46 - rise);
     pos.push(x, rise, z);
     uv.push(x * .275 + .155 * clod, -z * .26 + .055 * gully);
+    let trod = 0;
+    if (look.grass) for (const rt of routes) trod = max(trod, 1 - smooth(sat((rt.project(x, z).d - rt.half + 3.5) / 4)));
+    path.push(max(trod, .62 * smooth(sat((z + 52) / 40)) * smooth(sat((34 - z) / 10)) * smooth(sat((70 - abs(x)) / 12))));
     dye.push(sat(.15 + clod * .84 + rut * .09), wet, sat(1 - rise * .25));
     mud.push((x + f.half) / (f.cols * f.cell), (z - f.zMin) / (f.rows * f.cell));
     if (i < nz && j < nx) { const k = i * (nx + 1) + j; ix.push(k, k + nx + 2, k + 1, k, k + nx + 1, k + nx + 2); }
@@ -45,6 +60,7 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   geo.setAttribute('dye', new T.Float32BufferAttribute(dye, 3));
   geo.setAttribute('mudUv', new T.Float32BufferAttribute(mud, 2));
+  geo.setAttribute('path', new T.Float32BufferAttribute(path, 1));
   geo.setIndex(ix);
   geo.computeVertexNormals();
   // The simulation's wetness grid, uploaded a few times a second.
@@ -62,15 +78,16 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
   upload();
   const mat = new T.ShaderMaterial({
     uniforms: { t: clock, clay: { value: soil }, ruts: { value: bump }, fogTint: { value: scene.fog.color }, churn: { value: wetTex },
-      fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far } },
+      fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
+      grass: { value: look.grass }, meadow: { value: new T.Vector3(...(look.meadow || [0, 0, 0])) } },
     vertexShader: `
-      attribute vec3 dye; attribute vec2 mudUv;
+      attribute vec3 dye; attribute vec2 mudUv; attribute float path; varying float trod;
       varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      void main(){ xyz=position; N=normal; coord=uv; pigment=dye; mc=mudUv;
+      void main(){ xyz=position; N=normal; coord=uv; pigment=dye; mc=mudUv; trod=path;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `
       varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint; uniform float t,fogNear,fogFar;
+      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint,meadow; uniform float t,fogNear,fogFar,grass; varying float trod;
       void main(){
         vec3 top=texture2D(clay,coord).rgb;
         vec3 wash=texture2D(clay,mat2(.38,-.21,.19,.36)*coord).rgb;
@@ -83,6 +100,13 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
         float wet=max(smoothstep(.30,.72,flood),churned);
         vec3 soil=mix(top,wash,.26)*vec3(.93,.98,1.15)*(.54+.78*pigment.r)*(1.-.38*wet);
         soil*=1.-.32*churned;
+        // Meadow and stubble, worn to earth where feet and hooves have gone.
+        float green=grass*(1.-smoothstep(.3,.8,trod+.35*(top.r*2.-1.)))*(1.-.75*churned);
+        float blade=texture2D(clay,coord*mat2(3.1,1.2,-1.4,2.9)).g, tuft=texture2D(ruts,coord*.31).r;
+        float mid=texture2D(clay,coord*.47+.3).g, patchy=smoothstep(.25,.75,tuft*.3+mid*.5+pigment.r*.25);
+        vec3 turf=mix(meadow*vec3(1.05,.98,.9),meadow*vec3(.74,.86,.74),patchy)*(.14+.2*pigment.r+2.6*blade*blade+1.2*top.r+1.7*mid*mid);
+        turf=mix(turf,soil*vec3(.85,.9,.85),smoothstep(.42,.6,wash.r+.3*relief.x+.2*relief.y)*.45);
+        soil=mix(soil,turf,green);
         vec3 U=normalize(N+vec3(relief.x,0.,-relief.y)*3.5);
         vec3 V=normalize(cameraPosition-xyz);
         vec3 L=normalize(vec3(-.25,.49,-1.));
@@ -110,7 +134,7 @@ function makeTerrain(scene, field, clock, n, soil, bump) {
 }
 
 // Bare October woods along both edges, baked into one mesh.
-function makeWoods(scene, field, bank, r) {
+function makeWoods(scene, field, bank, r, look) {
   const timber = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const bark = [0x231b28, 0x36232c, 0x29202b, 0x402b32].map(c => new T.Color(c));
   const wood = new Batch();
@@ -126,14 +150,15 @@ function makeWoods(scene, field, bank, r) {
     branch(b, b.clone().addScaledVector(d, .54).addScaledVector(V(-side * r(.19, .47), r(.05, .18), r(-.33, .33)), h), w * .34, depth - 1, col);
   }
   const depth = field.def.depth, behind = field.def.behind;
-  for (let i = 0; i < 520; i++) {
+  for (let i = 0; i < look.trees; i++) {
     const side = i % 2 ? -1 : 1, z = r(-depth - 40, behind + 30);
+    if (look.name === 'river' && z > RIVER.from - 6 && z < RIVER.to + 6) continue;
     const x = side * (field.halfWidth(z) + r(1, 45));
     const h = r(7, 17);
     const a = V(x, bank(x, z) - .8, z), b = a.clone().add(V(r(-1.5, 1.5), h, r(-1.5, 1.5)));
     branch(a, b, .045 * h, i % 3 === 0 ? 3 : 2, bark[i % 4]);
   }
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < look.farTrees; i++) {
     const x = r(-90, 90), z = r(-depth - 80, -depth - 40);
     const h = r(6, 14), a = V(x, bank(x, z) - .8, z);
     branch(a, a.clone().add(V(r(-1, 1), h, r(-1, 1))), .045 * h, 2, bark[i % 4]);
@@ -188,11 +213,11 @@ function armsMaterial(tex, colours, cross) {
   m.userData.aspect = tex && tex.image ? tex.image.width / tex.image.height : 64 / 96;
   return m;
 }
-function makeBanners(scene, arms = {}) {
+function makeBanners(scene, arms = {}, agincourt = true) {
   const french = armsMaterial(arms.france, ['#1d2f6b', '#c9a33b']);
   const albret = arms.albret ? armsMaterial(arms.albret) : french;
   const royal = armsMaterial(arms.royal, ['#a3221c', '#d8b247']);
-  const VANGUARD = 2;   // wave index of the vanguard on foot
+  const VANGUARD = agincourt ? 2 : -1;   // wave index of the vanguard on foot
   const pool = [];
   const pole = new T.Mesh(new T.CylinderGeometry(.04, .05, 5, 5), new T.MeshLambertMaterial({ color: 0x3b2a1e }));
   pole.position.y = 2.5;
@@ -235,12 +260,17 @@ export async function makeBattlefield(canvas, b) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.3;
   const scene = new T.Scene();
-  scene.fog = new T.Fog(0x855572, 140, 600);
+  const look = lookOf(b.data);
+  scene.fog = new T.Fog(0, ...look.fog); scene.fog.color.setRGB(...look.horizon, T.LinearSRGBColorSpace);
   const camera = new T.PerspectiveCamera(45, 1, .5, 1600);
   scene.add(camera);
   const hemi = new T.HemisphereLight(0xd3c9e7, 0x74515c, 1.53);
   const corona = new T.DirectionalLight(0xffbf8f, 3.24); corona.position.set(-.25, .54, -1);
   const fill = new T.DirectionalLight(0xffeedd, 2.7); fill.position.set(.54, .52, 1);
+  if (look.hemi) {
+    hemi.color.set(look.hemi[0]); hemi.groundColor.set(look.hemi[1]); hemi.intensity = look.hemi[2];
+    corona.color.set(look.sun[0]); corona.intensity = look.sun[1]; fill.color.set(look.fill[0]); fill.intensity = look.fill[1];
+  }
   const glow = new T.PointLight(0xffb66b, 0, 2.5, 1.6);
   scene.add(hemi, corona, fill, glow);
   const loader = new T.TextureLoader();
@@ -252,14 +282,14 @@ export async function makeBattlefield(canvas, b) {
   for (const map of [soil, bump]) { map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = min(4, renderer.capabilities.getMaxAnisotropy()); }
   const clock = { value: 0 }, noise = noiseMap();
   // No eclipse over the battle: the black sun is a painted mood, not an event of the day.
-  sky(scene, clock, noise.tex, { eclipse: 0 });
-  const rain = storm(scene, glow, sampler(1326));
-  const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump);
-  makeWoods(scene, b.field, terrain.bank, sampler(1415));
+  sky(scene, clock, noise.tex, { eclipse: 0, tone: look.sky });
+  const rain = storm(scene, glow, sampler(1326), look.rain);
+  const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump, look, Object.values(b.routes));
+  makeWoods(scene, b.field, terrain.bank, sampler(1415), look);
   const stakes = makeStakes(scene, 400, await loadProp('Stake'));
   const heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
   const [france, albret, royalArms] = await Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
-  const banners = makeBanners(scene, { france, albret, royal: royalArms });
+  const banners = makeBanners(scene, { france, albret, royal: royalArms }, look.name === 'agincourt');
 
   // Men and horses.
   // Billman and Knight are Meshy community models (CC0) fitted to the Arrowstorm skeleton, so
@@ -311,6 +341,7 @@ export async function makeBattlefield(canvas, b) {
     return m;
   }
   const fx = makeFx(scene, renderer);
+  const place3d = await makeScenery(scene, b, look, sampler(1066), terrain.bank, fx, clock);
   const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {});
   const deadMen = [];       // [x, z, yaw, french, seconds since he fell]
   // The sim steps 20 times a second. Men and horses are drawn part-way between their last two
@@ -450,6 +481,7 @@ export async function makeBattlefield(canvas, b) {
       if (a.state === 'melee') crowd.animate(k, floor(off * 5), t / 4 + off, 6 + (a.id & 1), frac(t * .5 + off), 1);
       else if (a.speed > .3) crowd.animate(k, floor(off * 5), t / 4 + off, 5, frac(t * .6 + off), sat(a.speed));
       else crowd.animate(k, floor(off * 5), t / 4 + off, 5, 0, 0);
+      if (a.type === 'torch' && a.state !== 'rout' && Math.random() < dt * 16) fx.burst('fire', w.x + .4 * big, 1.75 * big, w.z + .3, 1, .55);
       if (a.type === 'pavisier' && kp < 200 && a.state !== 'rout') {
         const h = a.heading;
         pavises.setMatrixAt(kp++, pm.compose(pPos.set(w.x + sin(h) * .55 * big, 0, w.z + cos(h) * .55 * big), pq.setFromAxisAngle(pUp, h), pOne.setScalar(big)));
@@ -677,6 +709,7 @@ export async function makeBattlefield(canvas, b) {
     drawEnglish(b, t);
     drawFrench(b, t, dt);
     drawDead(dt);
+    place3d.tick(dt, t, big);
     fx.commitShadows(); fx.tick(dt);
     stakes(b.stakes);
     drawCarts(b);
@@ -690,7 +723,7 @@ export async function makeBattlefield(canvas, b) {
     renderer.render(scene, camera);
   }
   // between: how far the drawing stands between the sim's last two steps. shot: a set camera, or null.
-  const api = { renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fx, screen, fly, at: between,
+  const api = { look, scenery: place3d, renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fx, screen, fly, at: between,
     fp: null, shot: null, hideSlot: null, beforeCamera: null, between: 1, turn: 1, shake: 0, settled: true };
   size();
   return api;

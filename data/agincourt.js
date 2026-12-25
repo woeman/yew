@@ -70,6 +70,7 @@ export const FRENCH = {
   archer:     { name: 'French archers', one: 'French archer', mounted: false, armour: 'jack', wounds: 2, skill: .1, guard: .15, weight: 'light', walk: 1.8, ransom: 2,
                 shoot: { range: 145, reload: 7, killChance: .03, shots: 6 } },
   raider:     { name: 'Baggage raiders', one: 'Raider', mounted: false, armour: 'jack', wounds: 2, skill: .15, guard: .15, weight: 'light', walk: 2, ransom: 0, raid: true },
+  torch:      { name: 'Men with fire', one: 'Man with fire', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.4, ransom: 4, burner: true },
   thrown:     { name: 'Unhorsed man-at-arms', one: 'Unhorsed man-at-arms', mounted: false, armour: 'plate', wounds: 3, skill: .2, guard: .7, weight: 'plate', walk: 1.3, ransom: 40 },
   coutilier:  { name: 'Coutiliers', one: 'Coutilier', mounted: false, armour: 'jack', wounds: 2, skill: .14, guard: .2, weight: 'light', walk: 2.6, ransom: 4 },
   pavisier:   { name: 'Pavise-bearers', one: 'Pavise-bearer', mounted: false, armour: 'jack', pavise: .25, wounds: 2, skill: .12, guard: .35, weight: 'light', walk: 1.5, ransom: 6 },
@@ -85,6 +86,15 @@ export const RANKS = {
   quick:   { name: 'Quick bowmen', cost: 120, from: 'yeoman', interval: .6, pen: 1.15, quiver: 72, skill: .25, range: 220,
              blurb: 'Loose nearly twice as fast. Best against horses and light foot.' },
 };
+
+// What campaigning makes of a company, by battles come through and Frenchmen brought down.
+// interval: time between shots. nerve: how hard its losses shake it.
+export const SEASONS = [
+  { name: 'Untried', at: 0, interval: 1, nerve: 1 },
+  { name: 'Steady', at: 1, interval: .96, nerve: .9 },
+  { name: 'Seasoned', at: 3, interval: .92, nerve: .8 },
+  { name: 'Veteran', at: 5, interval: .87, nerve: .65 },
+];
 
 // The men who lead each attack, marked for the player's own bow (sim/battle.js, callLeader).
 export const LEADERS = {
@@ -115,7 +125,9 @@ export const ENGLISH = {
 };
 
 export const AGINCOURT = {
-  id: 'agincourt', name: 'Agincourt', date: '25 October 1415',
+  id: 'agincourt', name: 'Agincourt', title: 'Field of Stakes', date: '25 October 1415', place: 'between the woods',
+  hint: 'The French will come down the three tracks marked with arrows.',
+  won: 'On the real day the English lost a few hundred men at most. The French lost several thousand, among them the dukes of Alençon, Bar and Brabant.',
   field: { depth: 260, behind: 70, halfWidthNear: 62, halfWidthFar: 80, wetBase: .28, wetNoise: .18, centreWet: .12 },
   weather: ['drizzle', 'drizzle', 'heavy', 'heavy', 'heavy', 'heavy'],
   // A good default deployment, also used by tests. x is the company centre.
@@ -125,7 +137,7 @@ export const AGINCOURT = {
     { unit: 'archers', x: 21, z: 1, face: .08 }, { unit: 'archers', x: 38, z: -1, face: .18 }, { unit: 'archers', x: 54, z: -3, face: .28 },
   ],
   carts: [{ x: -30, z: 30 }, { x: 30, z: 30 }],
-  standard: { x: 0, z: 16 },
+  standard: { x: 0, z: 16, label: 'The royal standard and the king\'s household', fell: 'The royal standard has fallen.' },
   baggage: { x: 0, z: 55 },
   stakeGap: 5,
   deploy: { pool: { archers: 7, menAtArms: 2, cart: 2 }, zone: [-40, 60], stakeZone: [-60, 5], gap: 1.5, stakeSpacing: 1.1 },                       // stakes stand this far in front of each archer company

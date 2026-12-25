@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#120d18">
 <meta name="robots" content="noindex">
-<title>Yew • Agincourt (development build)</title>
+<title>Yew • Harfleur to Agincourt, 1415</title>
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./play.css">
 </head>
@@ -23,14 +23,17 @@
 
   <section id="menu" class="screen" hidden>
     <div class="menu-box">
-      <div class="overline">Agincourt · 25 October 1415</div>
+      <div class="overline">Harfleur to Agincourt · 1415</div>
       <h1>Yew</h1>
-      <p class="subtitle">Field of Stakes</p>
-      <p class="blurb">Six waves of the French army come down three muddy tracks. Place your archers and stakes, buy arrows and better bowmen with the ransoms, and hold the line until the day is won.</p>
-      <button class="primary" id="play">Fight the battle</button>
-      <button id="watch-btn" class="plain">Watch a battle</button>
-      <button id="how-btn" class="plain">How to play</button>
-      <p class="small">About ten minutes · best with sound on</p>
+      <p class="blurb">Take nine companies of Henry V’s army from the guns of Harfleur to the mud of Agincourt. Every man you lose and every arrow you spend is missed at the next battle.</p>
+      <button class="primary" id="play">March with Henry, 1415</button>
+      <p class="small" id="menu-note"></p>
+      <div class="more">
+        <button id="alone" class="plain">Agincourt only</button>
+        <button id="watch-btn" class="plain">Watch a battle</button>
+        <button id="how-btn" class="plain">How to play</button>
+        <button id="again" class="plain" hidden>New campaign</button>
+      </div>
     </div>
   </section>
 
@@ -113,6 +116,8 @@
       </div>
     </section>
   </section>
+
+  <section id="road" class="screen" hidden aria-label="The road"></section>
 
   <section id="card" class="screen" hidden>
     <article class="panel">

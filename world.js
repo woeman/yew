@@ -34,10 +34,13 @@ export function noiseMap() {
 }
 
 // eclipse 0 draws the same storm sky with only a low, cloud-hidden glow where the black sun would be.
-export function sky(scene, time, noise, { eclipse = 1 } = {}) {
+// tone recolours the sky: low and high for the open sky, dark for the clouds, horizon, and the glow of the hidden sun.
+const DUSK = { low: [.68, .204, .096], high: [.081, .022, .112], dark: [.012, .006, .032], horizon: [.268, .122, .164], glow: [.62, .2, .07] };
+export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false,
-    uniforms:{ t:time, cloud:{value:noise}, eclipse:{value:eclipse} },
+    uniforms:{ t:time, cloud:{value:noise}, eclipse:{value:eclipse},
+      ...Object.fromEntries(Object.entries(tone).map(([k,c])=>['c_'+k,{value:V(...c)}])) },
     vertexShader:`
       varying vec3 dir;
       void main(){
@@ -47,6 +50,7 @@ export function sky(scene, time, noise, { eclipse = 1 } = {}) {
     fragmentShader:`
       uniform sampler2D cloud;
       uniform float t,eclipse;
+      uniform vec3 c_low,c_high,c_dark,c_horizon,c_glow;
       varying vec3 dir;
       float n(vec2 p){
         vec2 f=fract(p);
@@ -64,8 +68,8 @@ export function sky(scene, time, noise, { eclipse = 1 } = {}) {
         p.y+=(.68*sin(19.*r)+.61*sin(a*3.+.3))*(.25+.75*eclipse)+.43*n(p*1.14);
         p.x+=.54*sin(p.y*1.42-t*.022);
         float textureCloud=n(p)+.50*n(p*2.4)+.23*n(p*5.8)+.13*n(p*13.3);
-        vec3 dusk=mix(vec3(.68,.204,.096),vec3(.081,.022,.112),smoothstep(-.05,.35,elevation));
-        dusk=mix(dusk,vec3(.012,.006,.032),.87*smoothstep(.60,1.37,textureCloud));
+        vec3 dusk=mix(c_low,c_high,smoothstep(-.05,.35,elevation));
+        dusk=mix(dusk,c_dark,.87*smoothstep(.60,1.37,textureCloud));
         dusk+=vec3(.28,.037,.083)*pow(max(0.,1.3-textureCloud),3.);
         float rays=n(12.*tangent+.045*t)*.69+.31*n(31.*tangent-.035*t);
         float flare=n(tangent*17.+r*62.+.13*t);
@@ -75,10 +79,10 @@ export function sky(scene, time, noise, { eclipse = 1 } = {}) {
         ring+=vec3(1.6,.58,.11)*exp(-distanceToEdge*82.)*smoothstep(.51,.92,flare);
         ring+=vec3(3.5,1.17,.29)*exp(-abs(a+2.57)*5.1-distanceToEdge*119.);
         dusk+=ring*eclipse+vec3(.13,.022,.017)*exp(-r*4.);
-        dusk+=(1.-eclipse)*vec3(.62,.2,.07)*exp(-r*5.5)*(1.25-.5*textureCloud);
+        dusk+=(1.-eclipse)*c_glow*exp(-r*5.5)*(1.25-.5*textureCloud);
         float edge=max(.00045,fwidth(r));
         dusk=mix(dusk,mix(vec3(.006,.002,.012)+.007*textureCloud*vec3(.75,.14,.6),dusk,smoothstep(.072-edge,.072+edge,r)),eclipse);
-        dusk=mix(vec3(.268,.122,.164),dusk,smoothstep(-.041,.056,elevation));
+        dusk=mix(c_horizon,dusk,smoothstep(-.041,.056,elevation));
         gl_FragColor=vec4(dusk,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -261,8 +265,8 @@ function woods(scene,bank,r) {
   const set = count=>ranks.forEach((m,i)=>{m.visible=i<count;});set(0);return set;
 }
 
-export function storm(scene, glow, r) {
-  const rain=644,ravens=17,capacity=560, limit=rain+ravens*6+capacity;
+export function storm(scene, glow, r, rain=644) {
+  const ravens=17,capacity=560, limit=rain+ravens*6+capacity;
   const d=new Float32Array(4*3*limit),tint=new Float32Array(4*4*limit),indices=[];
   for(let i=0;i<limit;i++){
     const j=i*4;indices.push(j,j+1,j+2,j+2,j+3,j);
