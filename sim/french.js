@@ -10,7 +10,7 @@ export const LANES = ['right', 'centre', 'left'];      // as the French see them
 // How steady the English are and how well they mend; a level may change it (data/levels.js).
 const english = b => ({ ...RULES.english, ...b.data.english });
 export function command(b) {
-  b.f = { hands: DIVISIONS.map(d => [...d.hand]), hand: [], ready: { left: 0, centre: 0, right: 0 }, rally: 0, think: 0, sent: 0 };
+  b.f = { hands: DIVISIONS.map(d => [...d.hand]), hand: [], ready: { left: 0, centre: 0, right: 0 }, rally: 0, think: 0, sent: 0, last: 0, used: new Set(), broke: new Set() };
   for (const k of b.carts) k.arrows = RULES.arrows * (b.data.english?.arrows || 1);
   for (const c of b.companies) c.nerve = english(b).nerve;
   b.more = true;
@@ -43,7 +43,8 @@ export function advance(b) {
   return true;
 }
 // The next division can go in once all of this one has been on the field for a while.
-export const canPress = b => b.phase === 'battle' && !b.f.hand.length && !b.pending.length && b.wave < DIVISIONS.length - 1 && b.t - b.f.last > RULES.press;
+// A troop left in hand when time runs out does not hold it back.
+export const canPress = b => b.phase === 'battle' && (!b.f.hand.length || timeLeft(b) <= 0) && !b.pending.length && b.wave < DIVISIONS.length - 1 && b.t - b.f.last > RULES.press;
 // Between divisions Henry closes up his ranks and gives the best places to his best bowmen.
 function refresh(b) {
   const E = english(b);
@@ -62,18 +63,20 @@ export function hurry(b) {
   return 'away';
 }
 // Seconds until a track will take another troop, 0 when it is clear.
+export const lastOn = b => b.f.lane;
 export const waitFor = (b, lane) => max(0, b.f.ready[lane] - b.t);
 // Men in a troop: as in data/french.js, or more or fewer at another level.
 export const menIn = (b, g) => round(g.count * (b.data.troop || 1));
 export function send(b, type, lane) {
   const at = b.f.hand.indexOf(type), T = TROOPS[type];
   if (b.phase !== 'battle' || at < 0 || (!T.round && waitFor(b, lane) > 0)) return false;
-  b.f.hand.splice(at, 1); b.f.sent++; b.f.last = b.t;
+  b.f.hand.splice(at, 1); b.f.sent++; b.f.last = b.t; if (!T.round) { b.f.used.add(lane); b.f.lane = lane; }
   for (const g of T.groups) b.pending.push({
     ...g, count: type === 'rallied' ? b.f.back : menIn(b, g), at: b.t + (T.round ? 8 : .1),
     ...(T.round ? {} : { route: lane, aim: lane }), ...(b.f.pressed ? { tired: RULES.crush } : {}),
   });
-  if (!T.round) b.f.ready[lane] = b.t + (b.data.wait || RULES.lane);
+  // The track fills behind them, and it takes the marshals a while to get the next troop formed up for another.
+  if (!T.round) for (const l of LANES) b.f.ready[l] = max(b.f.ready[l], b.t + (l === lane ? b.data.wait || RULES.lane : RULES.form));
   b.more = b.f.hand.length > 0;
   b.events.push({ type: 'sent', troop: type, lane });
   return true;
@@ -112,6 +115,7 @@ export function defend(b, dt) {
   hurry(b);
   if (b.phase !== 'battle' || (b.f.think -= dt) > 0) return;
   b.f.think = 1;
+  lineOf(b).forEach((m, i) => { if (m <= GIVES) b.f.broke.add(i); });
   const act = b.agents.filter(a => S.isActive(a) && a.state !== 'rout' && !a.group.rear);
   if (!act.length) return;
   // Each company answers the men coming at it.

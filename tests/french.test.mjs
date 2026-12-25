@@ -27,6 +27,8 @@ function thinker(b) {
 function careless(b) { const h = b.f.hand; if (h.length) { const l = LANE[b.f.sent % 3]; F.send(b, h[0], l); } }
 // The same, but with the trumpets blown at the best moment and each division sent on the heels of the last.
 function noisy(b) { careless(b); if (b.f.rally && b.agents.filter(q => S.isActive(q) && q.state !== 'rout' && q.z > -45).length > 25) F.rally(b); if (F.canPress(b)) F.advance(b); }
+// The great lords first, all three tracks at once, with trumpets. This won nearly every time before the marshals needed a while to form up each troop.
+function mob(b) { const h = b.f.hand, t = ['nobles', 'riders', 'squires', 'rallied', 'knives', 'shields', 'crossbows', 'raiders'].find(k => h.includes(k)); if (t) F.send(b, t, LANE[b.f.sent % 3]); if (b.f.rally && b.agents.filter(q => S.isActive(q) && q.state !== 'rout' && q.z > -45).length > 25) F.rally(b); }
 // One troop at a time, waiting for each to be beaten.
 function timid(b) { if (b.f.hand.length && alive(b) < 4 && !b.pending.length) F.send(b, b.f.hand[0], LANE[b.f.sent % 3]); }
 
@@ -53,10 +55,11 @@ const tally = (name, bot, option) => {
 };
 const smart0 = tally('thinker', thinker, 0), smart1 = tally('thinker', thinker, 1);
 const rush = tally('careless', careless, 1), slow = tally('timid', timid, 1);
-const smart = (smart0.rate + smart1.rate) / 2, loud = tally('noisy', noisy, 1);
+const smart = (smart0.rate + smart1.rate) / 2, loud = tally('noisy', noisy, 1), lords = tally('mob', mob, 1);
 ok(smart >= .5, `a thinking player usually breaks the line (${smart.toFixed(2)})`);
 ok(rush.rate < smart && rush.rate <= .5, `sending men anywhere usually fails (${rush.rate.toFixed(2)})`);
 ok(loud.rate <= smart, `trumpets and haste do not make up for having no plan (${loud.rate.toFixed(2)})`);
+ok(lords.rate < smart && lords.rate <= .6, `rushing all three tracks at once does worse than a plan (${lords.rate.toFixed(2)})`);
 ok(slow.rate <= .25, `sending them in one at a time fails, as it did (${slow.rate.toFixed(2)})`);
 ok(smart0.min > 4 && smart0.min < 14, `it runs ${smart0.min.toFixed(1)} minutes`);
 
@@ -64,7 +67,9 @@ const b = S.createBattle(FRENCH_DAY, { seed: 5 }); F.command(b);
 ok(!!H.decisionFor(b), 'the order of battle must be settled first');
 F.choose(b, H.decisionFor(b), 0); F.advance(b);
 ok(b.f.hand.includes('crossbows') && b.f.hand.filter(t => t === 'nobles').length === 2, 'keeping to the plan puts crossbowmen in the vanguard');
-ok(F.send(b, 'riders', 'left') && !F.send(b, 'riders', 'left') && F.send(b, 'riders', 'right'), 'a track takes one troop at a time');
+ok(F.send(b, 'riders', 'left') && !F.send(b, 'riders', 'left') && !F.send(b, 'riders', 'right'), 'a track takes one troop at a time, and the marshals form up one troop at a time');
+for (let i = 0; i < 210; i++) S.step(b, .05);
+ok(F.waitFor(b, 'left') > 0 && F.send(b, 'riders', 'right'), 'another track is ready sooner than the one just used');
 ok(!F.send(b, 'raiders', 'left'), 'only troops in hand can be sent');
 for (let i = 0; i < 200; i++) S.step(b, .05);
 ok(b.phase === 'battle', 'the division waits while there are men in hand');

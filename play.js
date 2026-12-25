@@ -261,21 +261,28 @@ function openCouncil(summary = '', after = '') {
   // The sheet covers the lower half of a phone, so the line is framed in the upper half.
   Object.assign(field.view, { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
   select(null);
-  frameLine();
+  framed = ''; frameLine();
 }
 // Companies wiped out since the last council. No crowns can fill their ranks again.
 const mourned = new Set();
 function gone() {
   const lost = b.companies.filter(c => c.men <= 0 && !c.household && !mourned.has(c.id));
   lost.forEach(c => mourned.add(c.id));
-  if (!lost.length) return '';
+  // A part of the line that starts the next wave open is worse news than the names of the dead.
+  const parts = ['left', 'centre', 'right'], open = S.danger(b).broken.map(i => parts[i]);
+  const gap = open.length ? ` The ${open.join(' and the ')} of your line is as good as broken. ${S.sells(b, 'archers') ? 'Put a new company there' : 'Move a company there'}. If one more part gives way, the battle is lost.` : '';
+  if (!lost.length) return gap;
   const who = lost.length === 1 && lost[0].name ? `${lost[0].name}’s company is` : lost.length === 1 ? `${lost[0].unit === 'archers' ? 'An archer company' : 'A company of men-at-arms'} is` : `${lost.length} companies are`;
-  return ` ${who} gone to the last man${S.sells(b, 'archers') ? '. Only a new company can fill the gap' : ''}.`;
+  return ` ${who} gone to the last man${S.sells(b, 'archers') ? '. Only a new company can fill the gap' : ''}.${gap}`;
 }
 // On a phone the sheet covers the lower half, more or less of it as the words come and go.
 // The camera is set so that the line stands in the middle of what is left.
+let framed = '';
+const viewKey = v => [v.x, v.z, v.dist, v.pitch, v.yaw].map(n => n.toFixed(1)).join();
 function frameLine() {
   if (!portrait() || watching) return;
+  // Once the player has moved the camera it is theirs.
+  if (framed && viewKey(field.view) !== framed) return;
   const line = b.companies.filter(c => c.men > 0 && !c.household), top = 112, room = $('council').getBoundingClientRect().top - top;
   if (!line.length || room < 40) return;
   const v = field.view, z = line.reduce((n, c) => n + c.z, 0) / line.length;
@@ -283,7 +290,9 @@ function frameLine() {
   // Metres of ground to a pixel, straight up the middle of the page.
   const step = 2 * v.dist * Math.tan(27.5 * Math.PI / 180) / innerHeight / Math.sin(v.pitch);
   v.z = z + (innerHeight / 2 - (top + room / 2)) * step;
+  framed = viewKey(v);
 }
+new ResizeObserver(() => { if (screen === 'council' && !$('council').hidden && !$('council').classList.contains('asking') && framed) frameLine(); }).observe($('council'));
 // A decision Henry faced. The council waits for the player's answer, then says what he did.
 function ask(d, summary) {
   field.overlay.zones = field.overlay.routes = false;
@@ -623,7 +632,6 @@ function charge() {
 // ignores taps for a moment after it changes, so a thumb never hits an order that has just moved.
 const ACTS = {
   charge: { label: 'Charge!', why: D.mud ? 'They are spent in the mud' : 'They are spent', hot: true, go: () => charge() },
-  rush: { label: 'Charge early', why: 'A gamble: they still have breath', go: () => charge() },
   recall: { label: 'Fall back', why: PITS ? 'Back behind the pits' : 'Back behind the stakes', hot: true, go: () => S.recall(b, target()) },
   volley: { label: 'Volley', why: 'On the horsemen', hot: true, go: () => autoVolley(a => a.mounted) },
   volleyFoot: { label: 'Volley', why: 'On the men in front', go: () => autoVolley() },
@@ -644,9 +652,11 @@ function autoVolley(want) {
 function wanted(s) {
   const list = [], arch = b.companies.filter(c => c.unit === 'archers' && c.men > 0 && c.state === 'line');
   const p = D.mud ? H.press(b) : null;
-  if (S.meleeAvailable(b) && arch.length) list.push(p?.near && p.word !== 'Spent' ? 'rush' : 'charge');
+  // Charging men who still have breath is the player's own gamble, on the Charge button. It is never advised.
+  const fresh = p?.near && p.word !== 'Spent';
+  if (S.meleeAvailable(b) && arch.length && !fresh) list.push('charge');
   else if (p && p.word !== 'Spent' && b.companies.some(c => c.unit === 'archers' && c.state === 'melee')) list.push('recall');
-  else if (p?.near && arch.length) list.push(p.word === 'Spent' ? 'charge' : 'rush');
+  else if (p?.near && arch.length && !fresh) list.push('charge');
   let horse = 0, plate = 0, light = 0, near = 999, nearPlate = 999, riders = 0;
   for (const a of b.agents) {
     if (!S.isActive(a) || a.state === 'rout' || a.state === 'down' || a.group.rear) continue;
@@ -665,7 +675,8 @@ function wanted(s) {
     if (horse + light > plate && lead.arrowhead === 'bodkin') list.push('broadhead');
     if (only && nearPlate > 100 && lead.order !== 'hold') list.push('hold');
     if (near < 60 && near > 8 && lead.order === 'atWill' && lead.stamina > 14 && s.arrowsLeft > 2500) list.push('rapid');
-    if (!riders && near < 150 && near > 20 && S.volleyReady(b) && lead.order !== 'hold') list.push('volleyFoot');
+    // A volley at plate far off, or with the last sheaves, is arrows thrown away.
+    if (!riders && near < 150 && near > 20 && S.volleyReady(b) && lead.order !== 'hold' && !(only && nearPlate > 100) && (s.arrowsLeft > 1500 || near < 70)) list.push('volleyFoot');
   }
   if (gunsReady(b) && near < D.guns.range * .75 && near > 25) list.splice(list[0] === 'charge' ? 1 : 0, 0, 'guns');
   // Only offer the next wave once this one is nearly beaten, not while the field is still full.
@@ -677,9 +688,10 @@ function wanted(s) {
 }
 const acts = [{ key: null, since: -9 }, { key: null, since: -9 }];
 // Advice that would undo what the player has only just done has to wait: seconds after each order.
-const UNDOES = { bodkin: ['broadhead', 9], broadhead: ['bodkin', 9], hold: ['loose', 4], loose: ['hold', 9], charge: ['recall', 6], rush: ['recall', 7], recall: ['rush', 12] };
+const UNDOES = { bodkin: ['broadhead', 9], broadhead: ['bodkin', 9], hold: ['loose', 4], loose: ['hold', 9], charge: ['recall', 7], recall: ['charge', 6] };
 const quiet = {};
-const DEAD = new Set(['charge', 'rush', 'early', 'guns', 'volley', 'volleyFoot']);   // these do nothing once their moment has passed
+const DEAD = new Set(['charge', 'early']);   // these do nothing once their moment has passed
+const usable = k => k === 'guns' ? gunsReady(b) : k.startsWith('volley') ? S.volleyReady(b) : !DEAD.has(k);
 const settled = {};      // how long each order has made sense without a break
 function suggest(s) {
   const now = wanted(s);
@@ -689,11 +701,11 @@ function suggest(s) {
   const list = now.filter(k => tick >= (quiet[k] || 0) && (ACTS[k].hot || tick - settled[k] >= .8));
   acts.forEach((slot, i) => {
     const other = acts[1 - i].key, top = list[0] && list[0] !== slot.key && list[0] !== other;
-    // A pressing order takes the first button; the chance to charge early takes the second.
-    const urgent = top && (i === 0 ? ACTS[list[0]].hot : list[0] === 'rush');
-    const keep = slot.key && list.includes(slot.key) && !(urgent && tick - slot.since > 1);
+    // A pressing order takes the first button.
+    const urgent = top && i === 0 && ACTS[list[0]].hot;
+    const keep = slot.key && list.includes(slot.key) && !(urgent && tick - slot.since > 1.8);
     // Once offered it stays long enough to be read and tapped, unless something pressing takes its place.
-    if (keep || (slot.key && !urgent && tick - slot.since < 2.2 && !DEAD.has(slot.key)) || (slot.key && tick - slot.since < .5)) return;
+    if (keep || (slot.key && !urgent && tick - slot.since < 2.2 && usable(slot.key)) || (slot.key && tick - slot.since < .5)) return;
     const next = list.find(k => k !== other) || null;
     if (next === slot.key) return;
     slot.key = next; slot.since = tick;

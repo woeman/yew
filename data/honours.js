@@ -16,7 +16,7 @@ export const MEDALS = [
   { id: 'endless-agincourt', name: 'Endless: the mud', how: 'Hold wave after wave', endless: true },
   { id: 'endless-crecy', name: 'Endless: the ridge', how: 'Hold wave after wave', endless: true },
 ];
-export const ENDLESS = [5, 9, 13, 17];     // waves held for each metal; on Gentle there is only pewter
+export const ENDLESS = [5, 10, 15, 20];     // waves held for each metal; on Gentle there is only pewter
 export const endlessMetal = (waves, level) => {
   const n = ENDLESS.filter(w => waves >= w).length - 1;
   return level < FAIR ? Math.min(0, n) : n;
@@ -43,7 +43,7 @@ export const CHALLENGES = [
   { id: 'spurs', group: 'Other fields', name: 'Let him win his spurs', text: 'Win at Crécy without sending the Prince any help.', won: g => g.victory && g.base === 'crecy' && g.b.chosen?.spurs === 0 },
   { id: 'pits', group: 'Other fields', name: 'The ground does the work', text: 'Bring down 30 horses in the pits at Crécy.', won: g => g.base === 'crecy' && g.s.impaled >= 30 },
   { id: 'two', group: 'Other fields', name: 'Before the rearguard', text: 'As the French, break the English line with only two divisions.', won: g => g.victory && g.base === 'french' && g.b.wave <= 1 },
-  { id: 'both', group: 'Other fields', name: 'Mud and ridge', text: 'Hold 9 waves on both endless fields.', won: g => ['endless-agincourt', 'endless-crecy'].every(m => (g.state.medals[m] ?? -1) >= 1) },
+  { id: 'both', group: 'Other fields', name: 'Mud and ridge', text: 'Hold 10 waves on both endless fields.', won: g => ['endless-agincourt', 'endless-crecy'].every(m => (g.state.medals[m] ?? -1) >= 1) },
   // Any battle
   { id: 'nerve', group: 'Any battle', name: 'Let them all come', text: 'Call the next wave early twice in one battle, and win.', won: g => g.victory && (g.s.early || 0) >= 2 },
   { id: 'days', group: 'Any battle', name: 'Three days’ fighting', text: 'Win the battle of the day on three different days.', any: true, won: g => g.days >= 3 },

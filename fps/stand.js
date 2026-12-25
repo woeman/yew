@@ -103,7 +103,7 @@ export function makeStand(field) {
 
   function enter(b, c) {
     if (!c) return false;
-    st.active = true; st.company = c; frame.visible = true;
+    st.active = true; st.idle = 0; st.company = c; frame.visible = true;
     // The middle of the front rank.
     st.slot = Math.floor((Math.ceil(c.start / c.def.ranks) - 1) / 2);
     st.base = c.face || 0;

@@ -16,6 +16,7 @@ export const TROOPS = {
 };
 export const RULES = {
   lane: 13,                // seconds before the same track can take another troop
+  form: 10,                // seconds before another track can take one
   handover: 3,             // seconds a troop takes to come up once it is sent
   rally: { heart: .4, breath: 12 },   // what the trumpets give every man on the field, once in each division
   press: 35,               // seconds after the last troop is sent before the next division may follow

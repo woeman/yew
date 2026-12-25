@@ -14,11 +14,12 @@ const ICONS = {
   knife: 'M5 20l4-4M8 13l3 3M10 14 19 4c1 4-2 9-7 12',
   torch: 'M10 12h4l-1 9h-2zM12 3c4 4 3 6 1 8h-2C8 9 10 7 12 3',
 };
+const called = kind => (Object.values(TROOPS).find(t => t.groups[0].type === kind)?.name || FRENCH[kind]?.name || 'men').toLowerCase();
 const SIDE = { right: 'Left', centre: 'Centre', left: 'Right' };       // the sim's names are the English ones
 
 export function frenchSide(b, ui) {
   const $ = id => document.getElementById(id), { set } = ui;
-  let raid = false, shout = 0;
+  let raid = false, shout = 0, say = null;
   let picked = null, drawn = '', warned = -1, clock = -1;
   F.command(b);
 
@@ -38,6 +39,7 @@ export function frenchSide(b, ui) {
     if (chosen()) return chosen().round ? 'Tap any track. They ride round the woods on their own.' : `${chosen().does}. Now choose a track.`;
     if (F.canPress(b)) return 'All are on the field. Send the next division on their heels, and Henry gets no time to fill his ranks. Wait, and beaten men can rally.';
     if (!b.f.hand.length) return b.wave < DIVISIONS.length - 1 ? 'Every man is on his way.' : 'Every man is on the field. This is the last of them.';
+    if (F.timeLeft(b) <= 0) return 'Time is up. Send the men you still have, or they go in with the next division.';
     return `Choose a troop · ${Math.ceil(F.timeLeft(b))} s until ${b.wave < DIVISIONS.length - 1 ? 'the next division pushes forward' : 'the men still waiting ride away'}`;
   }
   function refresh() {
@@ -54,6 +56,7 @@ export function frenchSide(b, ui) {
         btn.onclick = () => pick(t);
         $('hand').append(btn);
       }
+      $('hand').classList.toggle('many', Object.keys(count).length > 4);
       panel.classList.toggle('aiming', !!picked);
     }
     set('host-hint', hint());
@@ -61,7 +64,7 @@ export function frenchSide(b, ui) {
     lanes.forEach((btn, i) => {
       const lane = btn.dataset.lane, wait = F.waitFor(b, lane), T = chosen();
       btn.disabled = !T || (!T.round && wait > 0);
-      const text = wait > 0 ? `Track full · ${Math.ceil(wait)} s` : line[i] <= F.GIVES ? 'English broken' : F.goingOf(F.mudOn(b, lane)), s = btn.querySelector('small');
+      const text = wait > 0 ? `${F.lastOn(b) === lane ? 'Track full' : 'Forming up'} · ${Math.ceil(wait)} s` : line[i] <= F.GIVES ? 'English broken' : F.goingOf(F.mudOn(b, lane)), s = btn.querySelector('small');
       if (s.textContent !== text) s.textContent = text;
       const bar = btn.querySelector('i'), left = Math.max(0, (line[i] - F.GIVES) / (1 - F.GIVES));
       bar.firstElementChild.style.transform = `scaleX(${left.toFixed(3)})`;
@@ -86,7 +89,7 @@ export function frenchSide(b, ui) {
 
   $('press').onclick = () => {
     if (!F.canPress(b)) return;
-    begin(); ui.toast(DIVISIONS[b.wave].history, 7, null);
+    begin(); say = { at: b.t + 3, text: 'They go in on the heels of the last: short of breath, but Henry has had no time to fill his ranks.' };
   };
 
   // ------------------------------------------------ between divisions
@@ -112,8 +115,13 @@ export function frenchSide(b, ui) {
   // How close it came, so that a defeat says what to try.
   function near() {
     const line = F.lineOf(b), open = F.LANES.map((l, i) => [line[i], SIDE[l].toLowerCase()]).filter(([m]) => m > F.GIVES).sort((p, q) => p[0] - q[0]);
-    const broken = 3 - open.length, [left, side] = open[0];
-    return ` ${broken ? 'You broke one part of the line and needed two.' : 'No part of the line gave way.'} The ${side} came nearest: ${Math.round(left * 100)} in every 100 men were still standing there, and it breaks at ${F.GIVES * 100}. ${broken ? 'Put more weight there once the first part is gone.' : 'Send your men against one or two parts of the line, not all three.'}`;
+    const broken = 3 - open.length, [left, side] = open[0], mended = b.f.broke.size > broken;
+    const did = broken ? 'You broke one part of the line and needed two at once.' : mended ? 'A part of the line gave way, but Henry closed the gap between your divisions.' : 'No part of the line gave way.';
+    const next = mended ? 'Next time send the next division in on the heels of the last, before he can fill his ranks.'
+      : broken ? 'Put more weight there once the first part is gone.'
+        : b.f.used.size > 2 ? 'Send your men against one or two parts of the line, not all three.'
+          : 'Keep to one part until it breaks, with great shields or crossbows in front, and sound the trumpets when your men reach the stakes.';
+    return ` ${did} The ${side} came nearest: ${Math.round(left * 100)} in every 100 men were still standing there, and it breaks at ${F.GIVES * 100}. ${next}`;
   }
   return {
     F, panel, pick, begin, muster,
@@ -136,6 +144,7 @@ export function frenchSide(b, ui) {
     },
     tick(dt) {
       F.defend(b, dt);
+      if (say && b.t > say.at) { ui.toast(say.text, 5, null); say = null; }      // once the title is off the field
       // Say what the raiders are doing while they do it.
       if (!raid && b.baggage.raided > 0) { raid = true; ui.toast('Your raiders are in the English baggage, burning arrows.', 4, null); ui.buzz(40); }
       if (b.standard.alive && b.t > shout) {
@@ -151,7 +160,7 @@ export function frenchSide(b, ui) {
         const lead = act.reduce((m, a) => (a.z > m.z ? a : m), act[0]), close = lead.z > -60;
         z = Math.max(-112, Math.min(-26, lead.z - 6)); x = lead.x * (tall ? (close ? .9 : .7) : .45);
         // It keeps to one fight while that lasts, and does not swing from wing to wing.
-        const here = act.filter(a => a.z > -45 && Math.abs(a.x - v.x) < 22).length;
+        const here = act.filter(a => a.z > -45 && Math.abs(a.x - v.x) < 10).length;
         if (close && here > 3) x = v.x;
       }
       v.z += (z - v.z) * k; v.x += (x - v.x) * k; v.dist += ((tall ? 92 : 84) - v.dist) * k;
@@ -160,7 +169,7 @@ export function frenchSide(b, ui) {
       if (e.type === 'rodeAway') ui.toast('The men still waiting have seen enough. They ride away.', 4, null);
       else if (e.type === 'companyBroken' || e.type === 'companyLost') { ui.toast('An English company has broken!', 3, null); ui.buzz(40); }
       else if (e.type === 'groupBroken' && e.rear) ui.toast(raid ? 'The raiders make off with their plunder.' : 'The raiders are beaten before they reach the carts.', 4, null);
-      else if (e.type === 'groupBroken') ui.toast(`Your ${(FRENCH[e.kind]?.name || 'men').toLowerCase()} on the ${e.x < -14 ? 'right' : e.x > 14 ? 'left' : 'centre'} have broken${b.f.rally ? '. Sound the trumpets to turn some of them round' : ''}.`, 3.5, null);
+      else if (e.type === 'groupBroken') ui.toast(`Your ${called(e.kind)} on the ${e.x < -14 ? 'right' : e.x > 14 ? 'left' : 'centre'} have broken${b.f.rally ? '. Sound the trumpets to turn some of them round' : ''}.`, 3.5, null);
       else if (e.type === 'standardFell') ui.toast('The royal standard is down!', 4, null);
       else if (e.type === 'impale') ui.toast('Your horses are on the stakes. Send riders where the stakes are down, or men on foot.', 4, 'impale');
       else if (e.type === 'captured') ui.toast('Men too tired to stand are giving themselves up.', 4, 'yield');
