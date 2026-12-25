@@ -5,6 +5,7 @@
 // The battle rules never read any of this.
 import * as T from '../three.module.min.js';
 import { bend } from './ridge.js';
+import { AIR, makeAir } from './wind.js';
 import { MOAT } from './harfleur.js';
 
 const { abs, max, min } = Math;
@@ -50,7 +51,7 @@ const PAINT = `
   varying vec2 vUv;
   uniform vec4 area; uniform vec4 seg[${SEGS}]; uniform float segHalf[${SEGS}]; uniform int segs;
   uniform vec4 plot[${PLOTS}]; uniform float plotTurn[${PLOTS}]; uniform int plots;
-  uniform vec3 field; uniform float strips,furrows,litter,relief,craters,gateZ,river,damp;
+  uniform vec3 field; uniform float strips,corn,furrows,litter,relief,craters,gateZ,river,damp;
   uniform vec3 green1,green2,straw,soil1,soil2,leaf;
   uniform int mode;
   ${NOISE}
@@ -74,7 +75,8 @@ const PAINT = `
       vec3 c=col; float g=1.,h=high;
       float comb=sin(s.x*6.2832/.62), ridge=sin((u)*3.14159);
       if(crop<.34){ c=mix(soil1,soil2,fbm(o*vec2(.5,.09)+id))*(.86+.3*quick); g=.10+.25*smoothstep(.55,.75,mid); h=ridge*.16+comb*.045; }
-      else if(crop<.62){ c=straw*vec3(1.12,1.04,.86)*(.8+.4*quick); g=.62; h=ridge*.10+comb*.02; c*=.93+.09*comb; }
+      else if(crop<.62){ c=straw*vec3(1.12,1.04,.86)*(.8+.4*quick); g=.62; h=ridge*.10+comb*.02; c*=.93+.09*comb;
+        if(crop<.34+corn){ c=mix(vec3(.36,.225,.060),vec3(.47,.315,.095),quick)*(.38+.5*rough); g=1.; h=.16+.10*rough; } }
       else if(crop<.78){ c=mix(green1,green2,.3)*vec3(.92,1.12,.80)*(.8+.4*quick); g=.86; h=ridge*.12+comb*.015; }
       float baulk=smoothstep(.055,.0,min(u,1.-u)+(quick-.5)*.05); c=mix(c,green2*.8,baulk*.8); g=mix(g,1.,baulk);
       float head=smoothstep(3.6,1.2,min(min(in_.x,84.-in_.x),min(in_.y,104.-in_.y))+(mid-.5)*3.); c=mix(c,mix(green1,straw,.4)*(.8+.4*quick),head); g=mix(g,1.,head); h=mix(h,high,head);
@@ -251,7 +253,7 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
     const brush = pass(PAINT, {
       area: { value: area }, seg: { value: segs }, segHalf: { value: halves }, segs: { value: n }, plot: { value: plot }, plotTurn: { value: turns }, plots: { value: plots.length },
       field: { value: new T.Vector3(f.def.halfWidthNear, f.def.halfWidthFar, depth) }, mode: { value: 0 }, gateZ: { value: b.data.gate ? b.data.gate.z : 0 }, river: { value: look.name === 'river' ? 1 : 0 },
-      strips: { value: g.strips || 0 }, furrows: { value: g.furrows || 0 }, litter: { value: g.litter || 0 }, craters: { value: g.craters || 0 }, relief: { value: 1 }, damp: { value: g.damp || 0 },
+      strips: { value: g.strips || 0 }, corn: { value: g.corn || 0 }, furrows: { value: g.furrows || 0 }, litter: { value: g.litter || 0 }, craters: { value: g.craters || 0 }, relief: { value: 1 }, damp: { value: g.damp || 0 },
       ...Object.fromEntries(['green1', 'green2', 'straw', 'soil1', 'soil2', 'leaf'].map(k => [k, { value: v3(g[k]) }])),
     });
     draw(brush, paintA); brush.uniforms.mode.value = 1; draw(brush, raw);
@@ -266,8 +268,9 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
   // A phone may throw its pictures away while another app is open. These have no file to come back from.
   renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(paint));
 
+  const air = makeAir(renderer, clock, area);
   const uniforms = {
-    t: clock, paintA: { value: paintA.texture }, paintB: { value: paintB.texture }, grainL: { value: grainL.texture }, grainN: { value: grainN.texture }, churn: { value: wetTex },
+    ...air.uniforms, t: clock, paintA: { value: paintA.texture }, paintB: { value: paintB.texture }, grainL: { value: grainL.texture }, grainN: { value: grainN.texture }, churn: { value: wetTex },
     area: { value: area }, grid: { value: new T.Vector4(-f.half, f.zMin, f.cols * f.cell, f.rows * f.cell) },
     fogTint: { value: scene.fog.color }, fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
     key: { value: live.key }, shade: { value: live.shade }, skyLow: { value: live.low }, skyHigh: { value: live.high }, day: { value: live.day },
@@ -280,7 +283,9 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
       void main(){ xyz=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; rise=position.y; gl_Position=projectionMatrix*viewMatrix*vec4(xyz,1.); }`,
     fragmentShader: `
       varying vec3 xyz,N; varying float rise;
-      uniform sampler2D paintA,paintB,grainL,grainN,churn; uniform vec4 area,grid; uniform vec3 fogTint,key,shade,mud,skyLow,skyHigh,sun; uniform float day,t,fogNear,fogFar,damp;
+      uniform sampler2D paintA,paintB,grainL,grainN,churn; uniform vec4 area,grid; uniform vec3 fogTint,key,shade,mud,skyLow,skyHigh,sun; uniform float day,t,fogNear,fogFar,damp;${AIR}
+      float hash_(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+      float cloud_(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash_(i),hash_(i+vec2(1,0)),f.x),mix(hash_(i+vec2(0,1)),hash_(i+vec2(1,1)),f.x),f.y); }
       void main(){
         vec2 p=xyz.xz, uv=(p-area.xy)/area.zw;
         vec4 A=texture2D(paintA,uv), B=texture2D(paintB,uv);
@@ -298,10 +303,11 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
         vec2 wetness=texture2D(churn,mc+wander*.007+(l2-.5)*.022).rg*edge.x*edge.y;
         float churned=smoothstep(.35,.95,wetness.r+.10*(B.a-.4));
         float low=B.a-.55*(mix(l2.g,l1.g,.4)-.5);
-        float flooded=smoothstep(.40,.56,wetness.g+.42*(low-.42));
-        float pool=max(flooded*.95,smoothstep(.80,.98,low*.72+damp*.55+churned*.34)*.85);
+        // Water finds the furrows and hollows first, and the crowns of the ridges stand out of it.
+        float deep=wetness.g*.92+1.15*(B.a-.46)-.30*(mix(l2.g,l1.g,.3)-.5); deep*=max(smoothstep(.02,.14,wetness.g),smoothstep(.36,.5,damp)); float flooded=smoothstep(.44,.54,deep);
+        float pool=max(flooded*.95,smoothstep(.80,.98,low*.72+damp*.55+churned*.34)*.85*smoothstep(.15,.32,damp));
         pool*=1.-smoothstep(.04,.30,rise);                // water lies on the flat, not on the banks
-        float wet=max(max(churned*.9,damp*.6*(1.-green*.7)),smoothstep(.25,.6,wetness.g+.3*(low-.4)));
+        float wet=max(max(churned*.9,damp*.6*(1.-green*.7)),smoothstep(.10,.42,deep));
         green*=1.-.85*churned;
 
         float grain=mix(mix(l1.g,l2.g,.45),mix(l1.r,l2.r,.42),smoothstep(.12,.55,green+.5*(l1.r-.5)));
@@ -315,18 +321,34 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
         vec3 U=normalize(N+vec3(-slope.x,0.,-slope.y)*(1.-.5*pool)), V=normalize(cameraPosition-xyz);
         float light=clamp(dot(U,sun),0.,1.);
         // Cloud shadow drifting over the field.
-        float cloud=sin(p.x*.021+t*.05+sin(p.y*.017)*1.7)*sin(p.y*.026-t*.034+sin(p.x*.013)*2.1);
-        float lit=(1.-.86*B.b)*(1.+.30*cloud);
-        colour*=shade*(1.-.22*B.b)+light*key*lit*1.05;
+        float cloud=cloudAt(p), gust=gustAt(p), lit=(1.-.86*B.b)*cloud;
+        // A gust lays the blades over and they flash their paler sides.
+        float lick=green*(1.-pool)*smoothstep(.25,.85,gust+.55*(l2.r-.5)); colour*=1.-.10*green+.42*lick; colour+=vec3(.030,.032,.012)*lick;
+        colour*=shade*(1.-.22*B.b)*(.80+.20*cloud)+light*key*lit*1.05;
         colour+=pow(clamp(dot(U,normalize(V+sun)),0.,1.),46.)*(.010+.055*wet)*key*lit*(1.-pool);
 
         // Standing water: the sky in it, brighter towards the horizon, and the sun's track.
         float close=1./(1.+distance(cameraPosition,xyz)*.05);
-        vec3 lake=normalize(vec3(n2.z*.05+sin(p.y*5.+p.x*1.3+t*2.4)*.012*close,1.,n2.w*.05+sin(p.x*4.3-p.y*2.+t*2.)*.012*close));
+        if(pool>.004){
+        float chop=.35+gust; vec2 run=vec2(p.x*1.9+p.y*.8,p.y*2.3-p.x*.5);
+        vec3 lake=normalize(vec3(n2.z*.05+(sin(run.x-t*2.6+l2.g*5.)+.6*sin(run.x*2.7-t*4.+l1.r*4.))*.020*chop,1.,n2.w*.05+(sin(run.y+t*1.9+l2.r*5.)+.6*sin(run.y*2.3-t*3.4))*.020*chop));
         vec3 back=reflect(-V,lake); float fres=.04+.96*pow(1.-max(0.,dot(V,lake)),4.);
-        vec3 sky=mix(skyLow*.8,skyHigh,smoothstep(0.,.42,back.y))*(.8+.2*sin(back.x*9.+back.y*14.+t*.04));
-        vec3 water=mix(mud*vec3(.9,.80,.66)*(.8+.45*l2.g)*shade+sky*(.10+.22*smoothstep(.35,.75,l2.r)),sky*.86,fres)+pow(clamp(dot(back,sun),0.,1.),70.)*smoothstep(.55,.9,l1.g)*.12*key*lit;
+        // Broken cloud lies in the water and slides across it.
+        vec2 up=back.xz/(back.y+.35)*2.6+p*.075+vec2(t*.06,t*.024); up+=.7*vec2(cloud_(up*.6),cloud_(up*.6+9.));
+        float torn=smoothstep(.34,.72,cloud_(up)*.62+cloud_(up*vec2(2.1,2.9)+4.)*.38);
+        vec3 sky=mix(mix(skyHigh*1.25,mix(skyHigh,skyLow,.62),torn),skyLow*.62,smoothstep(.42,.05,back.y));
+        // Low down, the far wood stands on its head in it.
+        sky=mix(mud*.55+shade*.05,sky,smoothstep(.03,.17,back.y+.05*sin(p.x*.23)+.03*sin(p.x*.71)));
+        float blaze=pow(clamp(dot(back,sun),0.,1.),9.), spark=pow(clamp(dot(back,sun),0.,1.),60.)*smoothstep(.55,.85,l1.g*.5+l2.r*.5);
+        float shallow=1.-smoothstep(.50,.78,deep);
+        vec3 bed=mud*vec3(1.05,.92,.74)*(.6+.6*l2.g)*(shade+key*.35);
+        vec3 water=mix(mix(bed*.62,bed*1.15,shallow),sky,clamp(.40+.12*torn-.26*shallow+fres+.10*(gust-.5),0.,1.));
+        water+=(blaze*.07+spark*.5)*key*cloud*(1.-.8*B.b);
+        // A lit lip where the water meets the mud.
+        colour*=1.-.35*smoothstep(.30,.46,deep)*(1.-pool)*step(.02,wetness.g);
+        water+=(1.-smoothstep(.0,.35,abs(pool-.5)))*.035*(shade+key)*step(.05,wetness.g);
         colour=mix(colour,water,pool);
+        }
         // From high above, the field is lifted out of the dusk so men stand out against it.
         colour*=1.+.18*smoothstep(10.,50.,cameraPosition.y);
         colour*=mix(vec3(.2,.27,.44),vec3(1.),day);      // night takes the light and leaves it blue
@@ -337,5 +359,5 @@ export function makeGround(scene, renderer, b, clock, noise, look, grain) {
       }`,
   });
   const ground = new T.Mesh(geo, mat); ground.name = 'The ground'; ground.frustumCulled = false; scene.add(ground);
-  return { bank, upload, mat, paint, uniforms, area };
+  return { bank, upload, mat, paint, uniforms, area, air };
 }

@@ -55,3 +55,5 @@ Crécy opens with the march there when it is chosen from the list of battles. Te
 - The Prince is called "Prince of Wales". "Black Prince" is a name from the 1500s.
 
 The endless battles are invented from start to finish, and the game says so before and after each one.
+
+The standing corn and the stooked sheaves on the slope are the game's. Late August is harvest time in Picardy, but no writer of the time that we know of says how the crops stood on this field.

@@ -44,6 +44,7 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `render/scenery.js` gives each `look` its season, ground and landmarks: Harfleur's walls, guns and siege camp, Corbie's fields, the Somme and its broken causeway. Nothing tall is planted where the camera flies as a battle opens (`FLIGHTS`).
 - `render/ground.js` paints each battlefield once, on the graphics chip, when the battle loads: field strips, roads and ruts from the tracks the French use, trampled ground, craters, and the shadows of everything with `userData.casts`. While you play it only adds grain, mud, puddles and light. The ground is flat (y = 0) wherever men fight.
 - `render/plants.js` draws the trees, hedges, reeds and grass, and holds `Kit`, which builds a whole camp or wood as one mesh sharing one picture. `render/camp.js` uses it for tents, carts, wicker, fires, burnt houses and ships.
+- `render/wind.js` is the one wind: gusts and cloud shadow are worked out once a frame into one small picture that the ground, grass, trees and water all read. It also blows leaves, chaff or ash across the field, and `stripAt` tells where the painted crop strips lie, so corn, sheaves and hedges stand where the paint says. If the strips in `ground.js` change, change `stripAt` too.
 - `render/horizon.js` lays the country beyond the field, out to the skyline, and the rivers and floods.
 - `assets/GroundGrain.webp` is the close grain of grass and earth. `python3 tools/grain.py` makes it.
 - `data/choices.js` and `sim/choices.js` hold the decisions put to the player at Agincourt: walk forward or wait, and what becomes of the prisoners. `press` measures the breath the mud has left the French men-at-arms, which decides how a charge by the archers goes.
@@ -65,6 +66,7 @@ Open `play.html?seed=7` to replay a particular battle.
 - `render/arms.js` holds weapons, coats of arms, horse cloths and pavises, all drawn in code. The French wear their lord's arms or plain wool. The English wear the red cross.
 - `mount.js` dresses horses. Knights' horses have a steel plate on the head only, as was usual in 1415. Squires' horses have none.
 - `render/arms1346.js` dresses the battles at Crécy: the lords' arms in full colour, banners, shields, bare-headed horses, the Genoese and King John's tied reins. Agincourt and the campaign do not use it.
+- `render/folk.js` makes the plain men differ: each has a number, and from it come the dye of his clothes, his headgear, face, beard and build. It adds no draws beyond the kinds of headgear and downloads nothing.
 - `render/helms1346.js` gives the men at Crécy open bascinets, kettle hats and a few great helms in place of their models' own heads. The faces are the archer's. Nothing extra is downloaded.
 - `data/loading.js` picks the loading painting and fact. Crécy has its own set.
 - `render/harfleur.js` builds the town: wall and towers, gate with drawbridge and portcullis, wet moat, timber bulwark, patched breaches and St Martin's church. The guns break the wall where they strike.
