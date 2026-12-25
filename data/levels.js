@@ -5,12 +5,14 @@ import { FRENCH } from './agincourt.js';
 const { min, max, round } = Math;
 // men: how many French come. grit: how good each one is. purse: crowns more or fewer to begin with.
 // ridge: more and better men again at Crécy, where the slope does so much for the line.
-// On the French side the player is the one attacking, so `english` changes the men in the line instead.
+// On the French side the player is the one attacking, so `english` changes the men in
+// the line instead, and `line` how steady they are, how well they mend and how many arrows they have.
+// troop: the size of each French troop the player sends. wait: seconds before a track can take another.
 export const LEVELS = [
-  { id: 'gentle', name: 'Gentle', note: 'Fewer French and a fuller purse. For learning, or for the story.', men: .78, grit: 1, purse: 60, english: .86 },
+  { id: 'gentle', name: 'Gentle', note: 'Fewer French and a fuller purse. For learning, or for the story.', men: .78, grit: 1, purse: 60, english: .86, troop: 1.1, wait: 11, line: { nerve: .9, fill: .6, train: 1 } },
   { id: 'fair', name: 'Fair', note: 'The battles as they were made to be fought.', men: 1, grit: 1, purse: 0, english: 1 },
-  { id: 'hard', name: 'Hard', note: 'More French, and better men among them.', men: 1.14, ridge: 1.3, grit: 1.12, purse: 0, english: 1.1 },
-  { id: 'grim', name: 'Grim', note: 'The odds as the English feared them.', men: 1.25, ridge: 1.65, grit: 1.3, purse: -30, english: 1.2 },
+  { id: 'hard', name: 'Hard', note: 'More French, and better men among them.', men: 1.14, ridge: 1.3, grit: 1.12, purse: 0, english: 1.12, troop: .85, wait: 19, line: { nerve: .6, fill: .9, train: 5, arrows: 1.25 } },
+  { id: 'grim', name: 'Grim', note: 'The odds as the English feared them.', men: 1.25, ridge: 1.65, grit: 1.3, purse: -30, english: 1.25, troop: .75, wait: 26, line: { nerve: .45, fill: 1, train: 7, arrows: 1.5 } },
 ];
 export const FAIR = 1;
 export const levelAt = i => LEVELS[i] || LEVELS[FAIR];
@@ -35,7 +37,7 @@ function scaleWave(w, k) {
 export function atLevel(D, level = FAIR) {
   const k = levelAt(level);
   if (k === LEVELS[FAIR]) return D;
-  if (D.side === 'french') return { ...D, level, army: D.army.map(c => ({ ...c, men: round(c.men * k.english) })) };
+  if (D.side === 'french') return { ...D, level, english: k.line, troop: k.troop, wait: k.wait, army: D.army.map(c => ({ ...c, men: round(c.men * k.english) })) };
   const by = { ...k, ...(D.hill && !D.endless && k.ridge ? { men: k.men * k.ridge, grit: k.grit * k.ridge } : {}) };
   return { ...D, level, start: max(0, (D.start ?? 120) + k.purse), waves: D.waves.map(w => scaleWave(w, by)) };
 }
