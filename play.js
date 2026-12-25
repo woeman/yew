@@ -9,6 +9,7 @@ import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
 import { Sound } from './audio.js?v=5';
 import { makeField } from './sound/field.js';
+import { makeMusic } from './sound/music.js';
 import { LOADING_FACTS, pick } from './data/loading.js';
 import { battleFor, isMode, showBattles, keepBest, bestOf } from './modes.js';
 import { gunsReady, fireGuns } from './sim/guns.js';
@@ -45,6 +46,7 @@ const b = S.createBattle(D, { seed, deploy: !D.side });
 const WAVES = D.waves.length;
 const sound = new Sound();
 const around = makeField(sound, b, S);     // the noise of the field beyond your own bow
+const music = makeMusic(sound, D, () => screen);
 // The pace the player last chose, kept from battle to battle.
 const kept = (() => { try { return +localStorage.getItem('yew-speed') || 2; } catch { return 2; } })();
 let field, stand, speed = kept, fieldSpeed = kept, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
@@ -574,6 +576,7 @@ function pause() {
   const w = D.waves[Math.max(0, b.wave)];
   card('Paused', screen === 'battle' ? w.name : `${D.name}, ${D.date}`, `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
     ['Resume', () => { paused = false; }], [sound.muted ? 'Sound: off' : 'Sound: on', () => { setMute(!sound.muted); paused = false; pause(); }], ['Start again', restart], ['Title', quit]);
+  $('card-text').append(music.slider());
 }
 
 // ---------------------------------------------------------------- battle HUD
@@ -1416,7 +1419,7 @@ async function boot() {
   if (!mode && !params.get('play') && !params.get('watch')) {
     // The title is a painting. The battlefield is not built until there is a battle.
     bindOrders();
-    window.Yew = { C, goTo, sound };
+    window.Yew = { C, goTo, sound, music };
     $('load').hidden = true;
     return showMenu();
   }
@@ -1434,7 +1437,7 @@ async function boot() {
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   if (mode !== 'watch' && !params.get('watch')) tutor = makeTutor(D, lessons(), $('td'));
   keysTick = bindPointer(canvas);
-  window.Yew = { tutor, camp, C, around, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
+  window.Yew = { tutor, camp, C, around, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   for (const n of ['victory', 'defeat']) new Image().src = `./assets/ui/${n}.webp`;      // the last card's painting, before it is wanted
   if (road) { screen = 'road'; road.ready(); }

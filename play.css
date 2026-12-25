@@ -165,14 +165,12 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 
 /* the road between battles */
 #road{display:flex;flex-direction:column;background:#14101a;overflow:auto;touch-action:pan-y;z-index:4}
-#road #map{position:relative;flex:1 1 46%;min-height:240px;overflow:hidden;box-shadow:inset 0 0 60px #0c0812}
-#road #map:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 45%,#140d1b99),linear-gradient(#0000 82%,#14101a)}
-#road svg path{stroke-linejoin:round}#road svg{position:absolute;inset:0;width:100%;height:100%;display:block;stroke-width:initial}
-#road svg text{text-shadow:none;font-family:Fell,serif;font-size:calc(9.5px*var(--u,1));fill:#33231a;stroke:#d8bd8a;stroke-width:calc(2px*var(--u,1));paint-order:stroke;font-style:normal}
-#road .minor text{font-size:calc(8px*var(--u,1));fill:#5d452f}#road .minor circle{fill:#5d452f;stroke:none}
-#road .place{opacity:.42;transition:opacity .6s}#road .place circle{fill:#4b3524;stroke:none}
-#road .place.seen{opacity:.85}#road .place.here{opacity:1}#road .place.here text{font-size:calc(13px*var(--u,1));fill:#7d1822}
-#road svg .river,#road svg .sea{font-style:italic;fill:#2f4d58;stroke:none}#road svg .sea{fill:#9fb3b8;font-size:calc(13px*var(--u,1))}
+#road #map{position:relative;flex:1 1 46%;min-height:240px;border-bottom:1px solid #d9a95a;box-shadow:0 1px 0 #3c2413,0 3px 14px #000c}
+#road #map canvas{cursor:grab;touch-action:none;pointer-events:auto}#road #map canvas:active{cursor:grabbing}
+#road #map:after{content:'';position:absolute;left:50%;bottom:-6px;width:11px;height:11px;transform:translateX(-50%) rotate(45deg);background:linear-gradient(135deg,#ffe3a0,#a86d2c);box-shadow:0 0 0 2px #2a160c;pointer-events:none}
+#road-skip{position:absolute;right:10px;bottom:22px;z-index:1;min-height:40px;padding:0 14px;font-size:13px;background:#140d1bc4;border:1px solid #cc995569}
+/* the crossing fills the page, then the story rises from below */
+#road article{transition:opacity .7s}#road.crossing article{position:absolute;opacity:0;pointer-events:none;bottom:0;visibility:hidden}
 #road-out{position:absolute;left:10px;top:var(--top);z-index:1;min-height:40px;padding:0 12px;font-size:13px;background:#140d1bc4;border:1px solid #cc995569}
 #road article{position:relative;flex:0 0 auto;width:min(100%,520px);margin:0 auto;padding:10px 18px max(18px,var(--bottom));text-align:center}
 #road h2{font-size:clamp(24px,7vw,34px);line-height:1.15;margin:2px 0 8px}
@@ -210,7 +208,7 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 .co em{grid-column:2;text-align:right;font:15px/1 Fell;color:var(--gold)}
 .co.gone{opacity:.5}.co.gone b{text-decoration:line-through}
 body.sight #top,body.sight #deploy{visibility:hidden}
-@media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}}
+@media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%;border-bottom:0;border-right:1px solid #d9a95a}#road #map:after{display:none}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}}
 @media (max-height:480px){#road .tale{font-size:16px}}
 /* the other battles (modes.js) */
 #battles{overflow:auto;background:linear-gradient(#0c0812b0,#0c0812e6);display:block}
@@ -247,3 +245,5 @@ body.french:not([data-screen=battle]) #stats,body.french #gold,body.french #stat
 #lanes button.gone small{color:var(--gold)}
 #host.aiming #lanes button:not(:disabled){border-color:var(--gold);background:linear-gradient(#51202c,#64212d);color:var(--paper)}
 @media (max-height:480px){#host{max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.host-top{grid-column:1/-1;min-height:30px}#hand button{min-height:58px}#hand svg{display:none}#lanes{align-self:center}}
+.volume{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:10px;margin:14px 0 0;font:600 14px var(--display);color:var(--gold)}
+.volume input{width:100%;height:44px;margin:0;accent-color:#e5b978;touch-action:pan-y}
