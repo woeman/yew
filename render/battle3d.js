@@ -3,7 +3,7 @@
 // face -z, the French come from far -z.
 import * as T from '../three.module.min.js';
 import { loadCrowd, fetchCrowd, loadProp, SPRAWLS } from '../line.js?v=6';
-import { makeSalvo } from '../salvo.js?v=5';
+import { makeSalvo } from '../salvo.js?v=6';
 import { sky, storm, noiseMap, sampler } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';

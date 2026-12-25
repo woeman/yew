@@ -5,7 +5,7 @@ import {makeBow} from './bow.js';
 import {loadLine} from './line.js?v=6';
 import {makeWorld} from './world.js?v=5';
 import {Sound} from './audio.js?v=3';
-import {makeSalvo} from './salvo.js?v=5';
+import {makeSalvo} from './salvo.js?v=6';
 
 const $ = id => document.getElementById(id);
 const V = T.Vector3, clamp = T.MathUtils.clamp;
