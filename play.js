@@ -1,6 +1,8 @@
 // Yew • Agincourt, the tower defence build. Wires the simulation, the 3D field and the HUD.
 // Screens: title menu → place the army → council before each wave → battle → victory or defeat.
-import { AGINCOURT, ARCHERY, ENGLISH, ECONOMY, RANKS } from './data/agincourt.js';
+import { AGINCOURT, ARCHERY, ENGLISH, ECONOMY, RANKS, SEASONS } from './data/agincourt.js';
+import * as C from './campaign.js';
+import { makeRoad, roll } from './road.js';
 import * as S from './sim/battle.js';
 import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
@@ -11,8 +13,18 @@ const $ = id => document.getElementById(id);
 const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
 const all = sel => [...document.querySelectorAll(sel)];
 const params = new URLSearchParams(location.search);
-const b = S.createBattle(AGINCOURT, { seed: +params.get('seed') || (Date.now() % 100000), deploy: true });
-const WAVES = AGINCOURT.waves.length;
+// #road plays the campaign from where it was left; anything else is Agincourt on its own.
+// Each battle is a fresh page, so the field is built for the place it stands in.
+// Where a reload should land. The hash says so; the note in sessionStorage covers hosts that drop the hash.
+const mode = (() => {
+  let note = null;
+  try { note = sessionStorage.getItem('yew-next'); sessionStorage.removeItem('yew-next'); } catch { /* closed */ }
+  return location.hash.slice(1) || note || '';
+})();
+const camp = mode === 'road' ? C.load() || C.newCampaign(Date.now() % 100000) : null;
+const D = camp ? C.battleOf(camp) : AGINCOURT;
+const b = S.createBattle(D, { seed: +params.get('seed') || (Date.now() % 100000), deploy: true });
+const WAVES = D.waves.length;
 const sound = new Sound();
 let field, stand, speed = 2, fieldSpeed = 2, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
 let screen = 'menu', tool = null, selected = null, watching = false;
@@ -52,6 +64,10 @@ function card(over, title, html, ...buttons) {
 function showMenu() {
   screen = 'menu';
   $('menu').hidden = false; $('td').hidden = true;
+  const c = C.load(), road = c && C.roadOf(c);
+  set('play', !c ? 'March with Henry, 1415' : road ? 'Continue the march' : 'The roll of the campaign');
+  set('menu-note', c && road ? `Next: ${C.battleOf(c).name}, ${C.battleOf(c).date} · ${C.armySize(c)} men` : 'Four battles, one army · best with sound on');
+  $('again').hidden = !c;
   S.historicalDeployment(b);           // the army as it stood, behind the title
   field.overlay.routes = true;
   Object.assign(field.view, { x: 0, z: -60, dist: 120, pitch: .62, yaw: .5 });
@@ -82,15 +98,16 @@ function clearAll() {
 function startDeploy() {
   screen = 'deploy'; document.body.dataset.screen = 'deploy'; b.phase = 'deploy';
   clearAll(); undo.length = 0;
+  if (camp) { S.muster(b, C.hostOf(camp)); camp.stage = 'battle'; C.save(camp); }
   $('menu').hidden = true; $('td').hidden = false;
   $('deploy').hidden = false; $('cmd').hidden = true; $('council').hidden = true;
   $('historical').hidden = false; $('remove').hidden = false;
   set('ready', 'Ready');
   field.overlay.zones = true; field.overlay.routes = true;
   Object.assign(field.view, { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
-  set('wave-name', 'Place the army'); set('wave-count', '25 October 1415');
+  set('wave-name', 'Place the army'); set('wave-count', D.date);
   refreshDeploy();
-  toast('The French will come down the three tracks marked with arrows.', 4);
+  if (!watching) approach();
 }
 function refreshDeploy() {
   const left = { archers: b.pool.archers, menAtArms: b.pool.menAtArms, cart: b.pool.cart, stakes: S.stakesLeft(b) };
@@ -98,7 +115,7 @@ function refreshDeploy() {
     btn.querySelector('span').textContent = left[btn.dataset.tool];
     btn.classList.toggle('on', tool === btn.dataset.tool);
     // In the council only what is still in hand can be placed.
-    btn.hidden = screen === 'council' && !left[btn.dataset.tool];
+    btn.hidden = (screen === 'council' && !left[btn.dataset.tool]) || (btn.dataset.tool === 'stakes' && !b.stakeTotal) || (btn.dataset.tool === 'menAtArms' && !!b.late?.menAtArms.length);
   }
   $('undo').disabled = !undo.length;
   $('remove').disabled = !selected || !!selected.household;
@@ -109,7 +126,8 @@ function refreshDeploy() {
 function describe(p) {
   if (!p) return '';
   if (p.piece === 'cart') return `Arrow cart, ${Math.floor(p.arrows).toLocaleString()} arrows`;
-  if (p.household) return 'The royal standard and the king\'s household';
+  if (p.household) return D.standard.label;
+  if (p.name) return `${p.name}’s ${p.shire} ${p.unit === 'archers' ? (p.rank === 'archer' ? 'archers' : RANKS[p.rank].name.toLowerCase()) : 'men-at-arms'}${p.season ? `, ${SEASONS[p.season].name.toLowerCase()}` : ''}`;
   const n = b.companies.filter(c => c.unit === p.unit && !c.household).indexOf(p) + 1;
   return `${p.unit === 'archers' ? RANKS[p.rank].name : NAMES[p.unit]} ${n}`;
 }
@@ -144,7 +162,7 @@ function bindDeploy() {
   $('historical').onclick = () => {
     S.historicalDeployment(b); undo.length = 0; undo.push({ type: 'layout' });
     tool = null; field.overlay.ghost = null; select(null);
-    toast('Archers on the wings and between the divisions, stakes in front of every archer company.', 3.5, null);
+    toast(b.stakeTotal ? 'Archers on the wings and between the divisions, stakes in front of every archer company.' : 'Archers on the wings, men-at-arms in the centre. There are no stakes yet.', 3.5, null);
   };
   $('ready').onclick = () => {
     if (screen === 'council') return soundHorn();
@@ -170,7 +188,7 @@ function openCouncil(summary = '') {
   leaveBow();
   screen = 'council'; document.body.dataset.screen = 'council'; endCine(true); tool = null; undo.length = 0;
   volleyMode = false; $('volley').classList.remove('on'); field.showZone(null);
-  const w = AGINCOURT.waves[b.wave + 1];
+  const w = D.waves[b.wave + 1];
   $('cmd').hidden = true; $('tray').hidden = true; $('who').hidden = true;
   $('deploy').hidden = false; $('council').hidden = false;
   $('historical').hidden = true; $('remove').hidden = true;
@@ -183,13 +201,14 @@ function openCouncil(summary = '') {
   $('council-text').append(w.herald);
   if (w.history) { const h = document.createElement('span'); h.className = 'lore'; h.textContent = w.history; $('council-text').append(h); }
   const arrows = S.summary(b).arrowsLeft;
-  if (arrows < 5000) { const s = document.createElement('span'); s.className = 'warn'; s.textContent = ` Only ${arrows.toLocaleString()} arrows are left: a big wave can spend 4,000.`; $('council-text').append(s); }
+  if (arrows < 5000) { const s = document.createElement('span'); s.className = 'warn'; s.textContent = ` Only ${arrows.toLocaleString()} arrows are left${S.sells(b, 'arrows') ? ': a big wave can spend 4,000.' : ', and there are no more to be had on the road.'}`; $('council-text').append(s); }
   // The sheet covers the lower half of a phone, so the line is framed in the upper half.
   Object.assign(field.view, portrait() ? { x: 0, z: 22, dist: 96, pitch: .95, yaw: 0 } : { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
   select(null);
 }
 function refreshCouncil() {
   for (const btn of all('[data-buy]')) {
+    if (!S.sells(b, btn.dataset.buy === 'refill' ? 'reinforce' : btn.dataset.buy) || (btn.dataset.buy === 'stakes' && !b.stakeTotal)) { btn.hidden = true; continue; }
     if (btn.dataset.buy === 'refill') {
       const need = refillCost();
       btn.hidden = !need;
@@ -205,7 +224,7 @@ function refreshCouncil() {
   box.textContent = '';
   const c = selected;
   const note = text => { const p = document.createElement('p'); p.className = 'hint'; p.textContent = text; box.append(p); };
-  if (!c || c.piece === 'cart') return note('Tap a company on the field to train it or fill its ranks.');
+  if (!c || c.piece === 'cart') return note(`Tap a company on the field to train it${S.sells(b, 'reinforce') ? ' or fill its ranks' : '. No fresh men can reach you here'}.`);
   note(`${describe(c)}: ${c.men} of ${c.start} men.`);
   const add = (html, ok, go) => {
     const btn = document.createElement('button');
@@ -244,7 +263,7 @@ function bindCouncil() {
   };
 }
 function setWaveTitle() {
-  const w = AGINCOURT.waves[b.wave];
+  const w = D.waves[b.wave];
   set('wave-name', w.name); set('wave-count', `Wave ${b.wave + 1} of ${WAVES}`);
   waveMen = w.groups.reduce((n, g) => n + g.count, 0);
 }
@@ -260,10 +279,41 @@ function banner(over, title, line = '', sec = 2.6) {
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 let cine = null;
 function openWave() {
-  const w = AGINCOURT.waves[b.wave];
+  const w = D.waves[b.wave];
   banner(`Wave ${ROMAN[b.wave]}`, w.name, '', 3.2);
-  sound.cue(1); buzz(60);
+  sound.cue(1); buzz(60); battery();
   cine = { t: 0, for: 3.2, group: null };
+}
+// At Harfleur the great guns speak as each wave opens.
+function battery() {
+  field.scenery.fire?.(x => { sound.boom(x / 20); field.shake = Math.min(1, field.shake + .55); buzz(70); });
+}
+// The first sight of a field: from its landmark back to the line that must hold it.
+const SIGHTS = {
+  siege: [{ x: 26, y: 15, z: -112, yaw: .32, pitch: -.02 }, { x: -7, y: 7, z: 33, yaw: -.16, pitch: -.09 }],
+  fields: [{ x: -30, y: 12, z: -178, yaw: -.28, pitch: .02 }, { x: 14, y: 9, z: 36, yaw: .2, pitch: -.12 }],
+  river: [{ x: 26, y: 9, z: 82, yaw: .62, pitch: -.12 }, { x: 10, y: 15, z: 58, yaw: .2, pitch: -.24 }],
+};
+let sight = null;
+function approach() {
+  const path = SIGHTS[D.look];
+  if (!path) return toast(D.hint, 4);
+  sight = { t: 0, for: 6.2, path }; field.overlay.zones = field.overlay.routes = false; document.body.classList.add('cine', 'sight');
+  banner(D.date, D.title, D.place, 4.6); sound.cue(1); later(1.2, battery);
+}
+function endSight() {
+  if (!sight) return;
+  sight = null; field.shot = null; field.fly(1.4); field.overlay.zones = field.overlay.routes = true;
+  document.body.classList.remove('cine', 'sight'); $('banner').classList.remove('on');
+  toast(D.hint, 5);
+}
+function sightFrame(dt) {
+  if (!sight) return;
+  sight.t += dt;
+  const u = Math.min(1, sight.t / sight.for), e = u * u * (3 - 2 * u), [p, q] = sight.path, s = {};
+  for (const k in p) s[k] = p[k] + (q[k] - p[k]) * e;
+  field.shot = { ...s, fov: innerWidth < innerHeight * .9 ? 62 : 42 };
+  if (sight.t > sight.for) endSight();
 }
 function endCine(quick = false) {
   if (!cine) return;
@@ -282,7 +332,7 @@ function cineFrame(dt) {
     if (lead) {
       if (!cine.x) { cine.x = lead.x; cine.z = lead.z; cine.side = lead.x > 0 ? -1 : 1; field.fly(.9); }
       // Stand off to one side and let them come past.
-      const u = cine.t / cine.for, ahead = g.mounted ? 26 : 13;
+      const u = cine.t / cine.for, ahead = D.gate ? 21 : g.mounted ? 26 : 13;
       const x = cine.x + cine.side * (5.5 - u * 1.5), z = cine.z + ahead - u * 2, p = field.at(lead);
       cine.lx = cine.lx === undefined ? p.x : cine.lx + (p.x - cine.lx) * Math.min(1, dt * 3);
       const dz = z - Math.min(p.z - 1, z - 4);
@@ -301,8 +351,8 @@ function soundHorn() {
 }
 function callEarly() {
   if (!S.canCallEarly(b)) return;
-  S.startWave(b); setWaveTitle(); sound.cue(1); banner(`Wave ${ROMAN[b.wave]}`, AGINCOURT.waves[b.wave].name);
-  toast(`${AGINCOURT.waves[b.wave].name}: they come on early. +${ECONOMY.earlyBonus} crowns for your nerve.`, 3, null);
+  S.startWave(b); setWaveTitle(); sound.cue(1); banner(`Wave ${ROMAN[b.wave]}`, D.waves[b.wave].name);
+  toast(`${D.waves[b.wave].name}: they come on early. +${ECONOMY.earlyBonus} crowns for your nerve.`, 3, null);
 }
 
 // ---------------------------------------------------------------- end and pause
@@ -310,24 +360,45 @@ function finish() {
   leaveBow();
   screen = 'end'; document.body.dataset.screen = 'end'; endCine(true);
   const s = S.summary(b), won = b.result === 'victory';
+  if (camp) return finishRoad(s, won);
   card(won ? 'Victory · 25 October 1415' : 'Defeat', won ? 'The French army is broken' : 'The line is broken',
     `<p>${won ? `All ${WAVES} waves beaten.` : `You held through ${b.wave} of ${WAVES} waves.`}
      ${s.frenchLost} of ${s.frenchStart} French killed, routed or captured, ${s.captured} of them held for ransom.
      The English lost ${s.englishLost} men.</p>
      ${stand.state.shots ? `<p>You loosed ${stand.state.shots} arrows from your own bow and hit with ${stand.state.hits}, bringing down ${stand.state.kills}${s.leaders ? ` and ${s.leaders} of the men who led the attacks` : ''}. ${stand.state.perfects} left the string at the perfect moment.</p>` : ''}
      <p>${Math.round(s.arrowsUsed).toLocaleString()} arrows loosed. ${s.impaled} horses impaled on the stakes. ${s.earned} crowns won in ransom and plunder.</p>
-     ${won ? '<p><i>On the real day the English lost a few hundred men at most. The French lost several thousand, among them the dukes of Alençon, Bar and Brabant.</i></p>' : ''}`,
-    ...(watching ? [['Play it yourself', restart], ['Watch again', () => { location.hash = 'watch'; location.reload(); }]] : [['Fight again', restart]]),
+     ${won ? `<p><i>${D.won}</i></p>` : ''}`,
+    ...(watching ? [['Play it yourself', restart], ['Watch again', () => goTo('watch')]] : [['Fight again', restart]]),
     ['Title', quit]);
 }
+// The end of a battle on the campaign: who is left, and on down the road. A lost battle can be fought again.
+function finishRoad(s, won) {
+  if (!won) return card(D.name, b.standard.alive ? 'The line is broken' : D.standard.fell.replace(/\.$/, ''),
+    `<p>You held through ${b.wave} of ${WAVES} waves. ${s.frenchLost} of ${s.frenchStart} French were beaten.</p><p>Your companies are kept as they were before the battle. Set them out another way and try again.</p>`,
+    ['Fight it again', () => goTo('road')], ['Title', quit]);
+  const report = C.settle(camp, b); C.save(camp);
+  const rose = report.filter(r => r.rose).length, back = report.reduce((n, r) => n + r.back, 0);
+  card(D.date, D.name + (D.id === 'agincourt' ? ' is won' : ' is held'),
+    `<p>${D.won}</p><p>${s.englishLost} of your men fell${back ? `, and ${back} of them are only hurt and will march` : ''}. ${s.frenchLost} French beaten, ${s.captured} held for ransom.${rose ? ` ${rose} ${rose > 1 ? 'companies are' : 'company is'} more seasoned for it.` : ''}</p>`,
+    [camp.stage === 'done' ? 'On to Calais' : 'Back to the road', () => goTo('road')], ['Title', quit]);
+  $('card-text').append(roll(camp, report));
+}
+// After Calais: the whole campaign on one page.
+function chronicle() {
+  const sum = k => camp.log.reduce((n, l) => n + l[k], 0), best = [...camp.companies].sort((p, q) => q.kills - p.kills)[0];
+  card('Harfleur to Calais', 'The roll of 1415', `<p>${C.armySize(camp)} men march into Calais, under captains who landed with ${camp.companies.reduce((n, k) => n + k.start, 0)}. They loosed ${sum('arrows').toLocaleString('en-GB')} arrows and beat ${sum('french').toLocaleString('en-GB')} French, ${sum('captured')} of them taken for ransom.</p><p>${best.name}’s ${best.shire} men brought down the most: ${best.kills}.</p>`,
+    ['Title', quit], ['March again', () => { C.forget(); goTo('road'); }]);
+  $('card-text').append(roll(camp));
+}
 // A fresh battle is a reload; the hash skips the title.
-function restart() { location.hash = 'play'; location.reload(); }
+function goTo(next) { try { sessionStorage.setItem('yew-next', next); } catch { /* closed */ } location.hash = next; location.reload(); }
+function restart() { goTo(camp ? 'road' : 'play'); }
 function quit() { history.replaceState(null, '', location.pathname + location.search); location.reload(); }
 function pause() {
-  if (screen === 'menu' || screen === 'end' || !$('card').hidden) return;
+  if (screen === 'menu' || screen === 'road' || screen === 'end' || !$('card').hidden) return;
   paused = true;
-  const w = AGINCOURT.waves[Math.max(0, b.wave)];
-  card('Paused', screen === 'battle' ? w.name : 'Agincourt, 25 October 1415', `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
+  const w = D.waves[Math.max(0, b.wave)];
+  card('Paused', screen === 'battle' ? w.name : `${D.name}, ${D.date}`, `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
     ['Resume', () => { paused = false; }], [sound.muted ? 'Sound: off' : 'Sound: on', () => { setMute(!sound.muted); paused = false; pause(); }], ['Start again', restart], ['Title', quit]);
 }
 
@@ -348,7 +419,7 @@ function refreshOrders() {
   if (who.textContent !== text) who.textContent = text;
 }
 function hud() {
-  if (screen === 'menu') return;
+  if (screen === 'menu' || screen === 'road') return;
   const s = S.summary(b);
   set('gold', String(s.gold));
   set('arrows', s.arrowsLeft.toLocaleString());
@@ -536,7 +607,8 @@ function events() {
     if (e.type === 'impale') toast('Horses impaled on the stakes.', 2.5, 'impale');
     else if (e.type === 'bolt' && e.id) toast('A wounded horse bolts back through its own ranks.', 3, 'bolt');
     else if (e.type === 'companyBroken') toast('A company has broken.', 3, 'broken' + e.id);
-    else if (e.type === 'standardFell') toast('The royal standard has fallen.', 4, 'standard');
+    else if (e.type === 'standardFell') toast(D.standard.fell, 4, 'standard');
+    else if (e.type === 'arrive') { later(3.4, () => toast(`${e.count} companies of men-at-arms are across the causeway. Place them.`, 5, null)); }
     else if (e.type === 'pageDown') toast('A page carrying arrows has been cut down.', 3, 'page');
     else if (e.type === 'waveOver') {
       const s = S.summary(b);
@@ -572,7 +644,9 @@ function bindOrders() {
   $('orders-btn').onclick = () => tray($('tray').hidden);
   document.querySelectorAll('#now .act').forEach((btn, i) => { btn.onclick = () => act(i); });
   $('pause-btn').onclick = pause;
-  $('play').onclick = startDeploy;
+  $('play').onclick = () => goTo('road');
+  $('again').onclick = () => card('A new campaign', 'Start again at Harfleur?', '<p>The army you have now will be forgotten.</p>', ['Start again', () => { C.forget(); goTo('road'); }], ['Keep my army', () => {}]);
+  $('alone').onclick = startDeploy;
   $('watch-btn').onclick = startWatch;
   $('how-btn').onclick = () => { $('menu').hidden = true; howTo(() => { $('menu').hidden = false; }); };
 }
@@ -720,7 +794,8 @@ function bindPointer(canvas) {
   // First person: one finger draws, aims and looses; a second finger is ignored.
   let fpPointer = null;
   canvas.addEventListener('pointerdown', e => {
-    if (screen === 'menu') return;
+    if (screen === 'menu' || screen === 'road') return;
+    if (sight) { if (sight.t > .8) endSight(); return; }
     if (cine) { if (cine.t > .6) endCine(true); return; }
     if (stand.state.active) {
       if (fpPointer !== null || paused || !$('card').hidden) return;
@@ -785,7 +860,7 @@ function bindPointer(canvas) {
       const s = gesture.start, len = Math.hypot(hover.x - s.x, hover.z - s.z);
       const ok = !S.canPlace(b, 'stakes', s.x, s.z) && !S.canPlace(b, 'stakes', hover.x, hover.z) && S.stakesLeft(b) > 0;
       field.overlay.line = { x1: s.x, z1: s.z, x2: hover.x, z2: hover.z, ok };
-      set('deploy-hint', `About ${Math.min(S.stakesLeft(b), Math.round(len / AGINCOURT.deploy.stakeSpacing) * 2 + 2)} stakes along ${Math.round(len)} m. ${S.stakesLeft(b)} left.`);
+      set('deploy-hint', `About ${Math.min(S.stakesLeft(b), Math.round(len / D.deploy.stakeSpacing) * 2 + 2)} stakes along ${Math.round(len)} m. ${S.stakesLeft(b)} left.`);
     } else if (gesture.kind === 'drag' && hover && moved > 8) {
       S.movePiece(b, gesture.piece, hover.x, hover.z);
     }
@@ -884,7 +959,7 @@ async function startWatch() {
   caption('The French come down three tracks', 3); await wait(3.2);
   caption('Off the tracks: deep mud', 2.6); await wait(2.8);
   look(0, -8, 150, .95);
-  const D = AGINCOURT;
+  
   let said = '';
   for (const spec of D.army) {
     const text = spec.unit === 'archers' ? 'Archers along the line' : 'Men-at-arms hold the centre';
@@ -925,7 +1000,7 @@ async function watchCouncil() {
     await wait(2.6);
   }
   select(null);
-  const w = AGINCOURT.waves[b.wave + 1];
+  const w = D.waves[b.wave + 1];
   caption(`Wave ${b.wave + 2}: ${w.name}`, 2.4); await wait(2.6);
   soundHorn();
   head = order = null;
@@ -997,7 +1072,7 @@ function frame(now) {
   field.between = live && b.phase === 'battle' ? Math.min(1, acc * 20) : 1;
   const rate = live ? pace : 0;
   clock += dt * rate;
-  if (live) { cineFrame(dt); leaderFrame(); }
+  if (live) { sightFrame(dt); cineFrame(dt); leaderFrame(); }
   stand.tick(b, dt * rate, bowHit, live ? dt : 0);
   field.render(b, dt * rate, clock, dt);
   soundFrame(dt);
@@ -1022,16 +1097,26 @@ const esc = t => t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&g
 
 async function boot() {
   const canvas = $('view');
+  let road = null;
+  if (camp && camp.stage !== 'battle') {
+    // The road is read while its battlefield is built behind it.
+    $('load').hidden = true;
+    addEventListener('pointerdown', () => sound.unlock(), { once: true });
+    road = makeRoad($('road'), camp, { onQuit: quit, onStep: k => { sound.cue(k === 'choice' ? 0 : 4); },
+      onFight: () => { $('road').hidden = true; if (camp.stage === 'done') chronicle(); else startDeploy(); } });
+  }
   field = await makeBattlefield(canvas, b);
   stand = makeStand(field);
   field.beforeCamera = () => stand.pose();
   addEventListener('resize', field.size);
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   keysTick = bindPointer(canvas);
-  window.Yew = { sound, b, S, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
+  window.Yew = { camp, C, endSight, goTo, sound, b, S, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
-  if (params.get('play') || location.hash === '#play') startDeploy();
-  else if (params.get('watch') || location.hash === '#watch') startWatch();
+  if (road) { screen = 'road'; road.ready(); }
+  else if (camp) startDeploy();
+  else if (params.get('play') || mode === 'play') startDeploy();
+  else if (params.get('watch') || mode === 'watch') startWatch();
   else showMenu();
   requestAnimationFrame(frame);
 }

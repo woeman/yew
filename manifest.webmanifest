@@ -1,8 +1,8 @@
 {
   "id": "./play.html",
-  "name": "Yew: Agincourt 1415",
+  "name": "Yew: Harfleur to Agincourt, 1415",
   "short_name": "Yew",
-  "description": "Command the English longbowmen at Agincourt, 25 October 1415.",
+  "description": "Lead nine companies of English longbowmen and men-at-arms from Harfleur to Agincourt, 1415.",
   "lang": "en",
   "start_url": "./play.html",
   "scope": "./",

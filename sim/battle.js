@@ -1,7 +1,7 @@
 // Yew • battle simulation. Plain JavaScript with no drawing: the 3D renderer,
 // the first-person bow and the tests all read the same state object.
 // Units are metres and seconds. The English line stands near z = 0, facing -z.
-import { ARROWHEADS, ARCHERY, SOIL, CAVALRY, MELEE, MORALE, FRENCH, ENGLISH, RANKS, ECONOMY, LEADERS } from '../data/agincourt.js';
+import { ARROWHEADS, ARCHERY, SOIL, CAVALRY, MELEE, MORALE, FRENCH, ENGLISH, RANKS, SEASONS, ECONOMY, LEADERS } from '../data/agincourt.js';
 
 const { abs, sqrt, min, max, floor, ceil, hypot, atan2, sin, cos, exp, PI } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -72,7 +72,7 @@ function makeField(def, r, routes = []) {
   }
   // Off the tracks the ploughland is flooded: deep mud, and standing water in the hollows.
   const pool = new Uint8Array(cols * rows), track = new Float32Array(cols * rows).fill(99);
-  if (routes.length) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+  if (routes.length && def.flood !== false) for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
     const x = -half + (i + .5) * cell, z = zMin + (j + .5) * cell, k = j * cols + i;
     if (z > -32) continue;  // the ground in front of the English line is open
     let d = 99;
@@ -133,15 +133,15 @@ function makeHash(size) {
 }
 
 // ---------------------------------------------------------------- creation
-export function createBattle(data, { seed = 1415, army = data.army, deploy = false } = {}) {
+export function createBattle(data, { seed = 1415, army = data.army, deploy = false, host = null } = {}) {
   if (deploy) army = [];
   const r = rng(seed);
   const b = {
     data, r, t: 0, wave: -1, phase: 'deploy', result: null, events: [], ids: 1,
     routes: Object.fromEntries(Object.entries(data.routes || {}).map(([k, v]) => [k, makeRoute(v)])),
-    gold: ECONOMY.start, earned: 0, stakeBought: 0,
+    gold: data.start ?? ECONOMY.start, earned: 0, stakeBought: 0,
     companies: [], stakes: [], carts: [], pages: [], agents: [], groups: [], flights: [], corpses: [],
-    standard: { ...data.standard, wounds: ENGLISH.standard.wounds, alive: true },
+    standard: { ...data.standard, wounds: data.standard.wounds ?? ENGLISH.standard.wounds, alive: true },
     baggage: { ...data.baggage, raided: 0 },
     frenchMorale: 1, frenchStart: 0, frenchLost: 0, captured: 0,
     stats: { arrows: 0, hits: 0, wounds: 0, impaled: 0, englishLost: 0, frenchKilled: 0, routed: 0 },
@@ -151,13 +151,32 @@ export function createBattle(data, { seed = 1415, army = data.army, deploy = fal
   b.field = makeField(data.field, r, Object.values(b.routes));
   for (const c of army) addCompany(b, c);
   // The king's household stands with the royal standard.
-  const guard = addCompany(b, { unit: 'menAtArms', x: data.standard.x, z: data.standard.z - 2, men: ENGLISH.standard.household });
+  const guard = addCompany(b, { unit: 'menAtArms', x: data.standard.x, z: data.standard.z - 2, men: data.standard.household ?? ENGLISH.standard.household });
   guard.household = true; guard.sector = 1;
   if (!deploy) for (const c of data.carts) b.carts.push({ id: b.ids++, x: c.x, z: c.z, arrows: ENGLISH.cart.arrows, alive: true });
   b.pool = deploy ? { ...data.deploy.pool } : { archers: 0, menAtArms: 0, cart: 0 };
-  b.stakeTotal = (deploy ? data.deploy.pool.archers : army.filter(c => c.unit === 'archers').length) * ENGLISH.archers.men * ENGLISH.archers.stakesPerMan;
+  b.stakeTotal = (deploy ? data.deploy.pool.archers : army.filter(c => c.unit === 'archers').length) * ENGLISH.archers.men * stakesPerMan(b);
+  if (deploy && host) muster(b, host);
   rebuildStakes(b);
   return b;
+}
+// How many stakes each archer carries: none before the order went out on the march to Agincourt.
+const stakesPerMan = b => b.data.stakesPerMan ?? ENGLISH.archers.stakesPerMan;
+
+// Bring a campaign army to the field. `host` holds the named companies with the men, training and
+// experience they have left, their crowns, and every arrow still in the bags and carts.
+// Units the battle names in `arrivals` stay behind until the wave given there is beaten.
+export function muster(b, host) {
+  b.host = host; b.gold = host.gold;
+  b.reserve = { archers: [], menAtArms: [] }; b.late = { archers: [], menAtArms: [] };
+  for (const c of host.companies) if (c.men > 0) (b.data.arrivals && b.data.arrivals[c.unit] !== undefined ? b.late : b.reserve)[c.unit].push(c);
+  b.pool = { archers: b.reserve.archers.length, menAtArms: b.reserve.menAtArms.length, cart: b.data.deploy.pool.cart };
+  const archers = host.companies.filter(c => c.unit === 'archers');
+  // Quivers first, in equal shares; what is over rides in the carts.
+  const full = archers.reduce((n, c) => n + c.men * (RANKS[c.rank] || RANKS.archer).quiver, 0);
+  b.share = full ? min(1, host.arrows / full) : 0;
+  b.cartLoad = b.pool.cart ? floor(max(0, host.arrows - full) / b.pool.cart) : 0;
+  b.stakeTotal = Math.round(archers.reduce((n, c) => n + c.men, 0) * stakesPerMan(b) * (host.stakes ?? 1)) + (stakesPerMan(b) ? host.extraStakes || 0 : 0);
 }
 
 function rebuildStakes(b) {
@@ -173,6 +192,7 @@ export const stakesLeft = b => b.stakeTotal - b.stakes.length;
 export function canPlace(b, unit, x, z, ignore = null) {
   const D = b.data.deploy, f = b.field;
   if (unit === 'stakes') {
+    if (!b.stakeTotal) return 'The archers carry no stakes yet.';
     if (z < D.stakeZone[0] || z > D.stakeZone[1]) return 'Stakes go in front of the line, between 60 m out and the line itself.';
     if (abs(x) > f.halfWidth(z)) return 'That is in the woods.';
     return null;
@@ -193,11 +213,11 @@ export function place(b, unit, x, z, face = faceFor(x)) {
   if (canPlace(b, unit, x, z)) return null;
   b.pool[unit]--;
   if (unit === 'cart') {
-    const k = { id: b.ids++, x, z, arrows: ENGLISH.cart.arrows, alive: true, piece: 'cart' };
+    const k = { id: b.ids++, x, z, arrows: b.host ? b.cartLoad : ENGLISH.cart.arrows, alive: true, piece: 'cart' };
     b.carts.push(k);
     return k;
   }
-  const c = addCompany(b, { unit, x, z, face, stakes: false });
+  const c = addCompany(b, { unit, x, z, face, stakes: false, from: b.reserve?.[unit].shift() });
   c.homeFace = face;
   return c;
 }
@@ -219,6 +239,7 @@ export function removePiece(b, piece) {
   if (piece.piece === 'cart') { b.carts = b.carts.filter(k => k !== piece); b.pool.cart++; return true; }
   b.companies = b.companies.filter(c => c !== piece);
   b.pool[piece.unit]++;
+  if (piece.from) { b.reserve[piece.unit].push(piece.from); b.reserve[piece.unit].sort((p, q) => b.host.companies.indexOf(p) - b.host.companies.indexOf(q)); }
   return true;
 }
 
@@ -268,8 +289,8 @@ export function historicalDeployment(b) {
     const c = place(b, spec.unit, spec.x, spec.z, spec.face || 0);
     if (c && spec.unit === 'archers') {
       const w = c.front + 8, z = c.z - b.data.stakeGap;
-      const per = ceil(c.men * ENGLISH.archers.stakesPerMan / 2);
-      stakeLine(b, c.x - w / 2, z, c.x + w / 2, z, w / per);
+      const per = ceil(c.men * stakesPerMan(b) * (b.host?.stakes ?? 1) / 2);
+      if (per && b.stakeTotal) stakeLine(b, c.x - w / 2, z, c.x + w / 2, z, w / per);
     }
   }
   for (const k of b.data.carts) place(b, 'cart', k.x, k.z);
@@ -293,20 +314,26 @@ export function pieceAt(b, x, z) {
 }
 
 function addCompany(b, spec) {
-  const def = ENGLISH[spec.unit];
-  const men = spec.men ?? def.men;
+  // A company from the campaign roll comes as it is: its name, its men, its training and its years.
+  const from = spec.from, rank = from?.rank || 'archer';
+  const def = from && spec.unit === 'archers' ? { ...ENGLISH.archers, skill: RANKS[rank].skill } : ENGLISH[spec.unit];
+  const men = from?.men ?? spec.men ?? def.men, start = from ? def.men : men;
   const c = {
     id: b.ids++, unit: spec.unit, def, x: spec.x, z: spec.z, face: spec.face || 0,
-    men, start: men, morale: 1, state: 'line', order: 'atWill', arrowhead: 'broadhead',
+    men, start, from, name: from?.name, shire: from?.shire, season: from?.season || 0, kills: 0, morale: 1, state: 'line', order: 'atWill', arrowhead: 'broadhead',
     arrows: def.arrows ? def.arrows * men : 0, maxArrows: def.arrows ? def.arrows * men : 0,
     stamina: ARCHERY.stamina.max, carry: 0, volleyCooldown: 0, lastShot: -99, target: null,
     sector: spec.x < -12 ? 0 : spec.x > 12 ? 2 : 1, engaged: 0, swing: 0, paged: false,
-    meleeTarget: null, homeX: spec.x, homeZ: spec.z, rank: 'archer',
+    meleeTarget: null, homeX: spec.x, homeZ: spec.z, rank,
   };
-  c.front = ceil(men / def.ranks) * def.spacing;
+  if (from && def.arrows) {
+    c.arrows = floor(men * RANKS[rank].quiver * b.share); c.maxArrows = men * RANKS[rank].quiver;
+    c.wind = b.host.vigour ?? 1; c.stamina *= c.wind;
+  }
+  c.front = ceil(start / def.ranks) * def.spacing;
   c.homeFace = c.face;
   b.companies.push(c);
-  if (spec.unit === 'archers' && spec.stakes !== false) plantStakes(b, c, men * def.stakesPerMan);
+  if (spec.unit === 'archers' && spec.stakes !== false) plantStakes(b, c, men * stakesPerMan(b));
   return c;
 }
 
@@ -541,11 +568,11 @@ function nearestTarget(b, c) {
 function archery(b, c, dt) {
   c.volleyCooldown = max(0, c.volleyCooldown - dt);
   const resting = b.t - c.lastShot > 1.5;
-  if (resting) c.stamina = min(ARCHERY.stamina.max, c.stamina + ARCHERY.stamina.recoverPerSec * dt);
+  if (resting) c.stamina = min(ARCHERY.stamina.max * (c.wind ?? 1), c.stamina + ARCHERY.stamina.recoverPerSec * dt);
   if (c.order === 'hold' || c.order === 'volley' || c.arrows <= 0 || c.men <= 0) { c.carry = 0; return; }
   if (!c.target || !isActive(c.target) || c.target.state === 'rout' || b.r() < dt * .5) c.target = nearestTarget(b, c);
   if (!c.target) { c.carry = 0; return; }
-  let interval = (ARCHERY.interval[c.order] || ARCHERY.interval.atWill) * rankOf(c).interval;
+  let interval = (ARCHERY.interval[c.order] || ARCHERY.interval.atWill) * rankOf(c).interval * SEASONS[c.season || 0].interval;
   if (c.stamina < ARCHERY.stamina.tiredBelow) interval /= ARCHERY.stamina.tiredRate;
   if (c.morale < MORALE.waverAt) interval /= MORALE.waverRate;
   c.carry += c.men * dt / interval;
@@ -578,6 +605,7 @@ function land(b, f) {
   // The zone's long axis follows the line of the shot.
   const dx = f.x - f.sx, dz = f.z - f.sz, d = hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   const srcX = f.sx;
+  b.by = f.from;
   let hits = 0, wounds = 0;
   for (const a of near) {
     if (!isActive(a)) continue;
@@ -638,6 +666,7 @@ export function playerHit(b, c, a, { draw = 1, range = 50, height = 1.2, perfect
   b.stats.hits++;
   const head = c ? c.arrowhead : 'bodkin', pen = c ? rankOf(c).pen : 1;
   const onHorse = a.mounted && height < 1.75;
+  b.by = c?.id;
   const full = draw >= .85, close = range < ARCHERY.nearRange;
   let result;
   if (onHorse) {
@@ -763,6 +792,7 @@ function killMan(b, a, cause) {
   }
   a.state = 'dead';
   a.group.alive--;
+  if (cause === 'arrow' || cause === 'melee') credit(b);
   b.stats.frenchKilled++;
   b.frenchLost++;
   earn(b, max(ECONOMY.minKill, a.def.ransom * ECONOMY.perKill));
@@ -815,7 +845,9 @@ function moveAgent(b, a, dt) {
   }
   let tx, tz, top;
   if (a.state === 'rout') {
-    tx = a.x; tz = g.rear ? b.data.field.behind + 30 : -b.data.field.depth - 30;
+    // Men who come out of a town's gate run back in by it.
+    const gate = b.data.gate;
+    tx = gate && !g.rear && a.z < gate.z + 45 ? gate.x : a.x; tz = g.rear ? b.data.field.behind + 30 : -b.data.field.depth - 30;
     top = a.mounted ? 11 : 1.8;
   } else if (a.state === 'bolt') {
     a.t -= dt;
@@ -845,7 +877,7 @@ function moveAgent(b, a, dt) {
     }
     if (onRoute) { /* the track decides */ }
     else if (g.rear) { tx = b.baggage.x + a.sx * .5; tz = b.baggage.z; }
-    else if (a.z > -1 && b.standard.alive) { tx = b.standard.x; tz = b.standard.z; }
+    else if ((a.z > -1 || a.def.burner) && b.standard.alive) { tx = b.standard.x; tz = b.standard.z; }
     else if (a.z > -1) { tx = b.baggage.x; tz = b.baggage.z; }
     top = a.mounted ? CAVALRY.gaits[g.gait] : a.def.walk;
     if (a.def.shoot && a.z > -a.def.shoot.range * .85 - 8 * (a.id % 3)) top = 0;  // stand and shoot, inside their range of our line
@@ -954,7 +986,7 @@ function contact(b, a) {
   if (!c) {
     // Past the line: go for the standard.
     const guard = b.companies.find(k => k.household);
-    if (!a.group.rear && a.z > 4 && b.standard.alive && (!guard || guard.men <= 0 || guard.state === 'broken') &&
+    if (!a.group.rear && a.z > 4 && b.standard.alive && (a.def.burner || !guard || guard.men <= 0 || guard.state === 'broken') &&
       hypot(a.x - b.standard.x, a.z - b.standard.z) < 3) { a.state = 'melee'; a.foe = 'standard'; a.speed = 0; }
     return;
   }
@@ -975,7 +1007,7 @@ function loseMen(b, c, n, cause) {
   if (n <= 0) return;
   c.men -= n;
   c.arrows = min(c.arrows, c.def.arrows ? c.men * quiverOf(c) : 0);
-  c.morale -= MORALE.casualtyToMorale * n / c.start;
+  c.morale -= MORALE.casualtyToMorale * n / c.start * SEASONS[c.season || 0].nerve;
   b.stats.englishLost += n;
   b.events.push({ type: 'englishDown', company: c.id, n, cause });
   if (c.men <= 0) { c.state = 'broken'; for (const o of b.companies) if (o !== c && hypot(o.x - c.x, o.z - c.z) < 25) o.morale -= .25; }
@@ -1029,6 +1061,7 @@ function melee(b, dt) {
     // Unhorsed men floundering at the stakes are set upon by both ranks, not just the front.
     const down = foes.filter(a => a.type === 'thrown').length;
     const strikers = c.state === 'melee' ? c.men : min(c.men, ceil(c.men / c.def.ranks) + (down ? ceil(c.men / c.def.ranks) : 0), foes.length * 2);
+    b.by = c.id;
     const skill = c.unit === 'archers' && c.state === 'line' ? c.def.skill * .6 : c.def.skill;
     for (let i = 0; i < strikers; i++) {
       const a = foes[floor(b.r() * foes.length)];
@@ -1042,14 +1075,21 @@ function melee(b, dt) {
       const k = a.type === 'thrown' ? c.def.skill : skill;
       if (b.r() < strike(k, sf(c.unit === 'archers' ? c.stamina / ARCHERY.stamina.max * 100 : 100), a.def.guard, sf(a.stamina))) {
         // A beaten man in plate may yield for ransom instead of dying.
-        if (a.def.ransom >= 30 && a.stamina < MORALE.surrender.staminaBelow && b.r() < MORALE.surrender.chance) capture(b, a);
+        if (a.def.ransom >= 30 && a.stamina < MORALE.surrender.staminaBelow && b.r() < MORALE.surrender.chance) capture(b, a, true);
         else woundMan(b, a, 'melee');
       }
     }
   }
 }
 
-function capture(b, a) {
+// Each company is remembered for the men it brings down.
+function credit(b) {
+  const c = b.companies.find(c => c.id === b.by);
+  if (c) c.kills++;
+}
+
+function capture(b, a, own = false) {
+  if (own) credit(b);
   a.state = 'captured'; a.group.alive--; b.captured++; b.frenchLost++;
   earn(b, a.def.ransom * ECONOMY.perCapture);
   b.events.push({ type: 'captured', id: a.id, x: a.x, z: a.z, ransom: a.def.ransom });
@@ -1247,7 +1287,7 @@ function sectorBroken(b, s) {
 function checkEnd(b) {
   let broken = 0;
   for (let s = 0; s < 3; s++) if (sectorBroken(b, s)) broken++;
-  if (!b.standard.alive || broken >= 2) return finish(b, false);
+  if (!b.standard.alive || broken >= 2 || !b.companies.some(c => !c.household && c.men > 0 && c.state !== 'broken')) return finish(b, false);
   const active = b.agents.some(a => isActive(a) && a.state !== 'rout');
   if (!active && !b.pending.length && b.t - b.waveStart > 3) {
     for (const a of b.agents) if (a.state === 'rout') { a.state = 'gone'; a.group.alive--; b.stats.routed++; }
@@ -1256,6 +1296,10 @@ function checkEnd(b) {
     earn(b, ECONOMY.waveBonus);
     recover(b);
     b.events.push({ type: 'waveOver', wave: b.wave });
+    if (b.late) for (const unit in b.late) if (b.late[unit].length && b.data.arrivals[unit] <= b.wave) {
+      b.reserve[unit].push(...b.late[unit]); b.pool[unit] += b.late[unit].length;
+      b.events.push({ type: 'arrive', unit, count: b.late[unit].length }); b.late[unit] = [];
+    }
   }
 }
 
@@ -1272,7 +1316,7 @@ function recover(b) {
     if (c.state === 'melee') { c.state = 'line'; c.meleeTarget = null; }
     if (c.state === 'broken' && c.men > 0) c.state = 'line';
     c.x = c.homeX; c.z = c.homeZ; c.face = c.homeFace ?? c.face;
-    c.morale = max(c.morale, .8); c.stamina = ARCHERY.stamina.max; c.volleyCooldown = 0;
+    c.morale = max(c.morale, .8); c.stamina = ARCHERY.stamina.max * (c.wind ?? 1); c.volleyCooldown = 0;
     c.paged = false;
     if (c.unit !== 'archers') continue;
     for (const k of b.carts) { const n = min(c.men * quiverOf(c) - c.arrows, k.arrows); if (n > 0) { k.arrows -= n; c.arrows += n; } }
@@ -1287,6 +1331,8 @@ function finish(b, won) {
 // ---------------------------------------------------------------- crowns and the council
 function earn(b, n) { b.gold += n; b.earned += n; }
 export const crowns = b => floor(b.gold);
+// Some fields are far from the ships and the baggage: `shop` in the battle's data lists what can be had there.
+export const sells = (b, item) => !b.data.shop || b.data.shop.includes(item);
 
 // Ranks this company can be raised to now, with their cost.
 export function upgradesFor(b, c) {
@@ -1301,10 +1347,10 @@ export function upgrade(b, c, id) {
   b.events.push({ type: 'upgrade', company: c.id, rank: id });
   return true;
 }
-export function reinforceCost(b, c) { return c && c.men > 0 && !c.household ? (c.start - c.men) * ECONOMY.shop.reinforce.cost : 0; }
+export function reinforceCost(b, c) { return c && c.men > 0 && !c.household && sells(b, 'reinforce') ? (c.start - c.men) * ECONOMY.shop.reinforce.cost : 0; }
 export function buy(b, item, c = null) {
   const shop = ECONOMY.shop, it = shop[item];
-  if (!it || b.phase === 'battle' || b.phase === 'over') return false;
+  if (!it || !sells(b, item) || b.phase === 'battle' || b.phase === 'over') return false;
   const cost = item === 'reinforce' ? reinforceCost(b, c) : it.cost;
   if (!cost || b.gold < cost) return false;
   if (item === 'arrows') {
@@ -1314,7 +1360,7 @@ export function buy(b, item, c = null) {
   } else if (item === 'stakes') {
     b.stakeTotal += it.stakes;
   } else if (item === 'archers') {
-    b.pool.archers++; b.stakeTotal += ENGLISH.archers.men * ENGLISH.archers.stakesPerMan;
+    b.pool.archers++; b.stakeTotal += ENGLISH.archers.men * stakesPerMan(b);
   } else if (item === 'reinforce') {
     c.men = c.start; c.arrows = c.men * quiverOf(c); c.state = 'line';
   }

@@ -161,3 +161,39 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #fact blockquote{margin:6px 0 4px;font:italic clamp(16px,2vw,20px)/1.4 Fell,serif;color:#f3e2c4}
 #fact cite{font-size:13px;color:#cdb38a;font-style:normal;letter-spacing:.04em}
 .fact-note{font-style:italic;color:#e9d6b4}.fact-note small{display:block;margin-top:4px;font-style:normal;color:#cdb38a}
+
+/* title: the lesser choices, two by two */
+#menu .more{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:8px}
+#menu .small{margin:8px 0 0;font-size:15px}
+/* the road between battles */
+#road{display:flex;flex-direction:column;background:#14101a;overflow:auto;touch-action:pan-y;z-index:4}
+#road #map{position:relative;flex:1 1 46%;min-height:240px;overflow:hidden;box-shadow:inset 0 0 60px #0c0812}
+#road #map:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,#0000 45%,#140d1b99),linear-gradient(#0000 82%,#14101a)}
+#road svg path{stroke-linejoin:round}#road svg{position:absolute;inset:0;width:100%;height:100%;display:block;stroke-width:initial}
+#road svg text{text-shadow:none;font-family:Fell,serif;font-size:calc(9.5px*var(--u,1));fill:#33231a;stroke:#d8bd8a;stroke-width:calc(2px*var(--u,1));paint-order:stroke;font-style:normal}
+#road .minor text{font-size:calc(8px*var(--u,1));fill:#5d452f}#road .minor circle{fill:#5d452f;stroke:none}
+#road .place{opacity:.42;transition:opacity .6s}#road .place circle{fill:#4b3524;stroke:none}
+#road .place.seen{opacity:.85}#road .place.here{opacity:1}#road .place.here text{font-size:calc(13px*var(--u,1));fill:#7d1822}
+#road svg .river,#road svg .sea{font-style:italic;fill:#2f4d58;stroke:none}#road svg .sea{fill:#9fb3b8;font-size:calc(13px*var(--u,1))}
+#road-out{position:absolute;left:10px;top:var(--top);z-index:1;min-height:40px;padding:0 12px;font-size:13px;background:#140d1bc4;border:1px solid #cc995569}
+#road article{position:relative;flex:0 0 auto;width:min(100%,520px);margin:0 auto;padding:10px 18px max(18px,var(--bottom));text-align:center}
+#road h2{font-size:clamp(24px,7vw,34px);line-height:1.15;margin:2px 0 8px}
+#road .tale{font-size:18px;line-height:1.36;margin:0 0 10px;text-align:left}
+#road .news{font-size:16px;line-height:1.3;color:var(--gold);text-align:left;margin:0 0 10px}#road .after{font:italic 16px/1.3 Fell;color:#d8c4aa;text-align:left;margin:0 0 10px;padding-left:9px;border-left:2px solid #aa8052}
+#road p:empty,#road .choice:empty{display:none}
+#road .choice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+#road .choice button{background:linear-gradient(#2a1c2b,#150e1c);border:1px solid #cc995588;padding:10px 8px;min-height:84px;letter-spacing:0}
+#road .choice b{display:block;font-size:15px;line-height:1.2;color:var(--gold)}#road .choice small{display:block;font:italic 15px/1.2 Fell;color:#e6d3b8;margin-top:5px}
+#road .choice button:disabled{opacity:.45}#road .choice button.on{opacity:1;border-color:var(--gold);background:linear-gradient(105deg,#51202c,#812f40 45%,#64212d)}
+#road article>.primary{margin:0 auto}#road article>.primary:disabled{opacity:.6}
+#road details{margin-top:10px;text-align:left}#road summary{font:italic 16px Fell;color:#e6d3b8;text-align:center;cursor:pointer;min-height:36px;display:grid;place-items:center}
+.roll{display:grid;gap:7px;margin:8px 0 4px;text-align:left}
+.co{display:grid;grid-template-columns:1fr 11.4em;gap:0 10px;align-items:baseline;font-size:16px}
+.co b{font-weight:600;font-size:15px;color:var(--paper)}.co b+span{display:none}
+.co small{font:italic 15px Fell;color:#d8c4aa;text-align:right}.co small.rose{color:#ffd071}.co small.rose:before{content:'▲ ';font-size:10px;font-style:normal}
+.co i{grid-column:1;height:5px;align-self:center;background:linear-gradient(90deg,#d8b47c 0 calc(var(--n)*100%),#8c2b35 0 calc(var(--was,0)*100%),#ffffff1c 0)}
+.co em{grid-column:2;text-align:right;font:15px/1 Fell;color:var(--gold)}
+.co.gone{opacity:.5}.co.gone b{text-decoration:line-through}
+body.sight #top,body.sight #deploy{visibility:hidden}
+@media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}}
+@media (max-height:480px){#menu h1{font-size:54px}#menu .blurb{display:none}#menu .more{grid-template-columns:repeat(4,auto)}#road .tale{font-size:16px}}

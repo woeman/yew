@@ -33,6 +33,18 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `play.js` connects the simulation, the field, the sound (`audio.js`) and the HUD. `ACTS` and `wanted` decide which two orders the phone shows at any moment; the rest are in the tray.
 - `node tests/sim.test.mjs` plays the whole battle headless with two bots. A careless bot that looses at everything should lose; a bot that holds on armour, volleys horses and charges tired men should win.
 
+### The campaign of 1415
+
+`play.html#road` joins four battles into one march: Harfleur, Corbie, Béthencourt on the Somme, and Agincourt. Nine named companies carry their men, training, experience and arrows from one to the next. Agincourt can still be played on its own from the title screen.
+
+- `data/battles.js` holds the three new battles in the same shape as `AGINCOURT`. `stakesPerMan`, `shop`, `arrivals`, `gate` and `look` are what sets them apart.
+- `data/campaign.js` holds the roll of companies, the road between battles with its choices, and `CARRY`, the numbers for what carries over.
+- `campaign.js` is the campaign's record and rules, with no page code: `hostOf` gives the simulation its army, `settle` takes back what is left. It is kept in this browser. A lost battle is fought again with the army as it was.
+- `road.js` draws the map and the pages between battles. Each battle is a fresh page load.
+- `render/scenery.js` gives each `look` its light, ground and landmarks: Harfleur's walls and the great guns, Corbie's fields, the Somme and its broken causeway.
+- `docs/campaign-history.md` says what is on record and what the game adds.
+- `node tests/campaign.test.mjs` marches the whole campaign headless with two bots.
+
 Open `play.html?seed=7` to replay a particular battle.
 
 ### Installing on a phone
