@@ -13,6 +13,7 @@ const TALL = 2.5, REACH = 3.8, SMALL_HORSE = 84;      // metres, metres, and pix
 const COATS = [0xf4efea, 0xa3acc6, 0xffffff, 0xd4c4c9, 0xfbfdff, 0x8997b7].map(c => new T.Color(c));
 const WOOL = [0x6e5a44, 0x5b4a48, 0x54583f, 0x4d5564].map(c => new T.Color(c));
 const RIDER = [12, 30];                                // the joints of the man in the saddle, first and last
+const HEAD = 16;
 const GREY = 2;                                        // which of the six coats is the grey
 
 async function farLists() {
@@ -29,7 +30,8 @@ const read = () => reading ??= Promise.all([mountParts(), loadAsset(farLists)]);
 export const fetchHorses = () => { read().catch(() => { /* makeHorses reports it */ }); };
 
 // ancient: the knights of 1346, with shields and bare-headed horses.
-export async function makeHorses(sheet, limit, ancient = false) {
+// helms: heads to wear in place of the model's own, from render/helms1346.js.
+export async function makeHorses(sheet, limit, ancient = false, helms = null) {
   const [[bank, gear, , bay, blaze, dark, grey, greyFace, normal, faceNormal], lists] = await read();
   const { joints, bind, clips, stride } = bank, count = joints.length;
   const [charge, drive, idle, brace, death] = clips;
@@ -83,9 +85,23 @@ export async function makeHorses(sheet, limit, ancient = false) {
       lists[outfit].forEach((list, i) => { g.addGroup(all.length, list.length, i); for (const v of list) all.push(v); });
       g.setIndex(all);
     } else { g.setIndex(from.index); for (const p of from.groups) g.addGroup(p.start, p.count, p.materialIndex); }
+    if (helms) bareheaded(g);
+    return ride(name, g, outfit === 'squire' ? [leather, wool, coat, face] : [equipment, cloth, coat, face]);
+  }
+  function bareheaded(g) {
+    const joint = g.attributes.jointId, from = g.index.array, keep = [], parts = [...g.groups];
+    g.clearGroups();
+    parts.forEach((p, i) => {
+      const start = keep.length;
+      for (let k = p.start; k < p.start + p.count; k += 3) if (![0, 1, 2].every(n => joint.getX(from[k + n]) === HEAD)) keep.push(from[k], from[k + 1], from[k + 2]);
+      g.addGroup(start, keep.length - start, i);
+    });
+    g.setIndex(keep);
+  }
+  function ride(name, g, material) {
     g.boundingSphere = new T.Sphere(new T.Vector3(0, 1.4, 0), REACH);
     const slot = (key, n) => { const a = new T.InstancedBufferAttribute(new Float32Array(limit * n), n).setUsage(T.DynamicDrawUsage); g.setAttribute(key, a); return a; };
-    const mesh = new T.InstancedMesh(g, outfit === 'squire' ? [leather, wool, coat, face] : [equipment, cloth, coat, face], limit);
+    const mesh = new T.InstancedMesh(g, material, limit);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.name = name; mesh.count = 0; mesh.visible = false; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
     root.add(mesh);
@@ -97,7 +113,9 @@ export async function makeHorses(sheet, limit, ancient = false) {
     knight: [batch('Knights’ horses', lance, false), batch('Knights’ horses • small', lance, true)],
     squire: [batch('Squires’ horses', 'squire', false), batch('Squires’ horses • small', 'squire', true)],
   };
-  const batches = [...sets.knight, ...sets.squire];
+  const worn = {};
+  for (const h of Object.values(helms || {})) { const m = h.material(texture); worn[h.helm] = [ride('Riders • ' + h.helm, h.geometry, m), ride('Riders • ' + h.helm + ' • small', h.small, m)]; }
+  const batches = [...sets.knight, ...sets.squire, ...Object.values(worn).flat()];
 
   // ---------------------------------------------------------------- pose
   // Keys are a 48th of a second apart, so a straight blend made whole again is as good as a true arc.
@@ -180,9 +198,13 @@ export async function makeHorses(sheet, limit, ancient = false) {
       let last = -1;
       for (const h of horses) {
         if (h.seen === UNSEEN) continue;
-        const b = sets[h.squire ? 'squire' : 'knight'][h.seen === SMALL ? 1 : 0], k = b.k++;
-        m.compose(p.set(h.x, 0, h.z), q.setFromAxisAngle(up, h.yaw), s.setScalar(h.size)).toArray(b.mesh.instanceMatrix.array, 16 * k);
-        b.row.array[k] = h.index; b.hue.array.set(h.hue, 4 * k); b.wear.array.set(h.wear, 3 * k);
+        const small = h.seen === SMALL ? 1 : 0;
+        m.compose(p.set(h.x, 0, h.z), q.setFromAxisAngle(up, h.yaw), s.setScalar(h.size));
+        for (const set of [sets[h.squire ? 'squire' : 'knight'], worn[h.helm]]) if (set) {
+          const b = set[small], k = b.k++;
+          m.toArray(b.mesh.instanceMatrix.array, 16 * k);
+          b.row.array[k] = h.index; b.hue.array.set(h.hue, 4 * k); b.wear.array.set(h.wear, 3 * k);
+        }
         last = max(last, h.index);
       }
       for (const { mesh, k, sent } of batches) {
