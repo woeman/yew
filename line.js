@@ -298,7 +298,49 @@ export async function loadLine() {
 
 // A free crowd for the tower defence view: any number of men, each placed and
 // animated by the caller. Uses the distant level of detail and one palette row per man.
-export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false}={}) {
+// coat: an atlas of charges; the pale cloth in the paint is dyed per man (see dress). bare: leave out the bill
+// that is part of the billman's mesh. kit: weapons to load, {name: geometry or {geometry, map}}.
+function dye(material,atlas) {
+  const before=material.onBeforeCompile;
+  material.customProgramCacheKey=()=>'yew-coat-v1';
+  material.onBeforeCompile=shader=>{
+    before(shader);
+    shader.uniforms.charges={value:atlas};
+    shader.vertexShader='attribute vec4 field; attribute vec3 charge; varying vec4 vField; varying vec3 vCharge,vRest;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vField=field; vCharge=charge; vRest=position;');
+    shader.fragmentShader='uniform sampler2D charges; varying vec4 vField; varying vec3 vCharge,vRest; float yewCloth,yewHide;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+        yewCloth=smoothstep(.28,.42,lum);
+        yewHide=smoothstep(.10,.32,(diffuseColor.r-diffuseColor.b)/max(lum,.01))*(1.-yewCloth);
+        vec2 at=clamp(vec2(vRest.x/.36+.5,(1.40-vRest.y)/.42),vec2(.02),vec2(.98));
+        float cell=floor(vField.a+.5);
+        float drawn=texture2D(charges,vec2((mod(cell,4.)+at.x)*.25,1.-(floor(cell/4.)+at.y)*.5)).r;
+        diffuseColor.rgb=mix(diffuseColor.rgb*1.25,diffuseColor.rgb*1.4*mix(vField.rgb,vCharge,drawn),yewCloth);
+        // Plough mud, thickest on the feet and splashed to the thigh.
+        float splash=sin(vRest.x*61.+vField.r*40.)*sin(vRest.y*47.+vRest.z*53.)*.5+.5;
+        float mud=smoothstep(.95,.05,vRest.y+.42*splash)*.86;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.052,.032),mud);
+        yewHide=max(yewHide,mud);`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.36,.86,max(yewCloth,yewHide));')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=.62*(1.-max(yewCloth,yewHide));');
+  };
+  return material;
+}
+// The billman's own bill, taken off so that the man can carry something else.
+function unarmed(g) {
+  const id=g.attributes.jointId,w=g.attributes.influence,from=g.index.array,keep=[],groups=g.groups.length?g.groups:[{start:0,count:from.length,materialIndex:0}];
+  const out=[];
+  for(const part of groups){
+    const start=keep.length;
+    for(let j=part.start;j<part.start+part.count;j+=3){const v=from[j];if(!(id.getX(v)===8&&w.getX(v)>.5))keep.push(from[j],from[j+1],from[j+2]);}
+    out.push([start,keep.length-start,part.materialIndex]);
+  }
+  g.setIndex(keep);
+  if(g.groups.length){g.clearGroups();for(const p of out)g.addGroup(...p);}
+  return g;
+}
+export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null}={}) {
   // palette: the distant mesh is painted one colour per triangle from a small swatch texture.
   const [stream,lod,map,normalMap]=await Promise.all([loadAsset(()=>reader(file)),loadAsset(()=>reader(file+'Far')),
     loadAsset(()=>new T.TextureLoader().loadAsync('./assets/'+file+(palette&&!useNear?'FarPaint.png':'Paint.jpg'))),
@@ -317,7 +359,9 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   const depth=skin(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}),texture);
   // The simplified distant mesh has a few open seams; draw both faces so they never show as holes.
   if(palette&&!useNear)cloth.side=T.DoubleSide;
+  if(coat){dye(cloth,coat);dye(steel,coat);}
   const g=useNear?near:far;
+  if(bare)unarmed(g);
   const mesh=new T.InstancedMesh(g,useNear?[cloth,steel]:cloth,max);
   mesh.customDepthMaterial=depth;
   mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=false;
@@ -330,8 +374,25 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   mesh.count=0;
   const m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3(),up=new T.Vector3(0,1,0),side=new T.Vector3(1,0,0);
   const lie=new T.Quaternion();
+  let field=null,charge=null;
+  if(coat){
+    field=new T.InstancedBufferAttribute(new Float32Array(max*4),4);charge=new T.InstancedBufferAttribute(new Float32Array(max*3),3);
+    g.setAttribute('field',field);g.setAttribute('charge',charge);
+  }
+  // Weapons ride on the same joint palette: one small mesh for each kind.
+  const arms={};
+  for(const [name,made] of Object.entries(kit||{})) {
+    const shape=made.geometry||made,wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
+    const w=new T.InstancedMesh(shape.clone(),wm,max);
+    w.geometry.setAttribute('warrior',new T.InstancedBufferAttribute(new Float32Array(max),1));
+    w.count=0;w.frustumCulled=false;w.name=file+' • '+name;w.held=made.held||name;
+    arms[name]=w;mesh.add(w);
+  }
+  const held=new Array(max).fill(null);
   return {
     mesh,clips,max,
+    dress(i,c){c.field.toArray(field.array,4*i);field.array[4*i+3]=c.device;c.charge.toArray(charge.array,3*i);},
+    arm(i,name){held[i]=name;},
     // Place man i. yaw 0 faces +z. lying tips him over for the dead.
     place(i,x,y,z,yaw,size=1,lying=0) {
       q.setFromAxisAngle(up,yaw+Math.PI); // the shared skeleton looks towards -z
@@ -344,7 +405,14 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
     commit(n){
       mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
       if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      if(field)field.needsUpdate=charge.needsUpdate=true;
       texture.needsUpdate=true;
+      for(const w of Object.values(arms)) {
+        let k=0;
+        for(let i=0;i<n;i++)if(held[i]===w.held){mesh.getMatrixAt(i,m);w.setMatrixAt(k,m);w.geometry.attributes.warrior.setX(k++,i);}
+        w.count=k;w.visible=k>0;
+        if(k){w.instanceMatrix.needsUpdate=true;w.geometry.attributes.warrior.needsUpdate=true;}
+      }
     },
   };
 }

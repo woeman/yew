@@ -53,12 +53,20 @@ Open `play.html?seed=7` to replay a particular battle.
 
 `play.html` is an installable web app. `manifest.webmanifest` names it and its icons, `install.js` runs the "Install on this phone" button, and `sw.js` keeps a copy of everything a visit loads so the game also opens without a signal. The network always comes first, so there is no cache version to change on release. The icon is an arrow planted in the mud, its feathers making the Y of Yew. `maskable-512.png` has the wider margins Android needs to cut the icon to a circle.
 
+### Men, horses, walls and light
+
+- `ManAtArms*`: the man-at-arms of 1415, made for Yew with Meshy: a visored bascinet, plate to the feet and no shield. The pale cloth in his paint is dyed for each man in the shader (`dye` in `line.js`), so one model serves every French house and the English cross of St George.
+- `render/arms.js` holds weapons, coats of arms, horse cloths and pavises, all drawn in code. The French wear their lord's arms or plain wool. The English wear the red cross.
+- `mount.js` dresses horses. Knights' horses have a steel plate on the head only, as was usual in 1415. Squires' horses have none.
+- `render/harfleur.js` builds the town: wall and towers, gate with drawbridge and portcullis, wet moat, timber bulwark, patched breaches and St Martin's church. The guns break the wall where they strike.
+- `render/mood.js` sets the light. Each battle has two or three moments, and moves between them wave by wave.
+- `assets/TownWall.jpg` was painted in code for Yew.
+
 ### Models from the Meshy community library
 
 These models come from the Meshy community library, where shared models are CC0 (public domain), so they can ship in a paid game without credit. We thank their makers here all the same.
 
 - `Stake.bytes`, `StakePaint.jpg`, `StakeNormal.jpg`: "piquet" (meshy.ai/posts/01a25293-f757-7135-8d7f-cfeae9f39897), cut from 172k to 1k triangles.
-- `Knight*.{bytes,jpg,png}`: the white-tabard French knight by valmirvokshi (meshy.ai/posts/01a1186c-f676-71e6-9b29-5297b7dd19d2). The bill in his hands is the billman's.
 - `Billman*.{bytes,jpg,png}`: the kettle-hat billman by Zion-Zangar (meshy.ai/posts/01a20a98-92b9-740c-aa1e-2dea6dfae194).
 
-The knight and billman were fitted to the Arrowstorm `Bill` skeleton, so they use its idle, walking and fighting clips. Each has a full-detail mesh with a normal map for close views, and a distant mesh of about 3k triangles that `palette` paints one colour per triangle from `*FarPaint.png`.
+The billman and the man-at-arms below were fitted to the Arrowstorm `Bill` skeleton, so they use its idle, walking and fighting clips. Each has a full-detail mesh with a normal map for close views, and a distant mesh of about 3k triangles that `palette` paints one colour per triangle from `*FarPaint.png`.

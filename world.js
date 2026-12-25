@@ -35,12 +35,12 @@ export function noiseMap() {
 
 // eclipse 0 draws the same storm sky with only a low, cloud-hidden glow where the black sun would be.
 // tone recolours the sky: low and high for the open sky, dark for the clouds, horizon, and the glow of the hidden sun.
-const DUSK = { low: [.68, .204, .096], high: [.081, .022, .112], dark: [.012, .006, .032], horizon: [.268, .122, .164], glow: [.62, .2, .07] };
+const DUSK = { low: [.68, .204, .096], high: [.081, .022, .112], dark: [.012, .006, .032], horizon: [.268, .122, .164], glow: [.62, .2, .07], blush: [.28, .037, .083] };
 export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
   const mat = new T.ShaderMaterial({
     side:T.BackSide, depthWrite:false,
     uniforms:{ t:time, cloud:{value:noise}, eclipse:{value:eclipse},
-      ...Object.fromEntries(Object.entries(tone).map(([k,c])=>['c_'+k,{value:V(...c)}])) },
+      ...Object.fromEntries(Object.keys(DUSK).map(k=>['c_'+k,{value:tone[k]?.isVector3?tone[k]:V(...(tone[k]||DUSK[k]))}])) },
     vertexShader:`
       varying vec3 dir;
       void main(){
@@ -50,7 +50,7 @@ export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
     fragmentShader:`
       uniform sampler2D cloud;
       uniform float t,eclipse;
-      uniform vec3 c_low,c_high,c_dark,c_horizon,c_glow;
+      uniform vec3 c_low,c_high,c_dark,c_horizon,c_glow,c_blush;
       varying vec3 dir;
       float n(vec2 p){
         vec2 f=fract(p);
@@ -70,7 +70,7 @@ export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
         float textureCloud=n(p)+.50*n(p*2.4)+.23*n(p*5.8)+.13*n(p*13.3);
         vec3 dusk=mix(c_low,c_high,smoothstep(-.05,.35,elevation));
         dusk=mix(dusk,c_dark,.87*smoothstep(.60,1.37,textureCloud));
-        dusk+=vec3(.28,.037,.083)*pow(max(0.,1.3-textureCloud),3.);
+        dusk+=c_blush*pow(max(0.,1.3-textureCloud),3.);
         float rays=n(12.*tangent+.045*t)*.69+.31*n(31.*tangent-.035*t);
         float flare=n(tangent*17.+r*62.+.13*t);
         float halo=exp(-distanceToEdge*(13.+44.*rays))*(1.45-.49*textureCloud);
@@ -78,7 +78,7 @@ export function sky(scene, time, noise, { eclipse = 1, tone = DUSK } = {}) {
         ring+=vec3(2.8,1.47,.49)*exp(-distanceToEdge*(185.+180.*flare));
         ring+=vec3(1.6,.58,.11)*exp(-distanceToEdge*82.)*smoothstep(.51,.92,flare);
         ring+=vec3(3.5,1.17,.29)*exp(-abs(a+2.57)*5.1-distanceToEdge*119.);
-        dusk+=ring*eclipse+vec3(.13,.022,.017)*exp(-r*4.);
+        dusk+=ring*eclipse+c_blush*vec3(.464,.595,.205)*exp(-r*4.);
         dusk+=(1.-eclipse)*c_glow*exp(-r*5.5)*(1.25-.5*textureCloud);
         float edge=max(.00045,fwidth(r));
         dusk=mix(dusk,mix(vec3(.006,.002,.012)+.007*textureCloud*vec3(.75,.14,.6),dusk,smoothstep(.072-edge,.072+edge,r)),eclipse);
@@ -343,7 +343,7 @@ export function storm(scene, glow, r, rain=644) {
     up.set(0,1,0).applyQuaternion(cam.quaternion);
     right.set(1,0,0).applyQuaternion(cam.quaternion);
     for(let i=0;i<ravens;i++)bird(i,t);
-    for(let i=0;i<rain;i++){
+    for(let i=0,n=rain*api.amount|0;i<n;i++){
       const range=i<230?11:24;
       const z=wrap(i*7.1327-eye.z+range,range*2)-range;
       const x=wrap(i*4.2926-eye.x-t*1.76+range,range*2)-range;
@@ -367,7 +367,8 @@ export function storm(scene, glow, r, rain=644) {
     pos.needsUpdate=colors.needsUpdate=true;
     geom.setDrawRange(0,k/4*6);
   }
-  return { tick,splash };
+  const api={ tick,splash,amount:1 };   // amount: how hard it rains, 0 to 1
+  return api;
 }
 
 export async function makeWorld(scene,renderer){
