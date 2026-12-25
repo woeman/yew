@@ -14,12 +14,12 @@ compose(bind);
 const TOE = HOOF.map(j => { const c = new T.Vector3().setFromMatrixPosition(world[j]); return new T.Vector3(c.x, .0095, c.z + .12).applyMatrix4(world[j].clone().invert()); });
 
 // Rides one horse and reports the furthest any planted toe moved, in metres on a horse of natural size.
-function ride(speed, { index = 0, size = 1, dt = 1 / 60, secs = 8, turn = 0, recoil = () => 0 } = {}) {
-  const h = gait.makeHorse(index), at = [], out = { slip: 0, low: 0, high: 0, jump: 0 }, was = new Float32Array(stride);
-  let x = 0, z = 0, yaw = 0;
+function ride(speed, { index = 0, size = 1, dt = 1 / 60, secs = 8, turn = 0, recoil = () => 0, fight = 0 } = {}) {
+  const h = gait.makeHorse(index), at = [], out = { slip: 0, low: 0, high: 0, jump: 0, blows: 0 }, was = new Float32Array(stride);
+  let x = 0, z = 0, yaw = 0, hit = 0;
   for (let t = 0, n = 0; t < secs; t += dt, n++) {
     const v = speed(t); x += Math.sin(yaw) * v * dt; z += Math.cos(yaw) * v * dt; yaw += turn * dt;
-    gait.pose(now, h, x, z, yaw, size, t, v, recoil(t)); compose(now);
+    gait.pose(now, h, x, z, yaw, size, t, v, recoil(t), false, fight); compose(now); out.blows += h.blow > .7 && !(hit > .7) ? 1 : 0; hit = h.blow;
     for (const k of now) assert.ok(Number.isFinite(k));
     // The barrel and the neck never jump from one frame to the next.
     if (n) for (const j of [1, 31, 32, 14]) { let c = 0; for (let k = 3; k < 7; k++) c += now[7 * j + k] * was[7 * j + k]; out.jump = Math.max(out.jump, 2 * Math.acos(Math.min(1, Math.abs(c)))); }
@@ -62,4 +62,9 @@ test('a paused battle does not move a horse, and nothing jerks', () => {
   const h = gait.makeHorse(2); for (let t = 0; t < 3; t += 1 / 60) gait.pose(now, h, 0, 4 * t, 0, 1, t, 4, 0);
   const z = h.z, t = h.time; gait.pose(now, h, 0, z, 0, 1, t, 4, 0); const a = Float32Array.from(now); gait.pose(now, h, 0, z, 0, 1, t, 4, 0); assert.deepEqual(a, now);
   for (const index of [0, 7]) { const r = ride(u => Math.max(0, 12 - Math.max(0, u - 3) * 6), { index, recoil: u => (u > 3 ? 1 : 0) }); assert.ok(r.jump < .17, 'turned ' + r.jump); }
+});
+test('a rider in a hand fight strikes, in no fixed beat, on a horse that keeps its feet', () => {
+  const counts = new Set();
+  for (let index = 0; index < 12; index++) { const r = ride(() => 0, { index, fight: 1, secs: 20 }); grips(r, 'fighting'); assert.ok(r.blows > 5, r.blows + ' blows'); assert.ok(r.jump < .2, 'turned ' + r.jump); counts.add(r.blows); }
+  assert.ok(counts.size > 2, 'all alike'); assert.equal(ride(() => 4).blows, 0);
 });

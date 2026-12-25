@@ -9,7 +9,7 @@ const unit = t => (t < 0 ? 0 : t > 1 ? 1 : t), ease = t => t * t * (3 - 2 * t), 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), fract = t => t - floor(t), wrap = t => t - floor(t + .5);
 
 // The joints, by their place in the rig.
-const BARREL = 1, CHEST_CLOTH = 2, HIND_CLOTH = 11, HIPS = 12, SPINE = 13, CHEST = 14, NECK = 15, HEAD = 16, SHOULDER_L = 17, SHOULDER_R = 21, HAND_R = 24, THIGH_L = 25, POLL = 31, MUZZLE = 32, DOCK = 41, BRUSH = 42;
+const BARREL = 1, CHEST_CLOTH = 2, HIND_CLOTH = 11, HIPS = 12, SPINE = 13, CHEST = 14, NECK = 15, HEAD = 16, SHOULDER_L = 17, SHOULDER_R = 21, ARM_R = 22, ELBOW_R = 23, HAND_R = 24, THIGH_L = 25, POLL = 31, MUZZLE = 32, DOCK = 41, BRUSH = 42;
 const ROOTS = [3, 7, 33, 37];                         // the top joint of each leg: near fore, off fore, near hind, off hind
 const NF = 0, OF = 1, NH = 2, OH = 3;
 const isLeg = j => (j >= 3 && j <= 10) || (j >= 33 && j <= 40);
@@ -67,15 +67,15 @@ export function makeGait({ joints, bind, clips, stride }) {
   }
   function pitch(j, a) { half(a); const o = 7 * j + 3, x = now[o], y = now[o + 1], z = now[o + 2], w = now[o + 3], s = S[0], c = S[1]; now[o] = x * c + w * s; now[o + 1] = y * c + z * s; now[o + 2] = z * c - y * s; now[o + 3] = w * c - x * s; }
   function sway(j, a) { half(a); const o = 7 * j + 3, x = now[o], y = now[o + 1], z = now[o + 2], w = now[o + 3], s = S[0], c = S[1]; now[o] = x * c + y * s; now[o + 1] = y * c - x * s; now[o + 2] = z * c + w * s; now[o + 3] = w * c - z * s; }
-  // The lateral axis of the horse, as the forearm that carries the lance sees it.
-  const LANCE = (() => {
+  // The lateral axis of the horse, as the last of these joints sees it: the forearm that carries the lance, and the arm above.
+  const lateral = chain => {
     let x = 0, y = 0, z = 0, w = 1;
-    for (const j of [BARREL, HIPS, SPINE, CHEST, SHOULDER_R, SHOULDER_R + 1, SHOULDER_R + 2]) {
+    for (const j of chain) {
       const o = 7 * j + 3, a = REST[o], b = REST[o + 1], c = REST[o + 2], d = REST[o + 3];
       [x, y, z, w] = [w * a + x * d + y * c - z * b, w * b + y * d + z * a - x * c, w * c + z * d + x * b - y * a, w * d - x * a - y * b - z * c];
     }
     return [1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)];
-  })();
+  }, SEAT = [BARREL, HIPS, SPINE, CHEST, SHOULDER_R], UPPER = lateral(SEAT), FORE = lateral([...SEAT, ARM_R]), LANCE = lateral([...SEAT, ARM_R, ELBOW_R]);
 
   // ---------------------------------------------------------------- one horse
   // Everything that makes it itself comes from its number.
@@ -89,6 +89,7 @@ export function makeGait({ joints, bind, clips, stride }) {
       down: new Float64Array(4), air: new Uint8Array(4), swing: new Float64Array(4), px: new Float64Array(4), pz: new Float64Array(4),
       lx: new Float64Array(4), lz: new Float64Array(4), la: new Float64Array(4), ly: new Float64Array(4), lb: new Float64Array(4), at: new Float64Array(16), lift: new Float64Array(4).fill(1), late: new Float64Array(4), stag: new Float64Array(4), tip: new Float64Array(4),
       act: 0, actAt: 0, actFor: 1, actLeg: 0, rest: -1,
+      duel: 0, blowAt: -1, blowFor: 1, low: 0, wind: 0, blow: 0, aim: 0, aimTo: 0,
     };
   }
   const chance = (h, k) => fract(sin(h.index * 91.7 + ++h.turns * 47.3 + k * 13.1) * 24634.6345);
@@ -125,7 +126,7 @@ export function makeGait({ joints, bind, clips, stride }) {
   }
 
   // ---------------------------------------------------------------- the ground covered since the last pose
-  function go(h, x, z, yaw, size, time, speed, recoil, falling) {
+  function go(h, x, z, yaw, size, time, speed, recoil, falling, fight) {
     const dt = time - h.time, mx = x - h.x, mz = z - h.z;
     if (h.fresh || !(dt >= 0 && dt < .6) || mx * mx + mz * mz > (1 + 26 * dt) ** 2 * size * size) { reset(h, x, z, yaw, size, time, speed); return 0; }
     if (size !== h.size) {      // the camera climbs and the horse is drawn larger: its hooves go with it
@@ -165,8 +166,11 @@ export function makeGait({ joints, bind, clips, stride }) {
     if (!h.still) h.phase += beat;
 
     // A horse that has refused steps back from the stakes and to one side.
-    const away = h.held > .45 && v < .9 ? h.check : 0, slow = dt * .55;
-    h.back += clamp(-.34 * away - h.back, -slow, slow); h.aside += clamp(.20 * h.asideTo * away - h.aside, -slow * .7, slow * .7);
+    // One in a hand fight will not stand: it shoulders forward with its rider's blow, gives ground, and sidles.
+    strike(h, dt, fight && v < 1.2 ? 1 : 0);
+    const away = h.held > .45 && v < .9 ? h.check : 0, slow = dt * .55, q1 = time + h.wander, stir = h.duel * h.lively;
+    h.back += clamp(-.34 * away + stir * (.16 * sin(q1 * .83) + .12 * h.blow - .10 * h.wind) - h.back, -slow, slow);
+    h.aside += clamp(.20 * h.asideTo * away + stir * .15 * sin(q1 * .57 + 2) - h.aside, -slow * .7, slow * .7);
 
     if (falling) return dt;
     let up = 0, worst = -1, far = .10 + .05 * h.sitDeep;
@@ -191,6 +195,21 @@ export function makeGait({ joints, bind, clips, stride }) {
     // Standing, but with a foot left behind: bring it up, one at a time unless in a hurry.
     if (h.still && worst >= 0 && (up === 0 || (up === 1 && far > .22))) { if (h.rest === worst) h.rest = -1; raise(h, worst, 0); }
     return dt;
+  }
+
+  // The rider in a hand fight. He draws the lance back, drives it down at a man on foot and recovers it, now quickly,
+  // now after a pause, now to this side and now to that.
+  function strike(h, dt, fight) {
+    h.duel += (fight - h.duel) * (1 - exp(-dt * 3.2));
+    if (h.duel < .02 && !fight) { h.duel = h.wind = h.blow = 0; h.blowAt = -1; return; }
+    if (h.blowAt < 0) { h.blowAt = h.time + .1 + .9 * chance(h, 10); h.blowFor = 1; h.low = 1; }
+    if (h.time > h.blowAt + h.blowFor) {
+      h.blowAt = h.time + (chance(h, 11) < .3 ? .05 : .25 + 1.3 * chance(h, 12) / h.lively); h.blowFor = .85 + .45 * chance(h, 13);
+      h.low = .75 + .5 * chance(h, 14); h.aimTo = (chance(h, 15) - .5) * 2;
+    }
+    const u = unit((h.time - h.blowAt) / h.blowFor);
+    h.wind = h.duel * (u < .36 ? ease(u / .36) : 1 - ramp(.36, .48, u)); h.blow = h.duel * h.low * ramp(.38, .53, u) * (1 - ramp(.60, 1, u));
+    h.aim += (h.aimTo - h.aim) * (1 - exp(-dt * 4));
   }
 
   // A hoof that was pawing is put down from wherever it has got to.
@@ -223,10 +242,10 @@ export function makeGait({ joints, bind, clips, stride }) {
       a = FLAT - t; bend = sinkBy * sin(PI * w) * 1.1; if (h.tip[i] > 0) firm = 1 - h.tip[i];
     } else {
       const s = unit(h.swing[i]), high = row(fore ? 'foreUp' : 'hindUp', h.g) * h.lift[i], paws = h.act === 3 && i === h.actLeg;
-      const L = max(.4, 2 * h.half), to = targetZ(h, i), slope = h.still ? 0 : min(.85, L * .8), r = s * s, q = r * s;
+      const L = max(.4, 2 * h.half), to = targetZ(h, i), slope = h.still ? 0 : min(.85 + .5 * unit(h.g - 1), L * (.8 + .5 * unit(h.g - 1))), r = s * s, q = r * s;
       tz = (2 * q - 3 * r + 1) * h.lz[i] - (q - 2 * r + s) * slope + (3 * r - 2 * q) * to - (q - r) * slope * (fore ? .7 + .75 * unit(h.g - 1) : .7);
       tx = h.lx[i] + (targetX(h, i) - h.lx[i]) * ease(s);
-      const b = 4 * s * (1 - s), f = sin(PI * min(1, s / .74)); ty = high * b * (.45 + .55 * b) + h.ly[i] * (1 - ease(unit(s / .6)));
+      const b = 4 * s * (1 - s), f = sin(PI * min(1, s / .74)); const rush = .45 + .85 * unit(h.g - 1); ty = high * b * (rush + (1 - rush) * b) + h.ly[i] * (1 - ease(unit(s / .6)));
       const flick = h.still ? .7 : 1;
       a = FLAT - h.la[i] * (1 - ease(unit(s / .4))) - row('fold', h.g) * flick * f * f + 8 * D * ramp(.7, .88, s) * (1 - ramp(.9, 1, s));
       bend = h.lb[i] * (1 - ease(unit(s / .3))); firm = max(1 - ease(unit(s / .22)), ease(unit((s - .74) / .26)));
@@ -269,8 +288,8 @@ export function makeGait({ joints, bind, clips, stride }) {
 
   // Write the pose of a horse that stands at x, z on the field, at this moment of the battle.
   // recoil: 1 while it refuses, or just after a hit. falling: it has been killed, and only the last of its going is wanted.
-  function pose(into, h, x, z, yaw, size, time, speed, recoil, falling = false) {
-    now = into; const dt = go(h, x, z, yaw, size, time, speed, recoil, falling); passTime(h, dt);
+  function pose(into, h, x, z, yaw, size, time, speed, recoil, falling = false, fight = 0) {
+    now = into; const dt = go(h, x, z, yaw, size, time, speed, recoil, falling, fight); passTime(h, dt);
     const g = h.g, v = max(0, h.v), t = time + h.wander, a = ramp(.15, 1.3, v), still = 1 - a, live = h.lively;
     const f = h.phase - (h.left && h.g > 1 ? .5 : 0), w1 = TAU * f, w2 = 2 * w1, mirror = h.left ? -1 : 1;
     // How much of each gait there is just now.
@@ -287,7 +306,7 @@ export function makeGait({ joints, bind, clips, stride }) {
     const uneven = 1 + .12 * sin(h.phase * 1.7 + h.wander);
     const rise = (trot * -.034 * cos(w2 - .42 * TAU) + walk * .007 * cos(w2 - .08 * TAU) + canter * .042 * cos(w1 - .86 * TAU) + gallop * .052 * cos(w1 - .82 * TAU)) * uneven;
     const resting = (h.tip[OH] - h.tip[NH]) / (32 * D);
-    const up = (walk * 1.2 * cos(w2 - .08 * TAU) + trot * .5 * cos(w2 - .3 * TAU) + (canter * 3.6 * cos(w1 - .07 * TAU) + gallop * 4 * cos(w1 - .04 * TAU)) * uneven + clamp(h.push * .55, -3, 3.5) + 6.5 * check + .4 * breath * still - 1.2 * low) * D;
+    const up = (walk * 1.2 * cos(w2 - .08 * TAU) + trot * .5 * cos(w2 - .3 * TAU) + (canter * 3.6 * cos(w1 - .07 * TAU) + gallop * 4 * cos(w1 - .04 * TAU)) * uneven + clamp(h.push * .55, -3, 3.5) + 6.5 * check + 2.4 * h.wind - 1.8 * h.blow + .4 * breath * still - 1.2 * low) * D;
     const roll = (walk * -2.3 * cos(w1 - .8 * TAU) + trot * .7 * sin(w1) + bound * -1.2 * mirror * (1 + .7 * cos(w1)) + still * (.9 * drift + 2.1 * resting)) * D;
     const twist = (walk * 1.5 * cos(w1 - .55 * TAU) + bound * 1.6 * mirror + still * .8 * roam + check * 5 * h.asideTo * ramp(.3, 1, h.held)) * D;
     B[0] = walk * .016 * cos(w1 - .29 * TAU) + h.aside * .9 + still * (.018 * drift + .022 * resting);
@@ -329,15 +348,16 @@ export function makeGait({ joints, bind, clips, stride }) {
     now[7 * HIPS + 2] -= max(-.004, lift);
     const lurch = clamp(h.push * 1.1, -8, 6);            // thrown forward when the horse checks, back when it springs on
     const seat = (walk * 1.6 * cos(w2 - .3 * TAU) + sitting * 2 * cos(w2 - .5 * TAU) + bound * 2.6 * cos(w1 - .55 * TAU)) * D + up * .55;
-    const back = (walk * -1.7 * cos(w2 - .42 * TAU) + 5 * posted - sitting * 2.4 * cos(w2 - .6 * TAU) - bound * 3.4 * cos(w1 - .65 * TAU) + 2.5 * h.slouch - .6 * lurch + .8 * breath * still) * D + up * .2;
-    const chest = (walk * -.9 * cos(w2 - .55 * TAU) - bound * 2 * cos(w1 - .72 * TAU) + 1.5 * h.slouch - .4 * lurch + 1.2 * breath) * D + up * .2;
+    const back = (walk * -1.7 * cos(w2 - .42 * TAU) + 5 * posted - sitting * 2.4 * cos(w2 - .6 * TAU) - bound * 3.4 * cos(w1 - .65 * TAU) + 2.5 * h.slouch - .6 * lurch + .8 * breath * still - 9 * h.wind + 17 * h.blow + 5 * h.duel) * D + up * .2;
+    const chest = (walk * -.9 * cos(w2 - .55 * TAU) - bound * 2 * cos(w1 - .72 * TAU) + 1.5 * h.slouch - .4 * lurch + 1.2 * breath - 6 * h.wind + 13 * h.blow) * D + up * .2;
     pitch(HIPS, seat); pitch(SPINE, back); pitch(CHEST, chest);
-    const looks = (still * .9 + .35) * (.65 * sin(t * .37 + 4) + .5 * sin(t * .83)), lookNow = clamp(looks * 1.7, -1, 1);
+    const looks = (still * .9 + .35) * (1 - .6 * h.duel) * (.65 * sin(t * .37 + 4) + .5 * sin(t * .83)), lookNow = clamp(looks * 1.7, -1, 1);
     const tilt = walk * 2.6 * cos(w1 - .75 * TAU) * D;
     before(HIPS, 0, 1, 0, -roll * .35); before(SPINE, 0, 0, 1, -roll * .5 + tilt * .6); before(CHEST, 0, 0, 1, -roll * .3 - tilt * .8);
-    before(SPINE, 0, 1, 0, (walk * 2.5 * sin(w1) + still * 5 * lookNow + trot * 1.2 * sin(w1)) * D);
+    before(SPINE, 0, 1, 0, (walk * 2.5 * sin(w1) + still * 5 * lookNow * (1 - h.duel) + trot * 1.2 * sin(w1) - 20 * h.wind + 18 * h.blow + 9 * h.duel * h.aim) * D);
+    before(CHEST, 0, 0, 1, (-5 * h.wind + 9 * h.blow) * D);
     before(NECK, 0, 1, 0, 14 * lookNow * D); before(HEAD, 0, 1, 0, 24 * lookNow * D);
-    pitch(HEAD, -(seat + back + chest) * .8 + 3 * sin(t * .53) * D * (still + .3));
+    pitch(HEAD, -(seat + back + chest) * .8 + (3 * sin(t * .53) * (still + .3) + 14 * h.duel) * D);      // his eyes on the man below him
     // Feet stay in the stirrups while the seat rises and rocks.
     for (let j = THIGH_L; j < THIGH_L + 6; j += 3) { before(j, 1, 0, 0, -seat * .8 + lift * .9); pitch(j + 1, -lift * 2.2); }
     // Hands stay with the reins and the lance: the arms undo what the back does. The left gives with the horse's mouth.
@@ -345,7 +365,11 @@ export function makeGait({ joints, bind, clips, stride }) {
     before(SHOULDER_L, 1, 0, 0, level + nod * .28 * D); before(SHOULDER_R, 1, 0, 0, level);
     // Each man has his own way with a lance: some carry it high, some let it dip as they tire, and all bring it down to charge.
     const dip = (h.lance * 6 * (1 - .55 * run) + (3.5 - 1.5 * run) * (.6 * sin(t * .67) + .4 * sin(t * 1.31 + 2)) + walk * 1.3 * cos(w2 - .5 * TAU) + trot * 1.6 * cos(w2 - .7 * TAU) + bound * 1.7 * cos(w1 - .8 * TAU)) * D;
-    before(HAND_R, LANCE[0], LANCE[1], LANCE[2], dip - level * .1);
+    if (h.duel > .01) {
+      const up = -30 * h.duel - 38 * h.wind + 88 * h.blow, bent = 40 * h.wind - 64 * h.blow;
+      before(ARM_R, UPPER[0], UPPER[1], UPPER[2], -up * D); before(ELBOW_R, FORE[0], FORE[1], FORE[2], -bent * D);
+    }
+    before(HAND_R, LANCE[0], LANCE[1], LANCE[2], dip - level * .1 + (30 * h.duel + 6 * h.blow) * D);
 
     const sinks = .3 * 9 * D * still + a * row('sink', g);
     for (let i = 0; i < 4; i++) leg(h, i, sinks);

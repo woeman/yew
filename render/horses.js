@@ -193,13 +193,13 @@ export async function makeHorses(sheet, limit, ancient = false, helms = null) {
         this.hue = [c.r * .4, c.g * .36, c.b * .33, set]; this.wear = this.squire ? this.wear.map(v => v * k) : [this.wear[0], this.wear[1], .58];
       },
       place(x, z, yaw, size) { this.x = x; this.z = z; this.yaw = yaw; this.size = size; this.seen = level(x, 0, z, TALL * size, REACH * size, SMALL_HORSE); },
-      pose(distance, time, speed, recoil, fall) {
+      pose(distance, time, speed, recoil, fall, fight = 0) {
         // Out of sight, or already lying still. A horse that comes back into sight is set down afresh.
         if (this.seen === UNSEEN) going.fresh = true;
         if (this.seen === UNSEEN || (still && fall >= 1) || (this.seen === SMALL && view.now - posed < SMALL_STEP)) return;
         posed = view.now; still = fall >= 1;
         const collapse = unit(fall), b = ease(unit(collapse / .19));
-        if (b < 1) gait.pose(now, going, this.x, this.z, this.yaw, this.size, time, speed, recoil, fall > 0);
+        if (b < 1) gait.pose(now, going, this.x, this.z, this.yaw, this.size, time, speed, recoil, fall > 0, fight);
         if (b > 0) for (let j = 0; j < count; j++) mix(j, death, buckle(collapse), b);
         compose(); skinned(index);
         // Once the horse is down its rider is a man on foot, or lies beside it: the saddle is empty.
