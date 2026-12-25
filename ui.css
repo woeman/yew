@@ -1,0 +1,328 @@
+/* Yew • the painted interface. Loaded last: it dresses what play.css, halls.css and title.css lay out.
+   Two materials. Blue and red enamel is for things to press; vellum is for things to read.
+   The pieces in assets/ui are cut from ChatGPT's yew-ui-02 and yew-ui-03, or painted to match them. */
+:root{--display:Fell,Georgia,serif;--ink:#2e1d12;--ink2:#6b4a2d;--rubric:#7d1822;
+  --blue:url(./assets/ui/blue.webp) 52 fill;--red:url(./assets/ui/red.webp) 52 fill;--vellum:url(./assets/ui/vellum.webp) 192 fill;
+  --ease:cubic-bezier(.2,.8,.25,1)}
+html{font-synthesis:none}
+button{font-weight:400;font-size:17px;letter-spacing:.005em}
+h1,h2,b{font-weight:400}
+
+/* ---------------------------------------------------------------- painted icons: one sheet, eight by four */
+[data-tool]>span:before,[data-buy]:before,#tray button:before,#stats span:before,#ready:before,#hand button:before,#rally:before,#press:before,.act:before,#bow-btn:before,#fp-out:before,#fp-head:before,.tick:before{
+  content:'';flex:none;display:block;width:var(--s,34px);height:var(--s,34px);margin:0 auto;background:url(./assets/ui/icons.webp) calc(var(--x,0)*100%/7) calc(var(--y,0)*100%/3)/800% 400%;filter:drop-shadow(0 2px 2px #0009)}
+[data-buy=arrows],#stats span:nth-child(2){--x:0;--y:0}
+[data-tool=stakes],[data-buy=stakes]{--x:1;--y:0}
+/* at Crécy the men dig pits: a dark hole with the turf thrown up round it */
+.pits [data-tool=stakes]>span:before,.pits [data-buy=stakes]:before{height:calc(var(--s)*.6);margin:calc(var(--s)*.2) auto;border-radius:50%;background:radial-gradient(ellipse at 50% 62%,#0a0604 0 34%,#2c1a0e 46%,#7a4f2a 56%,#a87a43 63%,#6d7a35 70%,#4b5a26 100%)}
+[data-tool=archers],[data-buy=archers]{--x:2;--y:0}
+[data-tool=menAtArms]{--x:3;--y:0}
+[data-tool=cart]{--x:4;--y:0}
+[data-buy=refill]{--x:5;--y:0}
+#stats span:nth-child(1),[data-act=early]{--x:6;--y:0}
+#bow-btn{--x:7;--y:0}
+#ready{--x:0;--y:1}
+[data-order=hold],[data-act=hold],[data-act=recall]{--x:1;--y:1}
+[data-order=atWill],[data-act=loose]{--x:2;--y:1}
+[data-order=rapid],[data-act=rapid]{--x:3;--y:1}
+#volley,[data-act^=volley]{--x:4;--y:1}
+#charge,[data-act=charge]{--x:5;--y:1}
+#head,#fp-head,[data-act=broadhead]{--x:6;--y:1}
+#head[data-head=bodkin],#fp-head[data-head=bodkin],[data-act=bodkin]{--x:7;--y:1}
+.i-horse{--x:0;--y:2}.i-helm,#stats span:nth-child(4){--x:1;--y:2}.i-bow{--x:2;--y:2}.i-shield{--x:3;--y:2}.i-knife{--x:4;--y:2}.i-torch,[data-act=guns]{--x:5;--y:2}
+#rally{--x:6;--y:2}#press{--x:7;--y:2}
+#stats span:nth-child(3){--x:0;--y:3}
+#fp-out{--x:4;--y:3}
+
+/* ---------------------------------------------------------------- enamel: buttons */
+#deploy button,#council .shop button,#council #upgrades button,#council #ask button,#tray button,.act,#hand button,#lanes button,#rally,#press,#fp-bar button,#road-out,.levels button,.spoils .level-btn,#battles .level-btn,.hall-body>.level-btn,.flank{
+  background:none;border:0 solid transparent;border-image:var(--blue)/19px;text-shadow:0 1px 3px #04081c;color:#fdeccd}
+#deploy button.on,#deploy .go,#tray button.on,.act.hot,#hand button.on,.levels button.on,.flank,#host.aiming #lanes button:not(:disabled){border-image:var(--red)/19px;background:none;text-shadow:0 1px 3px #2a0505}
+#deploy button.on,#tray button.on,#hand button.on,#deploy .go:enabled{filter:drop-shadow(0 0 7px #ffb84daa)}
+#deploy .go:disabled{border-image:var(--blue)/19px;background:none}
+button:active{transform:translateY(2px) scale(.985)}
+.primary{border:0 solid transparent;outline:0;box-shadow:none;background:none;border-image:url(./assets/title/red.webp) 56 130 fill/27px 62px;clip-path:polygon(17px 0,calc(100% - 17px) 0,100% 16px,100% calc(100% - 16px),calc(100% - 17px) 100%,17px 100%,0 calc(100% - 16px),0 16px);
+  min-height:62px;font:400 25px/1.1 Fell,Georgia,serif;letter-spacing:.005em;color:#ffeed2;text-shadow:0 2px 3px #2a0505;padding:8px 40px}
+.primary:before,.primary:after{display:none}
+.plain{letter-spacing:.01em;font-size:18px}
+
+/* ---------------------------------------------------------------- the top of the field */
+#top{left:8px;right:8px;gap:0;align-items:stretch;padding:0 5px;border:0 solid transparent;border-image:var(--blue)/20px;height:58px;filter:drop-shadow(0 4px 9px #0009)}
+#top button{background:none;border:0;border-radius:0;width:46px;height:auto;flex-basis:46px;font-size:21px;color:#ffe2a6}
+#top button svg{stroke-width:2.6}
+#wave{padding:6px 4px 0;position:relative;border:solid #d9a648;border-width:0 1px;margin:4px 0;padding-top:3px;box-shadow:-1px 0 #0006,1px 0 #0006}
+#wave b{font-size:22px;line-height:1.1;color:#fff0d0}
+#wave span{font-size:14.5px;line-height:1.1;color:#f0cf93;display:block}
+#wave-bar{position:absolute;left:12%;right:12%;bottom:-9px;width:auto;height:9px;margin:0;border:1.5px solid #e2b353;border-radius:5px;background:#0a1026;overflow:hidden;box-shadow:0 1px 4px #000a}
+#wave-bar i{background:linear-gradient(#8fb4ff,#3e6fdc 45%,#2348a6)}
+#stats{top:calc(var(--top) + 64px);gap:6px}
+#stats span{gap:5px;padding:2px 9px 2px 3px;border-radius:15px;background:linear-gradient(#1a130ee0,#0d0a08d0);box-shadow:inset 0 0 0 1px #c9974a88,0 2px 5px #0007;--s:25px}
+#stats span:before{margin:0}
+#stats svg{display:none}
+#stats b{font-size:17px;color:#fff0d0}
+#stats.low span:nth-child(2){animation:low 1s ease-in-out infinite alternate}
+@keyframes low{to{box-shadow:inset 0 0 0 2px #ff8a5c,0 0 12px #ff8a5c99}}
+#breath{border:0;border-radius:15px;background:linear-gradient(#1a130ee0,#0d0a08d0);box-shadow:inset 0 0 0 1px #c9974a88,0 2px 5px #0007}
+
+/* words on the field: slips of vellum */
+#toast,#fp-hint,#caption,#who{color:var(--ink);text-shadow:none;border:0;background:url(./assets/ui/skin.webp) 50% 50%/220px;box-shadow:inset 0 0 0 1px #8a6231,inset 0 0 0 3px #f1dcb6,inset 0 0 0 4px #b98a43,inset 0 0 22px #9a6b3355,0 5px 16px #0009;padding:9px 16px}
+#toast{top:calc(var(--top) + 100px);font-size:17.5px;animation:slip .3s var(--ease)}
+@keyframes slip{from{opacity:0;transform:translate(-50%,-9px)}}
+#who{font-size:16px;padding:7px 15px}
+#caption{font-weight:400}
+#deploy-hint{font-size:16.5px;color:#fbe8c6}
+
+/* the name of a wave: gold letters between two sprays of holly */
+#banner{padding:20px 14px 24px;background:radial-gradient(ellipse 62% 60% at 50% 50%,#0c0812d9,#0c081290 55%,#0c081200)}
+#banner:before,#banner:after{content:'';display:block;width:min(56%,250px);height:1px;margin:0 auto 10px;background:linear-gradient(90deg,#f5d08d00,#f5d08d,#f5d08d00)}
+#banner:after{width:118px;height:62px;margin:2px auto -26px;background:url(./assets/ui/sprig.webp) 50% 50%/118px;filter:drop-shadow(0 3px 5px #000)}
+#banner small{font:italic 20px/1.2 Fell;letter-spacing:.02em;text-transform:none}
+#banner b{font-size:clamp(33px,10vw,62px);line-height:1.08;margin:2px 0 4px}
+#banner p{font-size:19px}
+
+/* ---------------------------------------------------------------- orders */
+.act{min-height:70px;max-width:190px;padding:9px 11px 8px;text-align:left;position:relative;--s:26px}
+.act:before{position:absolute;left:9px;top:8px}
+.act b{padding-left:27px;min-height:24px;display:flex!important;align-items:center}
+.act b{font-size:17px;line-height:1;color:#fff0d0}.act small{font-size:13.5px;color:#ecd2a6}
+.act.hot{animation:act .28s ease,hot 1.1s .3s ease-in-out infinite alternate}
+@keyframes hot{to{filter:drop-shadow(0 0 9px #ffb84d)}}
+#orders-btn,#bow-btn{border:0;background:radial-gradient(circle at 50% 30%,#2b4aa8,#0d1c55 70%);box-shadow:inset 0 0 0 2px #f0c869,inset 0 0 0 4px #7a5118,inset 0 0 0 5px #0a0f2a,0 4px 14px #000b;color:#ffe9bd}
+#orders-btn[aria-expanded=true]{background:radial-gradient(circle at 50% 30%,#a32a2e,#5a0f14 70%)}
+#bow-btn{background:radial-gradient(circle at 50% 30%,#b23434,#5a0f14 72%);--s:60px;flex-basis:84px;width:84px;height:84px}
+#bow-btn:before,#bow-btn:after{grid-area:1/1;margin:0;filter:brightness(1.45) drop-shadow(0 2px 2px #2a0505)}
+#bow-btn:before{transform:translate(5px,-3px) rotate(-45deg)}
+#bow-btn:after{content:'';width:50px;height:50px;background:url(./assets/ui/icons.webp) calc(200%/7) calc(100%/3)/800% 400%;transform:translate(-2px,1px)}
+#bow-btn svg{display:none}
+#bow-btn span{font-size:14px;line-height:1.1;color:var(--ink);text-shadow:none;border:0;padding:3px 9px;background:url(./assets/ui/skin.webp) 50%/200px;box-shadow:inset 0 0 0 1px #8a6231,0 2px 5px #0009;bottom:-7px}
+#bow-btn.call span{font-size:15px}
+#tray{bottom:calc(var(--bottom) + 96px)}
+#tray button{min-height:72px;font-size:16px;line-height:1.1;padding:6px 4px 8px;--s:36px}
+#fp-bar button{display:flex;align-items:center;gap:7px;min-height:50px;font-size:16.5px;min-width:0;padding:0 13px 0 9px;white-space:nowrap;--s:28px}
+#fp-bar button:before{margin:0}
+#fp-quiver{font-size:15.5px;text-align:center;white-space:normal;line-height:1.1;padding:0 6px;min-width:0}
+#fp-tag b{font-size:18px}#fp-tag.leader b{font-size:20px}
+#fp-hit{font-weight:400;font-size:clamp(21px,6vw,30px)}
+#floats span{font-weight:400;font-size:19px;text-shadow:0 1px 3px #000,0 0 8px #000}
+.flank{padding:9px 12px}
+
+/* ---------------------------------------------------------------- setting out the army */
+#deploy .row{gap:6px}
+#deploy button{font-size:16px;line-height:1.08;min-height:50px}
+#deploy .tools button{min-height:88px;font-size:15px;padding:6px 3px 8px;position:relative;--s:42px}
+#deploy .tools span{font-size:0;margin:0 0 3px}
+#deploy .tools button[data-left]:after{content:attr(data-left);position:absolute;right:5px;top:4px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;font:17px/23px Fell;text-align:center;color:#3a1c06;text-shadow:none;background:linear-gradient(#ffe6a4,#d49a3a);box-shadow:0 1px 4px #000a,inset 0 0 0 1px #8a5a1a}
+#deploy .tools button[data-left="0"]:not(.on){filter:saturate(.45) brightness(.72)}
+#deploy .go{display:flex;align-items:center;justify-content:center;gap:8px;font-size:21px;--s:34px}
+#deploy .go:before{margin:0}
+
+/* the council: a sheet of vellum on the table */
+#council{background:none;border:18px solid transparent;border-image:var(--vellum)/84px;max-width:480px;padding:7px 7px 3px;color:var(--ink);text-shadow:none;filter:drop-shadow(0 -4px 18px #000b);animation:unroll .42s var(--ease);scrollbar-width:none;bottom:calc(var(--bottom) + 56px);max-height:64vh}
+@keyframes unroll{from{opacity:0;transform:translateY(34px)}}
+#council .overline{font:400 clamp(20px,5.9vw,25px)/1.1 Fell;letter-spacing:0;text-transform:none;color:var(--rubric);justify-content:center;text-align:center;padding:0 24px}
+#council-text{font-size:16px;line-height:1.22;margin:6px 2px 8px}
+#council-text .sum{color:var(--ink2)}
+#council-text .warn{color:#a02418}
+#council-text .lore,#council-text .after{color:#5b3d24;border-color:#b98a43;font-size:14.5px;line-height:1.2;margin-top:5px}
+#council .row{gap:5px}
+#council .shop button{font-size:16px;line-height:1.05;padding:6px 3px 7px;--s:36px}
+#council .shop [data-buy=refill] small{display:none}
+#council button small{font-size:13px;color:#ecd2a6}
+#council button em{font:18px/1.1 Fell;color:#ffd98a}
+#council button em:after,.coin:after{content:'';display:inline-block;width:17px;height:17px;margin-left:3px;vertical-align:-3px;font-size:0;background:url(./assets/ui/icons.webp) calc(600%/7) 0/800% 400%}
+#council button em:empty:after{display:none}
+#council #upgrades{margin-top:5px}
+#council #upgrades button{font-size:17px;padding:7px 9px 7px;min-height:0}
+#council #upgrades button:last-child:nth-child(even){grid-column:1/-1}
+#council #upgrades em{display:inline-block;margin-left:4px}
+#upgrades .hint{color:var(--ink2);font-size:14.5px;line-height:1.15}
+#council button:disabled{opacity:1;filter:saturate(.35) brightness(.78)}
+body[data-screen=council] #deploy{background:linear-gradient(0deg,#0c0812f5 60%,#0c081200)}
+#council.asking{bottom:0;max-height:76vh;padding:13px 10px calc(12px + env(safe-area-inset-bottom))}
+#council.asking .overline{font-size:29px}
+#council.asking #council-text{font-size:18.5px}
+#council #ask button{border-image:var(--red)/19px;background:none;padding:13px 13px;min-height:118px;text-align:center;align-items:center}
+#council #ask b{font-size:19px;color:#fff0d0}#council #ask small{font-size:15.5px;color:#f1dbb3}
+#council.solemn{filter:drop-shadow(0 -4px 18px #000b) saturate(.5)}
+#council.solemn #ask button{border-image:var(--blue)/19px;background:none}#council.solemn #ask b{color:#fff0d0}
+.lit{border-radius:9px}#orders-btn.lit,#bow-btn.lit{border-radius:50%}
+
+/* ---------------------------------------------------------------- cards: pause, how to play, victory and defeat */
+#card{background:radial-gradient(ellipse at 50% 45%,#0c08127a,#0c0812d9)}
+.panel{background:none;border:0 solid transparent;box-shadow:none;border-image:var(--vellum)/88px;color:var(--ink);text-shadow:none;padding:34px 32px 30px;filter:drop-shadow(0 14px 30px #000c)}
+#card .panel{width:min(97%,480px);max-height:98%;display:flex;flex-direction:column;overflow:hidden;animation:open .42s var(--ease)}
+@keyframes open{from{opacity:0;transform:translateY(22px) scale(.97)}}
+.panel .overline{font:400 18px/1.2 Fell;letter-spacing:.01em;text-transform:none;color:var(--rubric);padding:0;gap:12px;flex:none}
+.panel .overline:before,.panel .overline:after{content:'';width:46px;height:1px;background:linear-gradient(90deg,#b98a4300,#b98a43)}
+.panel .overline:after{transform:scaleX(-1)}
+.panel .overline:empty{display:none}
+#card h2,.levels h2{font:400 31px/1.08 Fell;color:var(--ink);margin:3px auto 8px;flex:none;padding:0 22px}
+#card-text{flex:0 1 auto;min-height:0;overflow:auto;margin:0 0 10px;padding-top:7px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#b98a43 transparent;font-size:18px;line-height:1.32;
+  -webkit-mask:linear-gradient(#0000,#000 7px calc(100% - 18px),#0000);mask:linear-gradient(#0000,#000 7px calc(100% - 18px),#0000);padding-bottom:16px}
+#card-text b,#card-text h3{color:var(--rubric);font-weight:400}
+#card .buttons{position:static;margin:0;padding:0;background:none;flex:none}
+#card .buttons .plain{color:var(--rubric);text-shadow:none;margin-top:2px;min-height:42px;font-size:19px}
+.panel .plain:hover:enabled{color:#a02418}
+.fact-note{color:var(--ink);padding:12px 0 0;border-top:1px solid #b98a4388}.fact-note small,#card-text .fact-note small{color:var(--ink2)}
+.beside{border-top:1px solid #b98a4388;padding-top:10px;font-size:16px}.beside h3{font:400 18px Fell;letter-spacing:0}
+#card .co b{color:var(--ink);font-size:17px;font-weight:400}#card .co small{color:var(--ink2)}#card .co em{color:var(--rubric);font-size:17px}#card .co small.rose{color:#9a6410}
+#card .co i{background:linear-gradient(90deg,#9a6a2c 0 calc(var(--n)*100%),#a02c35 0 calc(var(--was,0)*100%),#0000001f 0)}
+.score{color:var(--rubric)}.score b,#card-text .score b{font:400 74px/1 Fell;color:var(--ink)}
+/* how a battle ended: a painting at the head of the page */
+#card[data-end] .panel:before{content:'';flex:none;display:block;height:min(29vh,250px);margin:2px -2px 12px;background:50% 38%/cover no-repeat;box-shadow:0 0 0 2px #7a5118,0 0 0 4px #e9bf62,0 0 0 5px #7a5118,0 5px 14px #4a2c1288;animation:develop 1.3s .1s ease-out both}
+#card[data-end] .panel{padding-top:44px}
+#card[data-end=victory] .panel:before{background-image:url(./assets/ui/victory.webp)}
+#card[data-end=defeat] .panel:before{background-image:url(./assets/ui/defeat.webp);background-position:50% 45%}
+#card[data-end=french-victory] .panel:before{background-image:url(./assets/ui/card-french.webp)}
+#card[data-end=french-defeat] .panel:before{background-image:url(./assets/loading/at-the-stakes.jpg)}
+@keyframes develop{from{filter:brightness(2.4) saturate(0) sepia(.6);opacity:.2}}
+#card[data-end] h2{font-size:34px}
+#card[data-end=victory]{background:radial-gradient(ellipse at 50% 20%,#8a5a1e66,#0c0812e0 70%)}
+#card[data-end=defeat]{background:radial-gradient(ellipse at 50% 20%,#26334a88,#07060ce8 70%)}
+.spoils{border-color:#b98a4388}.spoils.lost{border-color:#b98a4388}
+.won-medal{font:400 20px/1.2 Fell;color:var(--ink)}
+.won-medal .medal{width:112px;height:112px;filter:drop-shadow(0 6px 8px #3a200a99)}
+#card-text .won-challenge{display:flex;align-items:center;justify-content:center;gap:5px}
+.won-pages,.won-pages:hover:enabled{background:none;border:0 solid transparent;border-image:var(--blue)/19px;color:#fdeccd;text-shadow:0 1px 3px #04081c;font-size:18px;padding:13px 16px}
+.panel .next{background:#fff3;border-color:#b98a4377}.next small,.panel .next small{color:var(--rubric)}
+
+/* ---------------------------------------------------------------- the king's tent: battles, honours, the choice of level */
+#battles,#hall{background:linear-gradient(#0d0807a6,#0d0807d9),url(./assets/ui/tent.webp) 14% 50%/cover #120b08;animation:in .35s ease-out}
+.battle-list h2,#hall header h2{font:400 38px/1.1 Fell;color:#fff0d0}
+.battle-list{gap:15px}
+/* the way back is at the top, as it is in the hall */
+.battle-list>.plain:last-child{position:absolute;left:4px;top:calc(var(--top) + 14px);margin:0;font-size:19px;color:var(--gold)}
+.battle-list>*{animation:deal .5s var(--ease) both}
+.battle-list>:nth-child(2){animation-delay:.05s}.battle-list>:nth-child(3){animation-delay:.1s}.battle-list>:nth-child(4){animation-delay:.14s}.battle-list>:nth-child(5){animation-delay:.19s}.battle-list>:nth-child(n+6){animation-delay:.24s}
+@keyframes deal{from{opacity:0;transform:translateY(26px)}}
+.battle-card,.battle-card.daily{position:relative;overflow:hidden;border:0;padding:130px 17px 15px;background:#120c0a;box-shadow:0 0 0 1px #6b4615,0 0 0 3px #e9bf62,0 0 0 4px #6b4615,0 10px 24px #000b;text-shadow:0 1px 3px #000,0 0 10px #000}
+.battle-card:before{content:'';position:absolute;inset:0 0 auto;height:190px;background:50% 40%/cover;transition:transform .5s var(--ease)}
+.battle-card:after{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#120c0a 0,#120c0af2 calc(100% - 178px),#120c0a00 calc(100% - 70px))}
+.battle-card>*{position:relative;z-index:1}
+.battle-card:active:before{transform:scale(1.04)}
+.battle-card[data-mode=crecy]:before{background-image:url(./assets/ui/card-crecy.webp)}
+.battle-card[data-mode=french]:before{background-image:url(./assets/ui/card-french.webp)}
+.battle-card[data-mode=endless-agincourt]:before{background-image:url(./assets/ui/card-endless.webp)}
+.battle-card[data-mode=endless-crecy]:before{background-image:url(./assets/ui/card-endless-crecy.webp)}
+.battle-card[data-mode=play]:before{background-image:url(./assets/ui/card-stakes.webp)}
+.battle-card[data-mode=daily]:before{background-image:url(./assets/ui/card-day.webp)}
+.battle-card b{font-size:31px;line-height:1.05;color:#fff0d0}
+.battle-card i{font-size:18px}.battle-card span{font-size:17px}
+.battle-card .when,.battle-card .note{font-size:15.5px;color:#f0cf93}
+.battle-card.daily:after{background:linear-gradient(0deg,#3d0b10 0,#3d0b10ee calc(100% - 172px),#3d0b1000 calc(100% - 70px))}
+.battle-card .week i{font-size:16px;width:30px;height:30px;background:#0005}
+.battle-card .week .won{color:#fff0d0;border:0;background:url(./assets/ui/seal.webp) 50%/108%}
+#battles .level-btn,.hall-body>.level-btn,.spoils .level-btn{font-size:20px;min-height:54px;margin:0}
+.hall-body>.level-btn{display:block;width:min(100%,300px);margin:6px auto 0}
+.levels{width:min(96%,450px);border-width:20px;padding:14px 12px 10px}
+.levels button{gap:12px;padding:9px 14px;margin-bottom:7px;--s:54px}
+.levels button b{font-size:21px;line-height:1.1}.levels button small{color:#f0dcb6;font-size:16px}
+.levels .medal{width:56px;height:56px}
+.levels .hint{color:var(--ink2)}
+
+/* struck medals: a column for each battle, a row for each metal */
+.medal,.medal.m-1,.medal.m0,.medal.m1,.medal.m2,.medal.m3{background:url(./assets/ui/medals.webp) calc(var(--n)*100%/8) calc(var(--m)*100%/4)/900% 500%;box-shadow:none;border-radius:50%;filter:drop-shadow(0 4px 5px #000a);position:relative}
+.medal.big{width:92px;height:92px}
+.medal.tiny{width:34px;height:34px}
+.medal.m2:after,.medal.m3:after{content:'';position:absolute;inset:3%;border-radius:50%;background:linear-gradient(115deg,#fff0 42%,#fff9 50%,#fff0 58%) 160% 0/260% 100% no-repeat;animation:glint 6s calc(var(--n)*.35s) ease-in-out infinite}
+@keyframes glint{0%,72%{background-position:160% 0}90%,100%{background-position:-60% 0}}
+.medals{padding:22px 10px 20px;gap:20px 4px;border:0 solid transparent;border-image:var(--blue)/22px}
+.medals b{font-size:18px;color:#fff0d0}.medals small{font-size:15px;color:#f0cf93}
+.medals .unwon .medal{filter:brightness(1.5) contrast(.9)}
+.medals .unwon b{color:#d3cbd6}.medals .unwon small{color:#b9b3c8}
+.hall-body .next{background:url(./assets/ui/skin.webp) 50%/220px;border:0;color:var(--ink);text-shadow:none;font-size:20px;box-shadow:inset 0 0 0 1px #8a6231,inset 0 0 0 3px #f1dcb6,inset 0 0 0 4px #b98a43,0 5px 14px #0008}
+.key{font-size:17px;max-width:330px}
+#hall header{background:linear-gradient(#0a0605d9,#0a060566);border-color:#d9a648}
+#hall .out{font-size:19px}
+#hall nav button{font-size:20px;min-height:58px}#hall nav small{font-size:15.5px}
+#hall nav button[aria-current=true]{color:#fff0d0;border-color:#e9bf62;background:linear-gradient(0deg,#e9bf6233,#e9bf6200)}
+.hall-body h3{font:400 26px/1.1 Fell;color:#ffe2a6}
+.hall-body>*{animation:deal .4s var(--ease) both}
+
+/* challenges: sealed when they are done */
+.challenge{border:0;padding:12px 14px;background:linear-gradient(#1b130fe0,#120c0ae0);box-shadow:inset 0 0 0 1px #c9974a55;align-items:center}
+.challenge b{font-size:20px;line-height:1.1;color:#fff0d0}.challenge p{font-size:16.5px}
+.tick{width:48px;height:48px;border:0;margin:0;--s:48px;--x:1;--y:3}
+.tick:before{grid-area:1/1;filter:grayscale(1) brightness(.42)}
+.tick svg{grid-area:1/1;z-index:1;width:24px;height:24px;color:#ffe9bd;filter:drop-shadow(0 1px 1px #4a0508)}
+.done .tick{background:none}.done .tick:before{filter:drop-shadow(0 3px 4px #0009)}
+.challenge.done{background:url(./assets/ui/skin.webp) 50%/220px;box-shadow:inset 0 0 0 1px #8a6231,inset 0 0 0 3px #f1dcb6,inset 0 0 0 4px #b98a43;text-shadow:none}
+.challenge.done b{color:var(--rubric)}.challenge.done p{color:var(--ink)}
+
+/* the chronicle: painted chapter heads over leaves of vellum */
+.chapter{margin-bottom:26px;box-shadow:0 0 0 1px #6b4615,0 0 0 3px #e9bf62,0 0 0 4px #6b4615,0 10px 24px #000b;background:url(./assets/ui/skin.webp) 50%/220px}
+.chapter>.hint{color:var(--ink2);text-shadow:none;margin:0;padding:10px 14px 4px}
+.chapter-head{height:132px;border:0;border-bottom:2px solid #c9974a;padding:10px 15px}
+.chapter-head h3{font:400 31px/1 Fell;color:#fff0d0;text-shadow:0 2px 5px #000}.chapter-head small{font-size:18px}
+.page,.page.shut{background:none;color:var(--ink);text-shadow:none;padding:12px 15px;border-color:#b98a4355;min-height:50px}
+.page:last-child{border:0}
+.page b,.page.shut b{font-size:20px;line-height:1.1;color:var(--ink)}
+.page:not(.shut) b:before{content:'';display:inline-block;width:22px;height:22px;margin:0 8px -4px 0;background:url(./assets/ui/icons.webp) calc(200%/7) 100%/800% 400%}
+.page.shut b{color:#8a6d4c}.page.shut small{color:#8a6d4c;font-size:16px}
+.page:hover:enabled{color:var(--ink)}
+.leaf{width:min(97%,470px);background:none;border:20px solid transparent;border-image:var(--vellum)/88px;box-shadow:none;filter:drop-shadow(0 14px 30px #000c);padding:26px 16px 10px;max-height:94%;animation:open .38s var(--ease)}
+.leaf .over-name{font-size:18px}.leaf h2{font:400 33px/1.08 Fell;margin:3px 0 14px}
+.leaf .words{font-size:20px}
+.leaf .words:first-letter{font:400 54px/50px Fell;padding:4px 11px 7px;margin:5px 10px 0 0;color:#ffdc8a;background:radial-gradient(circle at 25% 80%,#c98f2f55 0 9%,#0000 10%),radial-gradient(circle at 80% 22%,#c98f2f55 0 8%,#0000 9%),linear-gradient(135deg,#8f1c22,#5a0e13);border:3px solid #d9a648;text-shadow:0 1px 0 #6b3a08,0 2px 4px #0008}
+.leaf footer{border-color:#b98a4388}
+.leaf footer button:first-child,.leaf footer button:last-child{font-size:38px}
+
+/* the tutor speaks from the same vellum */
+#tutor{background:url(./assets/ui/skin.webp) 50%/220px;top:calc(var(--top) + 98px)}
+body[data-screen=council] #tutor,body[data-screen=deploy] #tutor{top:calc(var(--top) + 98px)}
+body.tutoring:not([data-screen=council]) #toast,body.tutoring #breath{top:calc(var(--top) + 216px)}
+
+/* ---------------------------------------------------------------- the French side */
+#host-hint{font-size:16.5px}
+#hand button{padding:7px 3px 8px;min-height:94px;--s:42px}
+#hand button svg{display:none}
+#hand b,#hand.many b{font:clamp(12.5px,3.5vw,15px)/1.05 Fell;letter-spacing:-.01em}
+#hand.many button{--s:34px}
+#hand small,#hand.many small{color:#ecd2a6;font-size:13px}
+#rally,#press{display:flex;align-items:center;gap:7px;font-size:17px;padding:4px 14px 4px 8px;border-image:var(--red)/19px;--s:32px}
+#rally:before,#press:before{margin:0}
+#lanes button{padding:8px 12px 11px}
+#lanes b{font-size:18px;line-height:1.1}
+#lanes button:disabled{opacity:.92;filter:saturate(.6) brightness(.8)}
+
+/* ---------------------------------------------------------------- from one screen to the next */
+/* it lies over the field while it fades */
+#load{z-index:12}
+#load h1{font-family:Cinzel,Georgia,serif;font-weight:600}
+#load.painted .seal{display:none}
+#load-art.on{animation:pan 16s ease-out both}
+@keyframes pan{from{transform:scale(1.12)}}
+#fact{padding:20px 22px 18px;color:var(--ink);text-shadow:none;border:0 solid transparent;border-image:var(--vellum)/70px;filter:drop-shadow(0 8px 20px #000a)}
+#fact .overline{font:400 18px/1.2 Fell;letter-spacing:.01em;text-transform:none;color:var(--rubric);padding:0}
+#fact blockquote{color:var(--ink);font-size:18px;line-height:1.3;padding:0 14px}#fact cite{color:var(--ink2);font-size:14.5px;letter-spacing:0;display:block;padding:0 24px}
+/* what is put away fades, where the browser knows how; elsewhere it goes at once */
+@supports (transition-behavior:allow-discrete){
+  #load:has(#load-art.on),#card{transition:opacity .45s ease,display .45s allow-discrete}
+  #card{transition-duration:.2s}
+  #load[hidden],#card[hidden]{opacity:0;pointer-events:none}#card[hidden] *,#load[hidden] *{pointer-events:none!important}
+}
+#game:after{content:'';position:absolute;inset:0;z-index:20;background:#0a0709;opacity:0;pointer-events:none;transition:opacity .28s ease}
+body.leaving #game:after{opacity:1;pointer-events:auto}
+
+/* ---------------------------------------------------------------- wide and low screens */
+@media (min-aspect-ratio:1/1){
+  #top{left:50%;right:auto;width:min(480px,60vw);transform:translateX(-50%)}
+  .battle-list{width:min(94%,980px);display:grid;grid-template-columns:1fr 1fr}
+  .battle-list>h2,.battle-list>.level-btn,.battle-list>.plain{grid-column:1/-1}
+  .medals{padding:22px}
+}
+@media (max-height:480px){
+  #card .panel{width:min(96%,720px);padding:22px 34px 18px}#card-text{font-size:16px}
+  #card h2{font-size:25px}#card[data-end] .panel{padding:24px 34px 18px min(38%,270px)}
+  #card[data-end] .panel:before{position:absolute;left:28px;top:28px;bottom:28px;width:calc(min(38%,270px) - 44px);height:auto;margin:0}
+  .primary{min-height:50px;font-size:21px}#card .buttons{flex-direction:row}
+  #top{height:50px}#stats{top:calc(var(--top) + 54px)}
+  #council{max-width:800px;max-height:calc(100vh - 100px);padding:2px 12px}#council .shop button{--s:28px}#council.asking{max-height:84vh}
+  #deploy .tools button{min-height:58px;--s:26px}#tray button{min-height:52px;--s:24px}
+  #hand button{min-height:60px;--s:26px}#toast,#tutor,body[data-screen=council] #tutor,body[data-screen=deploy] #tutor{top:calc(var(--top) + 86px)}
+}
+@media (max-height:700px) and (max-aspect-ratio:1/1){#council{max-height:calc(100vh - 185px)}}
+@media (max-width:380px){#fp-bar button{font-size:15px;padding:0 10px 0 7px;gap:4px;--s:24px}#fp-quiver{font-size:14px}}
+@media (max-width:350px){
+  #council .shop button{font-size:14.5px}#deploy .tools button{font-size:13.5px}#deploy button{font-size:15px}#stats span{padding-right:6px}#stats b{font-size:15.5px}.medal.big{width:78px;height:78px}
+}
