@@ -125,6 +125,7 @@ export function kitMaterial(map, clock) {
     s.uniforms.wind = clock;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 sway; uniform float wind; varying float dyed;')
       .replace('#include <color_vertex>', 'vColor=color;\n#ifdef USE_INSTANCING_COLOR\nvColor.xyz*=mix(vec3(1.),instanceColor.xyz,sway.y);\n#endif\ndyed=sway.y;')
+      .replace('#include <fog_vertex>', '#ifdef USE_FOG\nvFogDepth=length(mvPosition.xyz);\n#endif')      // the same haze as the land they stand on
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec3 root=vec3(modelMatrix[3]);
         #ifdef USE_INSTANCING

@@ -216,13 +216,20 @@ function planting(scene, b, look, r, land, sheet, mat, ground) {
     for (let i = 0; i < 110; i++) tree(r(-150, 150), -depth - r(24, 84), r(8, 14), 'far');
   } else if (name === 'siege') {
     // Orchard trees the townsmen did not reach, drowned willows in the flood, and scrub along both shores.
-    for (let i = 0; i < 26; i++) { const z = r(-120, 40), x = -edge(z) - r(16, 95); tree(x, z, r(5, 9), i % 3 ? 'bare' : 'ash'); }
+    for (let i = 0; i < 15; i++) { const z = r(-120, 40), x = -edge(z) - r(5, 21); tree(x, z, r(4, 7), 'bare'); }
     for (let i = 0; i < 40; i++) { const z = r(48, 126), x = side(i) * r(62, 128); tree(x, z, r(6, 12), KIND[floor(r(0, 3))]); }
     brush(120, -depth + 14, 44, 1, 7);
     for (let i = 0; i < 60; i++) { const x = r(-120, 120), z = r(112, 129); tree(x, z, r(6, 11), i % 3 ? 'oak' : 'elm'); }
   }
-  // Woods on the hills beyond.
-  for (let i = 0; i < 170; i++) { const a = r(0, 2 * PI), d = r(190, 520), x = cos(a) * d, z = -80 + sin(a) * d; if (abs(x) < land.W && z > land.z0 && z < land.z1) continue; if (y(x, z) > 1.5) for (let k = 0; k < 2; k++) tree(x + r(-14, 14), z + r(-14, 14), r(9, 16), 'far'); }
+  // Woods on the hills beyond, in clumps, with a few trees strung out along the hedges.
+  for (let i = 0; i < 74; i++) {
+    const a = r(0, 2 * PI), d = r(190, 520), x = cos(a) * d, z = -80 + sin(a) * d, lone = i % 5 === 0, turn = r(0, PI);
+    if (abs(x) < land.W + 20 && z > land.z0 - 20 && z < land.z1 + 20 || y(x, z) < 1.5) continue;
+    for (let k = lone ? 3 : 9; k > 0; k--) {
+      const u = r(-1, 1) * (lone ? 26 : 20), v = r(-1, 1) * (lone ? 2 : 9), px = x + cos(turn) * u - sin(turn) * v, pz = z + sin(turn) * u + cos(turn) * v;
+      if (y(px, pz) > 1) tree(px, pz, r(8, 15), 'far');
+    }
+  }
   makeTrees(scene, mat, r, look.season, trees);
 
   const add = (kind, x, z, need, s) => { const h = y(x, z); if (h > -.25) tufts.push({ x, y: h, z, kind, need, s }); };
