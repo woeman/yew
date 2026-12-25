@@ -334,7 +334,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
     mesh,clips,max,
     // Place man i. yaw 0 faces +z. lying tips him over for the dead.
     place(i,x,y,z,yaw,size=1,lying=0) {
-      q.setFromAxisAngle(up,yaw);
+      q.setFromAxisAngle(up,yaw+Math.PI); // the shared skeleton looks towards -z
       if(lying){lie.setFromAxisAngle(side,-Math.PI/2*lying);q.multiply(lie);}
       m.compose(p.set(x,y,z),q,s.setScalar(size));
       mesh.setMatrixAt(i,m);
