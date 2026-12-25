@@ -132,7 +132,7 @@ export function frenchSide(b, ui) {
          <p><b>To win</b>, break two of the three parts of the English line, or bring down the royal standard. The bars show how much of each part still stands.</p>
          <p><b>The mud</b> decides the day. Every man and horse who uses a track churns it deeper, and men in plate who wade through it arrive with no strength left. Use fresh ground, or send lighter men.</p>
          <p><b>The arrows</b> run out in the end. Great shields and crossbowmen draw them first, and raiders can burn the carts.</p>
-         <p>No division can wait for ever. Send your men before their time is up.</p>`, ['Go on', orderOfBattle]);
+         <p>No division can wait for ever. Send your men before their time is up.</p>`, ['Go on', () => ui.film(orderOfBattle)]);
     },
     hud() {
       const s = S.summary(b), coming = b.pending.reduce((n, p) => n + p.count, 0);
