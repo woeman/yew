@@ -11,7 +11,7 @@ ManAtArmsPaint.webp MountFar.bytes MountGear.webp MountRig.bytes Stake.bytes
 StakeFar.bytes StakeNormal.jpg StakePaint.webp StormBay.webp StormBayFace.webp StormBayN.webp
 StormBlaze.webp StormBlazeN.webp StormGrey.webp StormGreyFace.webp TownWall.jpg heraldry/albret-surcoat.jpg
 heraldry/france-shield.jpg heraldry/royal-shield.jpg sound/line.bin road/english.webp road/french.webp
-road/cog.webp road/seal-red.webp road/seal-blue.webp road/rose.webp
+road/cog.webp road/seal-red.webp road/seal-blue.webp road/rose.webp road/living.webp
 road/scenes/landing.webp road/scenes/guns.webp`.split(/\s+/);
 
 export function showTitle({ fresh, label, note }) {
