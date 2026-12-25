@@ -125,7 +125,10 @@ export function smallgun(seed = 1) {
     shot[i] = tanh(crack[i] * 2.2 * exp(-t * 48) + body[i] * 5 * exp(-t * 9) + 1.5 * exp(-t * 13) * sin(TAU * f * t * exp(-t * 2.2)));
   }
   lay(x, shot, .15, 1);
-  lay(x, low(shot, 900), .34, .22); lay(x, low(shot, 500), .58, .13);      // back from the far slope
+  const roll = low(hiss(1.6, seed + 3), 260);                               // the report rolling off down the valley
+  for (let i = 0; i < roll.length; i++) { const t = i / RATE; roll[i] *= 2.6 * min(1, t * 14) * exp(-t * 3.2); }
+  lay(x, roll, .2, 1);
+  lay(x, low(shot, 900), .34, .34); lay(x, low(shot, 500), .58, .22);      // back from the far slope
   for (let i = 0; i < RATE * .3; i++) x[x.length - 1 - i] *= i / (RATE * .3);
   return level(x, .92);
 }
