@@ -14,18 +14,19 @@ const ICONS = {
   knife: 'M5 20l4-4M8 13l3 3M10 14 19 4c1 4-2 9-7 12',
   torch: 'M10 12h4l-1 9h-2zM12 3c4 4 3 6 1 8h-2C8 9 10 7 12 3',
 };
-const called = kind => (Object.values(TROOPS).find(t => t.groups[0].type === kind)?.name || FRENCH[kind]?.name || 'men').toLowerCase();
+const nameOf = kind => (Object.values(TROOPS).find(t => t.groups[0].type === kind)?.name || FRENCH[kind]?.name || 'men').toLowerCase();
 const SIDE = { right: 'Left', centre: 'Centre', left: 'Right' };       // the sim's names are the English ones
 
 export function frenchSide(b, ui) {
   const $ = id => document.getElementById(id), { set } = ui;
-  let raid = false, shout = 0, say = null;
+  let raid = false, shout = 0, closed = 0;
+  const called = { at: -9 };
   let picked = null, drawn = '', warned = -1, clock = -1;
   F.command(b);
 
   const panel = document.createElement('nav');
   panel.id = 'host'; panel.hidden = true; panel.setAttribute('aria-label', 'Your division');
-  panel.innerHTML = `<div class="host-top"><span id="host-hint"></span><button id="press" hidden>Next division</button><button id="rally">Trumpets</button></div><div id="hand"></div><div id="lanes">${F.LANES.map(l =>
+  panel.innerHTML = `<div class="host-top"><span id="host-hint"></span><button id="press" hidden>Call them back</button><button id="rally">Trumpets</button></div><div id="hand"></div><div id="lanes">${F.LANES.map(l =>
     `<button data-lane="${l}"><b>${SIDE[l]}</b><small></small><i title="English still standing here"><u></u></i></button>`).join('')}</div>`;
   $('td').append(panel);
   const lanes = [...panel.querySelectorAll('[data-lane]')];
@@ -37,7 +38,7 @@ export function frenchSide(b, ui) {
   }
   function hint() {
     if (chosen()) return chosen().round ? 'Tap any track. They ride round the woods on their own.' : `${chosen().does}. Now choose a track.`;
-    if (F.canPress(b)) return 'All are on the field. Send the next division on their heels, and Henry gets no time to fill his ranks. Wait, and beaten men can rally.';
+    if (F.canCall(b)) return 'Few are still fighting. Call them back, and those who get away can come on again.';
     if (!b.f.hand.length) return b.wave < DIVISIONS.length - 1 ? 'Every man is on his way.' : 'Every man is on the field. This is the last of them.';
     if (F.timeLeft(b) <= 0) return 'Time is up. Send the men you still have, or they go in with the next division.';
     return `Choose a troop · ${Math.ceil(F.timeLeft(b))} s until ${b.wave < DIVISIONS.length - 1 ? 'the next division pushes forward' : 'the men still waiting ride away'}`;
@@ -72,7 +73,7 @@ export function frenchSide(b, ui) {
     });
     $('rally').disabled = !b.f.rally || b.phase !== 'battle' || !b.agents.some(a => S.isActive(a));
     $('rally').hidden = !b.f.rally;
-    $('press').hidden = !F.canPress(b);
+    $('press').hidden = !F.canCall(b);
   }
   lanes.forEach(btn => { btn.onclick = () => {
     const type = picked, lane = btn.dataset.lane;
@@ -82,14 +83,14 @@ export function frenchSide(b, ui) {
     refresh();
   }; });
   $('rally').onclick = () => {
-    const n = F.rally(b);
+    const lane = F.heard(b), n = F.rally(b);
     if (!n) return ui.toast('There is no one on the field to hear them.', 2, null);
-    ui.sound.cue(1); ui.buzz([30, 60, 30]); ui.toast(`The trumpets sound. ${n} men find fresh heart and catch their breath.`, 3, null);
+    ui.sound.cue(1); ui.buzz([30, 60, 30]); ui.toast(`The trumpets sound on the ${SIDE[lane].toLowerCase()} track. ${n} men find fresh heart and catch their breath.`, 3, null); refresh();
   };
 
   $('press').onclick = () => {
-    if (!F.canPress(b)) return;
-    begin(); say = { at: b.t + 3, text: 'They go in on the heels of the last: short of breath, but Henry has had no time to fill his ranks.' };
+    if (!F.callBack(b)) return;
+    called.at = b.t; ui.sound.cue(3); ui.toast('The survivors are called back.', 3, null); refresh();
   };
 
   // ------------------------------------------------ between divisions
@@ -109,7 +110,7 @@ export function frenchSide(b, ui) {
     ui.battle(); panel.hidden = false;
     ui.banner(`Division ${['I', 'II', 'III'][b.wave]}`, DIVISIONS[b.wave].name, '', 2.6); ui.sound.cue(1);
     if (!b.wave) ui.toast(b.data.hint, 5);
-    else if (b.f.mended > 0) ui.toast(`While you formed up, ${b.f.mended} fresh men filled Henry’s ranks.`, 5, null);
+    else if (b.f.mended > 0 || b.f.torn.length) ui.toast(`While you formed up, ${b.f.mended} ${b.f.mended === 1 ? 'man' : 'men'} filled gaps in Henry’s line.${b.f.torn.length ? ` The ${b.f.torn.map(i => SIDE[F.LANES[i]].toLowerCase()).join(' and the ')} is torn open, and he can hardly mend it.` : ''}`, 6, null);
     refresh();
   }
   // How close it came, so that a defeat says what to try.
@@ -117,7 +118,7 @@ export function frenchSide(b, ui) {
     const line = F.lineOf(b), open = F.LANES.map((l, i) => [line[i], SIDE[l].toLowerCase()]).filter(([m]) => m > F.GIVES).sort((p, q) => p[0] - q[0]);
     const broken = 3 - open.length, [left, side] = open[0], mended = b.f.broke.size > broken;
     const did = broken ? 'You broke one part of the line and needed two at once.' : mended ? 'A part of the line gave way, but Henry closed the gap between your divisions.' : 'No part of the line gave way.';
-    const next = mended ? 'Next time send the next division in on the heels of the last, before he can fill his ranks.'
+    const next = mended ? `He can hardly mend a part with fewer than ${F.TORN * 100} men in every 100, so keep at one part until it is well below that.`
       : broken ? 'Put more weight there once the first part is gone.'
         : b.f.used.size > 2 ? 'Send your men against one or two parts of the line, not all three.'
           : 'Keep to one part until it breaks, with great shields or crossbows in front, and sound the trumpets when your men reach the stakes.';
@@ -129,7 +130,8 @@ export function frenchSide(b, ui) {
       ui.view({ x: 0, z: -128, dist: ui.portrait() ? 120 : 100, pitch: .56 });
       ui.card('25 October 1415', 'Break the English line',
         `<p>You command the French. Choose a troop from your division, then one of the three tracks.</p>
-         <p><b>To win</b>, break two of the three parts of the English line, or bring down the royal standard. The bars show how much of each part still stands.</p>
+         <p><b>To win</b>, break two of the three parts of the English line, or bring down the royal standard. Each bar shows how much of a part still stands, and a part breaks when its bar is empty.</p>
+         <p><b>Keep at one part.</b> Leave it in peace and Henry moves men there. Between divisions he fills scattered gaps with ease, but a part that is torn open stays open.</p>
          <p><b>The mud</b> decides the day. Every man and horse who uses a track churns it deeper, and men in plate who wade through it arrive with no strength left. Use fresh ground, or send lighter men.</p>
          <p><b>The arrows</b> run out in the end. Great shields and crossbowmen draw them first, and raiders can burn the carts.</p>
          <p>No division can wait for ever. Send your men before their time is up.</p>`, ['Go on', () => ui.film(orderOfBattle)]);
@@ -138,13 +140,14 @@ export function frenchSide(b, ui) {
       const s = S.summary(b), coming = b.pending.reduce((n, p) => n + p.count, 0);
       set('arrows', s.arrowsLeft.toLocaleString()); set('men', `${s.men}/${s.start}`); set('french', String(s.french + coming));
       const t = Math.ceil(F.timeLeft(b));
-      if (t !== clock || !b.f.hand.length) { clock = t; refresh(); }
+      if (t !== clock || t === 0 || !b.f.hand.length) { clock = t; refresh(); }
       if (t === 20 && b.f.hand.length && warned !== b.wave) { warned = b.wave; ui.toast(`${b.f.hand.length} ${b.f.hand.length > 1 ? 'troops have' : 'troop has'} still to go in.`, 3, null); }
       set('wave-count', b.f.hand.length ? `${b.f.hand.length} in hand` : 'All on the field');
     },
     tick(dt) {
       F.defend(b, dt);
-      if (say && b.t > say.at) { ui.toast(say.text, 5, null); say = null; }      // once the title is off the field
+      const to = b.f.moved.findIndex(n => n > 5);
+      if (to >= 0 && b.t > closed) { closed = b.t + 45; b.f.moved.fill(0); ui.toast(`Henry is moving men to your ${SIDE[F.LANES[to]].toLowerCase()} while no one fights there. Strike again before he fills it.`, 4, null); }
       // Say what the raiders are doing while they do it.
       if (!raid && b.baggage.raided > 0) { raid = true; ui.toast('Your raiders are in the English baggage, burning arrows.', 4, null); ui.buzz(40); }
       if (b.standard.alive && b.t > shout) {
@@ -168,8 +171,9 @@ export function frenchSide(b, ui) {
     event(e) {
       if (e.type === 'rodeAway') ui.toast('The men still waiting have seen enough. They ride away.', 4, null);
       else if (e.type === 'companyBroken' || e.type === 'companyLost') { ui.toast('An English company has broken!', 3, null); ui.buzz(40); }
+      else if (e.type === 'groupBroken' && b.t < called.at + 3) return;      // they were told to
       else if (e.type === 'groupBroken' && e.rear) ui.toast(raid ? 'The raiders make off with their plunder.' : 'The raiders are beaten before they reach the carts.', 4, null);
-      else if (e.type === 'groupBroken') ui.toast(`Your ${called(e.kind)} on the ${e.x < -14 ? 'right' : e.x > 14 ? 'left' : 'centre'} have broken${b.f.rally ? '. Sound the trumpets to turn some of them round' : ''}.`, 3.5, null);
+      else if (e.type === 'groupBroken') ui.toast(`Your ${nameOf(e.kind)} on the ${(SIDE[b.groups.find(g => g.id === e.id)?.aim] || 'Centre').toLowerCase()} track have broken${b.f.rally ? '. Sound the trumpets to turn some of them round' : ''}.`, 3.5, null);
       else if (e.type === 'standardFell') ui.toast('The royal standard is down!', 4, null);
       else if (e.type === 'impale') ui.toast('Your horses are on the stakes. Send riders where the stakes are down, or men on foot.', 4, 'impale');
       else if (e.type === 'captured') ui.toast('Men too tired to stand are giving themselves up.', 4, 'yield');
@@ -182,7 +186,7 @@ export function frenchSide(b, ui) {
     finish() {
       panel.hidden = true;
       const won = b.result === 'defeat', s = S.summary(b), n = b.wave + 1;
-      const how = !b.standard.alive ? 'The royal standard has fallen, and the English with it.' : 'Two parts of the English line gave way.';
+      const how = !b.standard.alive ? 'The royal standard has fallen, and the English with it.' : `The ${F.LANES.filter((l, i) => F.lineOf(b)[i] <= F.GIVES).map(l => SIDE[l].toLowerCase()).join(' and the ')} of the English line gave way, because you kept at them until Henry had no men left to send there.`;
       ui.card(won ? 'Victory for France' : 'Defeat', won ? 'The English line is broken' : 'The line still stands',
         `<p>${won ? `${how} It took ${n === 1 ? 'one division' : n === 2 ? 'two divisions' : 'all three divisions'}.` : `All three divisions have gone in${b.f.fled ? ', and the last men rode away without fighting' : ''}. ${s.men} of ${s.start} English still stand.`}
          ${won ? '' : near()} You sent ${s.frenchStart} men forward and lost ${s.frenchLost}, ${s.captured} of them prisoners. The English lost ${s.englishLost}.</p>
