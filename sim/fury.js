@@ -35,7 +35,7 @@ export function makeFury(b) {
       // It comes on in about half a second and dies away over two.
       for (const k in now) f[k] += (now[k] - f[k]) * (1 - exp(-dt / (now[k] > f[k] ? .22 : .8)));
       f.blow *= exp(-dt * 5);
-      f.level = 1 - (1 - .75 * f.hooves) * (1 - .35 * f.feet) * (1 - .6 * f.clash) * (1 - .35 * f.storm) * (1 - .5 * f.blow);
+      f.level = 1 - (1 - .88 * f.hooves) * (1 - .3 * f.feet) * (1 - .75 * f.clash) * (1 - .35 * f.storm) * (1 - .5 * f.blow);
     },
     event(e) { const k = BLOWS[e.type]; if (k) f.hit(k); },
     hit(k) { f.blow = min(1, f.blow + k * (1 - .5 * f.blow)); },
