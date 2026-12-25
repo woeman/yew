@@ -53,9 +53,9 @@ export const LESSONS = {
   endless: { who: 'hayward', lessons: [PLACE, STAKES,
     { id: 'last', on: 'council', when: g => g.wave() >= 0, say: 'No help is coming, and each wave is stronger. Fill the ranks first, then train. Training pays back the longer you stand.', at: '[data-buy=refill]' }, BODKIN, CHARGE] },
   french: { who: 'vasseur', lessons: [
-    { id: 'troop', on: 'battle', when: g => g.hand() > 0, say: 'I’m Jean Vasseur, a squire of your household. Choose which men go first.', at: '#hand button', done: g => g.shown('#hand button.on') },
+    { id: 'troop', on: 'battle', when: g => g.hand() > 0, say: 'I’m Jean Vasseur, a squire of your household. Choose who goes first. Riders fall on the stakes; men-at-arms on foot walk past them.', at: '#hand [data-troop=nobles]', done: g => g.shown('#hand button.on') },
     { id: 'track', on: 'battle', when: g => g.shown('#hand button.on'), say: 'Now choose their track. Firm ground brings them in with breath left to fight.', at: '#lanes button:not(:disabled)', count: g => g.hand(), done: (g, from) => g.hand() < from },
-    { id: 'press', on: 'battle', when: g => g.hand() > 0 && g.enemies() > 5, say: 'Send more down the same track before the English there recover. Break two parts of their line and the day is ours.' },
-    { id: 'trumpets', on: 'battle', when: g => g.enabled('#rally') && g.breath() < 45, say: 'They are tired. The trumpets give them back their heart, but only once in each attack.', at: '#rally', done: g => !g.enabled('#rally') },
+    { id: 'press', on: 'battle', when: g => g.hand() > 0 && g.enemies() > 5, say: 'Send more down the same track. Leave it in peace and Henry moves men there. Break two parts and the day is ours.' },
+    { id: 'trumpets', on: 'battle', when: g => g.enabled('#rally') && g.breath() < 45, say: 'They are tired. The trumpets give heart to the men on the busiest track, but only once in each attack.', at: '#rally', done: g => !g.enabled('#rally') },
   ] },
 };

@@ -16,11 +16,12 @@ export const TROOPS = {
 };
 export const RULES = {
   lane: 13,                // seconds before the same track can take another troop
-  form: 10,                // seconds before another track can take one
+  form: 5,                 // seconds longer than that before another track can: it is quicker to reinforce than to start again elsewhere
   handover: 3,             // seconds a troop takes to come up once it is sent
-  rally: { heart: .4, breath: 12 },   // what the trumpets give every man on the field, once in each division
-  press: 35,               // seconds after the last troop is sent before the next division may follow
-  crush: 25,               // the breath those men lose, pushing up through the crowd in front
+  rally: { heart: .6, breath: 24 },   // what the trumpets give the men on the busiest track, once in each division
+  call: { after: 35, men: 18 },   // seconds after the last troop goes in, and the men still fighting, before the rest may be called back
+  gap: { under: .4, fill: .2, light: 1.33, anew: .8 },   // a part of the line left with fewer men than this gets only this share of the fresh men; the others get more
+  close: { after: 2, men: 3, over: .05 },   // seconds of peace before Henry moves men to a thin part, men a second, and how much thinner it must be
   back: .4,                // share of the foot who fled that will come on again with the next division
   arrows: 1500,            // arrows in each English cart: Henry had been on the road since Harfleur
   spell: 110,              // seconds a division has to send its men before the next one pushes forward (the last rides away)

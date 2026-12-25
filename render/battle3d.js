@@ -478,15 +478,36 @@ export async function makeBattlefield(canvas, b) {
       fov = fromFov + (fov - fromFov) * u;
       api.settled = swoop < .12;
     } else api.settled = true;
-    if (api.shake > .003) {
-      shakeT += dt; api.shake *= exp(-dt * 6);
-      const k = api.shake * .012;
-      camera.rotateX(sin(shakeT * 61) * k); camera.rotateY(sin(shakeT * 47 + 1) * k); camera.rotateZ(sin(shakeT * 39 + 2) * k * .8);
-    }
+    tremble(dt);
+    fov -= fov * .035 * min(1, api.shake) * api.quake.still;       // a heavy blow jerks the eye forward
     lens(fov, camera.position.y < 12 ? .03 : .5, 1600);
     camera.updateMatrixWorld();
     // 1 at a man's height, up to about half as large again from high over the field.
     big = api.fp ? 1 : 1 + .5 * sat((camera.position.y - lift(camera.position.z) - 6) / 45);
+  }
+  // Two kinds of shaking. A blow (api.shake) is one hard jolt that rings and dies. The tremor under many hooves
+  // goes on as long as they do: a fast shudder that swells with each stride, and a slower heave beneath it.
+  function tremble(dt) {
+    shakeT += dt; api.shake *= exp(-dt * 5.5);
+    const s = shakeT, hit = min(1, api.shake) * api.quake.still, low = api.quake.ground ** 1.3;
+    if (hit < .003 && low < .003) return;
+    const stride = .55 + .45 * max(0, sin(s * 14.5)) ** 2, a = low * stride, eye = api.fp ? 1 : .7;
+    const k = hit * .017, j = a * .0076 * eye, w = low * .0045 * eye;
+    camera.rotateX(sin(s * 61) * k + (sin(s * 53) + .6 * sin(s * 83 + 2)) * j + sin(s * 6.1) * w);
+    camera.rotateY(sin(s * 47 + 1) * k + (sin(s * 43 + 4) + .5 * sin(s * 71)) * j * .55 + sin(s * 4.3 + 1) * w * .5);
+    camera.rotateZ(sin(s * 39 + 2) * k * .8 + sin(s * 37 + 3) * j * .7 + sin(s * 3.7) * w);
+    if (api.fp) camera.position.y += (sin(s * 57) * .012 * a + sin(s * 41) * .03 * hit);
+  }
+  // Close to the ground, grit and drops of water jump with every hoofbeat.
+  let gritT = 0;
+  function grit(dt) {
+    const low = api.quake.ground;
+    if (!api.fp || low < .22 || dt <= 0) return;
+    gritT += dt * (low - .15) * 90;
+    for (; gritT > 1; gritT--) {
+      const d = 1.6 + Math.random() * 7, side = (Math.random() - .5) * d * 1.3, x = api.fp.x - sin(api.fp.yaw) * d + cos(api.fp.yaw) * side, z = api.fp.z - cos(api.fp.yaw) * d - sin(api.fp.yaw) * side;
+      fx.add(b.field.inPool(x, z) ? 'drop' : 'mud', x, .03, z, (Math.random() - .5) * .5, (.7 + Math.random() * 1.5) * (.5 + low), (Math.random() - .5) * .5, .16 + .22 * Math.random(), .5);
+    }
   }
   function placeCamera(dt) {
     const fp = api.fp, shot = api.shot;
@@ -657,7 +678,7 @@ export async function makeBattlefield(canvas, b) {
     // Mist creeps over the wet ground, and dust hangs over the dry.
     airT -= dt;
     if (airT <= 0 && !api.fp) { airT = .7; fx.add(fx.dry > .5 ? 'haze' : 'mist', api.view.x + (Math.random() - .5) * 90, 1.2, api.view.z - 45 * Math.random() - 5, .4, 0, .1, fx.dry > .5 ? 2 : 1); }
-    fx.commitShadows(mood.rain); fx.tick(dt);
+    grit(dt); fx.commitShadows(mood.rain); fx.tick(dt);
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
@@ -676,7 +697,7 @@ export async function makeBattlefield(canvas, b) {
   }
   // between: how far the drawing stands between the sim's last two steps. shot: a set camera, or null.
   const api = { look, scenery: place3d, renderer, scene, camera, render, size, view: goal, ground, showZone, overlay, fx, screen, fly, at: between,
-    fp: null, shot: null, hideSlot: null, beforeCamera: null, between: 1, turn: 1, shake: 0, settled: true };
+    fp: null, shot: null, hideSlot: null, beforeCamera: null, between: 1, turn: 1, shake: 0, quake: { ground: 0, still: 1 }, settled: true };
   size();
   api.pacer = pacer;
   await warm(renderer, scene, camera);
