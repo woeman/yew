@@ -211,7 +211,7 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #road .choice button{background:linear-gradient(#2a1c2b,#150e1c);border:1px solid #cc995588;padding:10px 8px;min-height:84px;letter-spacing:0}
 #road .choice b{display:block;font-size:15px;line-height:1.2;color:var(--gold)}#road .choice small{display:block;font:italic 15px/1.2 Fell;color:#e6d3b8;margin-top:5px}
 #road .choice button:disabled{opacity:.45}#road .choice button.on{opacity:1;border-color:var(--gold);background:linear-gradient(105deg,#51202c,#812f40 45%,#64212d)}
-#road article>.primary{margin:0 auto}#road article>.primary:disabled{opacity:.6}
+#road article>.primary{margin:0 auto}#road article>.primary:disabled{opacity:.6;font-size:18px}
 #road details{margin-top:10px;text-align:left}#road summary{font:italic 16px Fell;color:#e6d3b8;text-align:center;cursor:pointer;min-height:36px;display:grid;place-items:center}
 .roll{display:grid;gap:7px;margin:8px 0 4px;text-align:left}
 .co{display:grid;grid-template-columns:1fr 11.4em;gap:0 10px;align-items:baseline;font-size:16px}

@@ -35,7 +35,7 @@ h1,h2,b{font-weight:400}
 #fp-out{--x:4;--y:3}
 
 /* ---------------------------------------------------------------- enamel: buttons */
-#deploy button,#council .shop button,#council #upgrades button,#council #ask button,#tray button,.act,#hand button,#lanes button,#rally,#press,#fp-bar button,#road-out,#road-skip,.levels button,.spoils .level-btn,#battles .level-btn,.hall-body>.level-btn,.flank{
+#deploy button,#council .shop button,#council #upgrades button,#council #ask button,#tray button,.act,#hand button,#lanes button,#rally,#press,#fp-bar button,#road-out,#road-skip,#road-towns,.levels button,.spoils .level-btn,#battles .level-btn,.hall-body>.level-btn,.flank{
   background:none;border:0 solid transparent;border-image:var(--blue)/19px;text-shadow:0 1px 3px #04081c;color:#fdeccd}
 #deploy button.on,#deploy .go,#tray button.on,.act.hot,#hand button.on,.levels button.on,.flank,#host.aiming #lanes button:not(:disabled){border-image:var(--red)/19px;background:none;text-shadow:0 1px 3px #2a0505}
 #deploy button.on,#tray button.on,#hand button.on,#deploy .go:enabled{filter:drop-shadow(0 0 7px #ffb84daa)}
