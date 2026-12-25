@@ -239,6 +239,7 @@ body.french:not([data-screen=battle]) #stats,body.french #gold,body.french #stat
 #host{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:620px;padding:8px 10px var(--bottom);pointer-events:auto;background:linear-gradient(#120c1800,#120c18d9 22%)}
 .host-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px}
 #host-hint{font:italic 16px/1.2 Fell;color:#e6d3b8;text-shadow:0 1px 3px #000}
+.host-top:has(#press:not([hidden])){flex-wrap:wrap;justify-content:flex-end}.host-top:has(#press:not([hidden])) #host-hint{flex:1 0 100%}
 #rally,#press{flex:0 0 auto;min-height:44px;padding:4px 14px;font-size:14px;letter-spacing:.03em;background:#33539ccc;border:1px solid #9db4ea}
 #hand{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
 #hand:empty{display:none}

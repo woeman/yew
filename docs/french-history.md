@@ -13,7 +13,9 @@ Text is in `data/french.js`. Rulings already settled are in `history-fact-check.
 ## What the game adds
 
 - One commander for the whole army. No one at Agincourt had that much control, which was part of the trouble.
-- The troops, their numbers, the three tracks, the time limit on each division and the trumpets that rally men.
+- The troops, their numbers, the three tracks, the time limit on each division and the trumpets that rally men on one track.
+- Henry moving men along the line to a part that is left in peace.
+- Henry's line mending its scattered losses between divisions, but not a part that has been torn open.
 - The raid burning the English arrow carts. The real raid took treasure.
 - A French victory. The end card says plainly that it did not happen.
 - Fuller English companies than the player commands on the other side, so that the line is hard to break.

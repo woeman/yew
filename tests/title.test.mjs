@@ -1,4 +1,5 @@
 // The title fetches the first battlefield ahead, and the tutors point at buttons that exist.
+import { TROOPS } from '../data/french.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -32,6 +33,6 @@ test('lessons light up real buttons, in few words', () => {
     if (typeof l.at !== 'string') continue;
     for (const [, id] of l.at.matchAll(/#([\w-]+)/g)) assert.ok(page.includes(`id="${id}"`) || page.includes(`id = '${id}'`), l.id + ' points at #' + id);
     for (const [, k] of l.at.matchAll(/data-act=(\w+)/g)) assert.ok(new RegExp(`^  ${k}: \\{ label`, 'm').test(page), l.id + ' waits for ' + k);
-    for (const [, k, v] of l.at.matchAll(/\[(data-(?!act)\w+)=(\w+)\]/g)) assert.ok(page.includes(`${k}="${v}"`), l.id + ' points at ' + v);
+    for (const [, k, v] of l.at.matchAll(/\[(data-(?!act)\w+)=(\w+)\]/g)) assert.ok(k === 'data-troop' ? v in TROOPS : page.includes(`${k}="${v}"`), l.id + ' points at ' + v);
   }
 });
