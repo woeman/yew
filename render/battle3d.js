@@ -14,6 +14,7 @@ import { armsMaterial, makeBanners } from './banners.js';
 import { makeHorses, fetchHorses } from './horses.js';
 import { see, level, UNSEEN, SMALL } from './view.js';
 import { makePacer, warm } from './pace.js';
+import { folk, headOf, loadHeads } from './folk.js';
 import { weapon, bannerCloth, chargeAtlas, coatFor, woolFor, kitFor, paviseMesh, trapperSheet, ENGLISH } from './arms.js';
 import { lookOf, makeScenery } from './scenery.js';
 import { makeGround } from './ground.js';
@@ -139,16 +140,18 @@ export async function makeBattlefield(canvas, b) {
   const coat = chargeAtlas(old), lords = old ? lordsAtlas() : coat, mail = old;
   const dressOf = a => (old ? coat1346(a, b) : coatFor(a));
   const flag = { geometry: bannerCloth(), map: arms.france, held: 'banner' };
+  // The plain men differ in dress, face and build. At Crécy the French foot have the helmets of 1346.
+  const heads = await loadHeads();
   const helms = old ? await loadHelms() : null, headgear = close => (old ? helms.foot(close) : {});
   const heavyKit = close => ({ ...headgear(close), lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
-  const lightKit = close => ({ ...headgear(close), ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
+  const lightKit = close => ({ ...(old ? headgear(close) : heads('Billman')), ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
   const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
-    loadCrowd('Longbow', true, 220),
+    loadCrowd('Longbow', true, 220, { folk: folk('Longbow', true), kit: heads('Longbow') }),
     loadCrowd('ManAtArms', false, 60, { palette: true, coat, mail, kit: { ...headgear(), lance: weapon('lance'), axe: weapon('axe') } }),
     loadCrowd('ManAtArms', false, 420, { palette: true, coat: lords, mail, kit: heavyKit() }),
-    loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, kit: lightKit() }),
+    loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, folk: folk(), kit: lightKit() }),
     loadCrowd('ManAtArms', false, 300, { palette: true, coat: lords, mail, still: true, kit: headgear() }),
-    loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0), still: true }),
+    loadCrowd('Bill', false, 120, { still: true, folk: folk('Bill', true), kit: heads('Bill') }),
     makeHorses(trapperSheet(old ? paintTrapper : null), MAXH, old, helms?.rider()),
   ]);
   for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
@@ -159,7 +162,7 @@ export async function makeBattlefield(canvas, b) {
   async function loadNear() {
     const pair = await Promise.all([
       loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat: lords, mail, kit: heavyKit(true) }),
-      loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit(true) }),
+      loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, folk: folk(), kit: lightKit(true) }),
     ]);
     const wings = new T.Group(); for (const c of pair) wings.add(c.mesh);
     await warm(renderer, wings, camera, scene);
@@ -294,6 +297,7 @@ export async function makeBattlefield(canvas, b) {
         const off = hash(id, 1);
         if (c.unit === 'archers') {
           if (ka >= archers.max) continue;
+          archers.is(ka, id); archers.cap(ka, headOf(id, 'archer'));
           archers.place(ka, s.x, 0, s.z, c.face + PI + (off - .5) * .1, (.96 + .08 * off) * big);
           fx.shadow(s.x, s.z, big);
           if (shooting) {
@@ -358,8 +362,8 @@ export async function makeBattlefield(canvas, b) {
       const crowd = close ? (heavy ? knightsNear : lightNear) : heavy ? french : frenchLight, k = close ? (heavy ? nf : nl) : heavy ? kf : kl;
       if (k >= crowd.max) continue;
       const off = hash(a.id, 1);
-      if (heavy) crowd.dress(k, dressOf(a)); else crowd.colour(k, a.type === 'genoese' ? genoeseCoat(a) : woolFor(a));
-      crowd.arm(k, kitFor(a)); if (old) crowd.cap(k, helmOf(a));
+      if (heavy) crowd.dress(k, dressOf(a)); else { crowd.is(k, a.id); crowd.colour(k, a.type === 'genoese' ? genoeseCoat(a) : woolFor(a)); }
+      crowd.arm(k, kitFor(a)); if (old) crowd.cap(k, helmOf(a)); else if (!heavy) crowd.cap(k, headOf(a.id, 'foot'));
       const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
       // A man thrown or beaten down rises again as he finds his feet.
       a.lie = (a.lie || 0) + ((a.state === 'down' ? .9 : 0) - (a.lie || 0)) * api.turn;
@@ -415,7 +419,7 @@ export async function makeBattlefield(canvas, b) {
       if (was < .78 && man[4] >= .78) fx.fallen(x + sin(yaw) * way * .8, z + cos(yaw) * way * .8, .3);
       const crowd = fr ? fallen : fallenEnglish, i = fr ? k : ke;
       if (i >= crowd.max) continue;
-      if (fr) { crowd.dress(i, man[5]); if (old) crowd.cap(i, man[8]); }
+      if (fr) { crowd.dress(i, man[5]); if (old) crowd.cap(i, man[8]); } else { const id = abs(floor(x * 97 + z * 31)); crowd.is(i, id); crowd.cap(i, headOf(id, 'archer')); }
       crowd.colour(i, soiled.setRGB(1, 1, 1).lerp(MUDDY, min(1, max(0, man[4] - .7) / 2.5)));
       crowd.sprawl(i, lies);
       crowd.place(i, x, .15 * over * big - knees * big, z, yaw, big, way * (over - rock));
@@ -626,7 +630,7 @@ export async function makeBattlefield(canvas, b) {
     drawEnglish(b, t);
     drawFrench(b, t, dt);
     drawDead(dt);
-    place3d.tick(dt, t, big); place3d.thin(camera);
+    place3d.tick(dt, t, big); place3d.thin(camera); terrain.air.draw();
     // Mist creeps over the wet ground, and dust hangs over the dry.
     airT -= dt;
     if (airT <= 0 && !api.fp) { airT = .7; fx.add(fx.dry > .5 ? 'haze' : 'mist', api.view.x + (Math.random() - .5) * 90, 1.2, api.view.z - 45 * Math.random() - 5, .4, 0, .1, fx.dry > .5 ? 2 : 1); }

@@ -43,6 +43,8 @@ Lines marked † should be checked before the paid release.
 - At Béthencourt the archers stand alone for a whole wave. In 1415 the men-at-arms followed close behind them.
 - At Agincourt, the opening attack by crossbowmen and coutiliers, the second horse charge, the pavise-bearers and the last mounted attack. On the day the crossbowmen shot once and drew back, and most of the mounted rearguard rode away. Monstrelet says some 600 men made a last charge.
 - Each choice on the road offers one thing Henry did and one he did not. After the choice the page says what happened.
+- Each soldier's face, build, beard, headgear and the colours of his clothes. On record is Henry's order that every man wear St George's cross before and behind; the mix of undyed cloth with madder, woad and weld is ordinary dress of the time, not a record of this army.
+- The gardens behind Harfleur's burnt houses, and the bushes along the edges of the field strips.
 - Where each tent, cart, tree, burnt house, field strip and ship stands. The strips follow the open fields common in the north of France; no plan of these fields in 1415 survives that we know of. Striped tents are drawn from paintings of the time, not from a record of this camp.
 - The look of the walls, the town and the abbey church is a stand-in, not a reconstruction.
 
