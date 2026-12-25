@@ -7,7 +7,8 @@ import * as S from './sim/battle.js';
 import * as H from './sim/choices.js';
 import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
-import { Sound } from './audio.js?v=4';
+import { Sound } from './audio.js?v=5';
+import { makeField } from './sound/field.js';
 import { LOADING_FACTS, pick } from './data/history.js';
 import { battleFor, isMode, showBattles, keepBest, bestOf } from './modes.js';
 import { gunsReady, fireGuns } from './sim/guns.js';
@@ -38,6 +39,7 @@ const D = atLevel(camp ? C.battleOf(camp) : battleFor(mode, seed), mode && mode 
 const b = S.createBattle(D, { seed, deploy: !D.side });
 const WAVES = D.waves.length;
 const sound = new Sound();
+const around = makeField(sound, b, S);     // the noise of the field beyond your own bow
 // The pace the player last chose, kept from battle to battle.
 const kept = (() => { try { return +localStorage.getItem('yew-speed') || 2; } catch { return 2; } })();
 let field, stand, speed = kept, fieldSpeed = kept, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
@@ -374,7 +376,7 @@ let cine = null;
 function openWave() {
   const w = D.waves[b.wave];
   banner(`Wave ${roman(b.wave + 1)}`, w.name, '', 3.2);
-  sound.cue(1); buzz(60); battery();
+  sound.cue(1); buzz(60); battery(); around.waveOpens();
   cine = { t: 0, for: 3.2, group: null };
 }
 // At Harfleur the great guns speak as each wave opens.
@@ -446,7 +448,7 @@ function soundHorn() {
 }
 function callEarly() {
   if (!S.canCallEarly(b)) return;
-  S.startWave(b); setWaveTitle(); sound.cue(1); banner(`Wave ${roman(b.wave + 1)}`, D.waves[b.wave].name);
+  S.startWave(b); setWaveTitle(); sound.cue(1); around.waveOpens(); banner(`Wave ${roman(b.wave + 1)}`, D.waves[b.wave].name);
   toast(`${D.waves[b.wave].name}: they come on early. ${D.waves[b.wave].herald.split('. ')[0].replace(/\.$/, '')}.`, 6, null);
 }
 
@@ -752,6 +754,7 @@ function soundFrame(dt) {
     near = Math.min(near, -a.z);
   }
   sound.tick(dt, riders ? 1 - near / 150 : 0, riders, stand.state.drawing ? stand.state.draw : 0);
+  around.tick(screen, dt);
 }
 // Every volley and blow is heard once, however fast the battle runs.
 function soundEvent(e) {
@@ -760,7 +763,7 @@ function soundEvent(e) {
     const own = stand.state.active, i = sound.volleys++ % 2;
     sound.play(5 + i, 'Volley' + i, (own ? .09 : .13) * (e.flight.mode === 'volley' ? 1.9 : 1), .94 + Math.random() * .12, Math.max(-.8, Math.min(.8, panOf(e.flight.sx, e.flight.sz) / 6)));
   } else if (e.type === 'land') sound.hit(panOf(e.flight.x, e.flight.z), e.wounds ? 5 : e.hits ? 2 : 0);
-  else if (e.type === 'impale') { sound.hit(panOf(e.x, e.z), 4, true); buzz(35); }
+  else if (e.type === 'impale') { if (!PITS) sound.hit(panOf(e.x, e.z), 4, true); buzz(35); }
   else if (e.type === 'horseDown') sound.hit(panOf(e.x, e.z), 3);
   else if (e.type === 'contact') { sound.hit(0, 1, true); buzz(25); }
   else if (e.type === 'charge') sound.cue(1);
@@ -773,7 +776,7 @@ function rushed() {
 }
 function events() {
   for (const e of b.events) {
-    soundEvent(e);
+    soundEvent(e); around.event(e, panOf);
     if (!watching && (e.type === 'wave' || e.type === 'waveOver')) honours.note(b);
     if (french) { frenchEvent(e); continue; }
     if (e.type === 'captured') float(`Ransom +${Math.max(1, Math.round(e.ransom * ECONOMY.perCapture))}`, e.x, 2, e.z, 'gold');
@@ -784,7 +787,7 @@ function events() {
       banner('By your own bow', `${e.name} down`, `His men lose heart. +${e.crowns} crowns`, 2.8); buzz([40, 40, 80]); sound.cue(2);
     }
     if (e.type === 'impale') toast(PITS ? 'Horses are going down in the pits.' : 'Horses impaled on the stakes.', 2.5, 'impale');
-    else if (e.type === 'guns') field.scenery.fireGuns(e.shots, x => { sound.boom(x / 20); field.shake = Math.min(1, field.shake + .3); buzz(50); });
+    else if (e.type === 'guns') field.scenery.fireGuns(e.shots, x => { around.gun(x / 20); field.shake = Math.min(1, field.shake + .3); buzz(50); });
     else if (e.type === 'ridden') toast('The French knights are riding down their own crossbowmen.', 4, 'ridden');
     else if (e.type === 'bolt' && e.id) toast('A wounded horse bolts back through its own ranks.', 3, 'bolt');
     else if (e.type === 'companyBroken') { const c = b.companies.find(c => c.id === e.id); toast(c?.name ? `${c.name}’s company has broken.` : 'A company has broken.', 3, 'broken' + e.id); }
@@ -1089,7 +1092,7 @@ function bindPointer(canvas) {
         field.overlay.ghost = e.pointerType === 'mouse' ? ghostFor(p) : null;
       } else if (g.kind === 'stakes' && p) {
         const list = tap ? S.stakeLine(b, p.x - 3, p.z, p.x + 3, p.z) : S.stakeLine(b, g.start.x, g.start.z, p.x, p.z);
-        if (list.length) undo.push({ type: 'stakes', list });
+        if (list.length) { undo.push({ type: 'stakes', list }); [0, .24, .45].forEach(t => later(t, around.dig)); }
         else toast(S.stakesLeft(b) ? S.canPlace(b, 'stakes', p.x, p.z) || `No room for ${PITS ? 'pits' : 'stakes'} there.` : PITS ? 'Every pit is dug. Undo a line to dig elsewhere.' : 'Every stake is planted. Undo a line to plant elsewhere.', 2.5, null);
         field.overlay.line = null;
         if (!S.stakesLeft(b)) tool = null;
@@ -1365,7 +1368,7 @@ async function boot() {
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   if (mode !== 'watch' && !params.get('watch')) tutor = makeTutor(D, lessons(), $('td'));
   keysTick = bindPointer(canvas);
-  window.Yew = { tutor, camp, C, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
+  window.Yew = { tutor, camp, C, around, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   if (road) { screen = 'road'; road.ready(); }
   else if (camp) startDeploy();
