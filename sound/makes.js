@@ -52,6 +52,12 @@ export function clash(seed = 1) {
   }
   return level(x, .9);
 }
+// The same blow stopped by padding, wood or a man behind the steel: it knocks and does not ring. Most blows are these.
+export function knock(seed = 1) {
+  const x = low(clash(seed), 3600), r = dice(seed + 7), d = 16 + r() * 12, n = low(hiss(.7, seed + 40), 800), f = 130 + r() * 90;
+  for (let i = 0; i < x.length; i++) { const t = i / RATE; x[i] = x[i] * exp(-t * d) + n[i] * 1.8 * exp(-t * 32) + .5 * exp(-t * 28) * sin(TAU * f * t); }
+  return level(x, .88);
+}
 // A man in armour going down in the mud.
 export function fall(seed = 1) {
   const x = blank(.8), r = dice(seed), n = low(hiss(.4, seed), 520);
@@ -106,6 +112,70 @@ export function roar(seed = 1, sec = 2.6, men = 28) {
   lay(x, dry, 0, 1); lay(x, low(dry, 1500), .09, .35); lay(x, low(dry, 1000), .21, .2);   // off the trees
   for (let i = 0; i < RATE * .4; i++) x[x.length - 1 - i] *= i / (RATE * .4);
   return level(x, .9);
+}
+// One to three men close by, shouting: at the enemy, to each other, or because they are hurt.
+export function yell(seed = 1) { const r = dice(seed + 300); return roar(seed + 60, .55 + r() * .6, 1 + floor(r() * 3)); }
+export function hurt(seed = 1) {
+  const r = dice(seed), sec = .5 + r() * .35, buzz = blank(sec), rough = hiss(sec, seed + 3), f0 = 170 + r() * 90;
+  let p = 0;
+  for (let i = 0; i < buzz.length; i++) {
+    const u = i / buzz.length;
+    p += f0 * (1.25 - .6 * u + .02 * sin(u * 70)) / RATE; if (p > 1) p -= 1;
+    buzz[i] = ((1 - 2 * p) * .6 + rough[i] * .7 * (p < .45 ? 1 : .3)) * min(1, u * 14) * (1 - u) ** 1.3;
+  }
+  const dry = throat(buzz, MOUTHS[floor(r() * 4)]), x = blank(sec + .25);
+  for (let i = 0; i < dry.length; i++) dry[i] = tanh(dry[i] * 1.4);
+  lay(x, dry, 0, 1); lay(x, low(dry, 1200), .1, .3);
+  return level(x, .85);
+}
+// ---- arrows by the hundred
+// A flight going over: every shaft hisses past on its own, a little after the last.
+export function flight(seed = 1) {
+  const sec = 1.7, x = blank(sec), r = dice(seed), air = [0, 1, 2, 3].map(k => band(hiss(.6, seed + k), 1500 + k * 900, 1.6 + k * .4));
+  for (let m = 0; m < 70; m++) {
+    const at = .02 + (r() + r()) * .52, long = .16 + r() * .3, g = .2 + r() * .8, a = air[floor(r() * 4)], o = floor(at * RATE), n = floor(long * RATE), from = floor(r() * 2000);
+    for (let i = 0; i < n && o + i < x.length; i++) { const u = i / n; x[o + i] += a[from + i] * g * sin(PI * u ** .6) ** 2; }
+  }
+  const under = low(hiss(sec, seed + 9), 420);
+  for (let i = 0; i < x.length; i++) x[i] += under[i] * 1.6 * sin(PI * i / x.length) ** 2;
+  return level(x, .85);
+}
+// The same flight coming down: earth, wood, cloth, and here and there a helmet.
+export function hail(seed = 1) {
+  const x = blank(1.4), r = dice(seed), thud = [0, 1, 2].map(k => {
+    const t = low(hiss(.12, seed + k), 700 + k * 500), f = 120 + k * 45;
+    for (let i = 0; i < t.length; i++) { const s = i / RATE; t[i] = t[i] * 3 * exp(-s * 70) + .8 * exp(-s * 50) * sin(TAU * f * s); }
+    return level(t, 1);
+  }), tick = [0, 1].map(k => knock(seed * 3 + k).slice(0, floor(.16 * RATE)));
+  for (const t of tick) for (let i = 0; i < t.length; i++) t[i] *= 1 - i / t.length;
+  for (let m = 0; m < 64; m++) lay(x, thud[floor(r() * 3)], (r() + r()) * .55, .2 + r() * .7);
+  for (let m = 0; m < 4; m++) lay(x, tick[m % 2], .1 + r() * .9, .1 + r() * .25);
+  return level(x, .88);
+}
+// ---- weight
+// Riders or a rush of armed men striking the line: one great blow, then wood, steel and bodies.
+export function crash(seed = 1) {
+  const x = blank(1.9), r = dice(seed), n = low(hiss(1.2, seed), 900), f = 74 + r() * 14;
+  for (let i = 0; i < n.length; i++) { const t = i / RATE; n[i] = tanh(n[i] * 6 * exp(-t * 8) + 1.6 * exp(-t * 7) * sin(TAU * f * t * exp(-t * 1.6)) + .8 * exp(-t * 16) * sin(TAU * f * 2.6 * t)); }
+  lay(x, n, 0, 1);
+  for (let k = 0; k < 7; k++) {                                              // shafts and stakes breaking
+    const s = band(hiss(.1, seed + 20 + k), 900 + r() * 1500, 1.4);
+    for (let i = 0; i < s.length; i++) s[i] *= exp(-i / RATE * 55);
+    lay(x, level(s, 1), .01 + r() * .35, .2 + r() * .35);
+  }
+  for (let k = 0; k < 9; k++) lay(x, k % 3 ? knock(seed * 17 + k) : clash(seed * 17 + k), .02 + r() * .7, .12 + r() * .26);
+  lay(x, roar(seed + 80, .9, 7), .1, .3);
+  for (let i = 0; i < RATE * .3; i++) x[x.length - 1 - i] *= i / (RATE * .3);
+  return level(x, .95);
+}
+// A horse coming down at speed.
+export function tumble(seed = 1) {
+  const x = blank(1), r = dice(seed), n = low(hiss(.6, seed), 420);
+  for (let i = 0; i < n.length; i++) { const t = i / RATE; n[i] = n[i] * 6 * exp(-t * 10) + 1.2 * exp(-t * 11) * sin(TAU * (88 - 30 * t) * t); }
+  lay(x, n, 0, 1); lay(x, n, .14 + r() * .08, .6); lay(x, n, .34 + r() * .1, .3);
+  for (let k = 0; k < 4; k++) lay(x, low(clash(seed * 9 + k), 3200), .04 + r() * .4, .1 + r() * .13);
+  for (let i = 0; i < 1200; i++) x[x.length - 1 - i] *= i / 1200;
+  return level(x, .92);
 }
 // ---- Crécy, 1346
 // A bow of horn and sinew, as crossbowmen carried before steel ones were common: a duller knock than `latch`.
@@ -194,10 +264,58 @@ export function march(seed = 4) {
 export function melee(seed = 6) {
   const x = blank(5), r = dice(seed), blows = [1, 2, 3, 4, 5].map(k => clash(seed * 13 + k)), far = blows.map(s => low(s, 1500)), thud = [1, 2].map(k => fall(seed + k));
   for (let k = 0; k < 34; k++) lay(x, far[floor(r() * 5)], r() * 5, .25 + r() * .4, true);
-  for (let k = 0; k < 13; k++) lay(x, blows[floor(r() * 5)], r() * 5, .16 + r() * .3, true);
+  for (let k = 0; k < 5; k++) lay(x, blows[k], r() * 5, .14 + r() * .24, true);
+  for (let k = 0; k < 12; k++) lay(x, knock(seed * 11 + k % 4), r() * 5, .2 + r() * .3, true);
   for (let k = 0; k < 6; k++) lay(x, thud[k % 2], r() * 5, .3 + r() * .25, true);
   for (let k = 0; k < 5; k++) lay(x, roar(seed + 40 + k, .5 + r() * .7, 4), k + r() * .6, .24 + r() * .16, true);
   return level(x, .85);
+}
+// The thick of it, where the melee is one noise: laid over `melee`, and of another length so the two never line up twice.
+export function press(seed = 12) {
+  const x = blank(6.7), r = dice(seed), blows = [1, 2, 3].map(k => clash(seed * 19 + k)), dull = [1, 2, 3, 4, 5, 6, 7].map(k => knock(seed * 23 + k)), thud = [1, 2, 3].map(k => fall(seed + k)), men = [1, 2, 3, 4].map(k => yell(seed + k));
+  for (let k = 0; k < 120; k++) lay(x, dull[floor(r() * 7)], r() * 6.7, .15 + r() * .35, true);
+  for (let k = 0; k < 9; k++) lay(x, blows[k % 3], r() * 6.7, .08 + r() * .2, true);
+  for (let k = 0; k < 20; k++) lay(x, thud[k % 3], r() * 6.7, .3 + r() * .3, true);
+  for (let k = 0; k < 22; k++) lay(x, men[k % 4], r() * 6.7, .2 + r() * .3, true);
+  return level(x, .85);
+}
+// Hundreds of men shouting without a pause, near and far.
+export function host(seed = 15) {
+  const x = blank(7.3), r = dice(seed);
+  for (let k = 0; k < 7; k++) { const s = roar(seed + k * 3, 2.4 + r() * .8, 16); lay(x, k % 2 ? s : low(s, 1900), k * 7.3 / 7 + r() * .4, .6 + r() * .4, true); }
+  return level(x, .8);
+}
+// Horses by the score. Each keeps its own three-beat gallop, and the ground hums under them all.
+export function hooves(seed = 18) {
+  const sec = 4.2, x = blank(sec), r = dice(seed), beat = [0, 1, 2, 3].map(k => {
+    const n = low(hiss(.2, seed + k), 520 + k * 160), f = 82 + k * 17;
+    for (let i = 0; i < n.length; i++) { const t = i / RATE; n[i] = n[i] * 4 * exp(-t * 38) + exp(-t * 26) * sin(TAU * f * t * (1 - t)) + .45 * exp(-t * 44) * sin(TAU * f * 2.4 * t); }
+    return level(n, 1);
+  }), bit = clash(seed).slice(0, floor(.14 * RATE));
+  for (let i = 0; i < bit.length; i++) bit[i] *= 1 - i / bit.length;
+  for (let h = 0; h < 13; h++) {
+    const strides = 8 + floor(r() * 3), step = sec / strides, off = r() * sec, g = .3 + r() * .7;
+    for (let s = 0; s < strides; s++) for (const [u, v] of [[0, .7], [.2, .8], [.4, 1]]) lay(x, beat[floor(r() * 4)], (off + (s + u) * step + r() * .012) % sec, g * v * (.8 + r() * .4), true);
+    lay(x, bit, r() * sec, .1, true);
+  }
+  return level(x, .85);
+}
+// What so much weight does to the ground. Mostly too low for a phone, so it carries a growl an octave or two up that a phone can play.
+export function rumble(seed = 21) {
+  const sec = 5.5, a = low(hiss(sec, seed), 70), c = band(hiss(sec, seed + 1), 170, 1.2), x = new Float32Array(a.length);
+  for (let i = 0; i < x.length; i++) { const t = i / RATE, w = .75 + .25 * sin(TAU * t * .9) * sin(TAU * t * .37); x[i] = tanh(a[i] * 9 * w) * .9 + tanh(c[i] * 5 * w) * .6; }
+  return level(fold(x, .5), .85);
+}
+// Kettledrums somewhere behind the banners, small ones struck with sticks. They quicken nothing; there are only more of them to hear.
+export function drums(seed = 24) {
+  const sec = 4, x = blank(sec), r = dice(seed), skin = [0, 1].map(k => {
+    const f = k ? 142 : 96, d = blank(.5), n = low(hiss(.5, seed + k), 1600);
+    for (let i = 0; i < d.length; i++) { const t = i / RATE; d[i] = exp(-t * 11) * sin(TAU * f * t * (1 + .25 * exp(-t * 30))) + .5 * exp(-t * 17) * sin(TAU * f * 1.59 * t) + n[i] * 2.2 * exp(-t * 70); }
+    return level(d, 1);
+  });
+  for (let q = 0; q < 8; q++) for (const [u, k, g] of [[0, 0, 1], [.5, 1, .55], [.75, 1, .4], ...(q % 4 === 3 ? [[.25, 1, .5]] : [])])
+    for (let m = 0; m < 3; m++) lay(x, skin[k], (q + u) * .5 + r() * .02, g * (.6 + r() * .3), true);
+  return level(low(x, 2400), .85);
 }
 export function fire(seed = 8) {
   const base = low(hiss(4.5, seed), 260), body = band(hiss(4.5, seed + 1), 900, .5), r = dice(seed), x = new Float32Array(base.length);
@@ -225,14 +343,19 @@ export function river(seed = 9) {
 
 export const MAKES = {
   clash0: () => clash(11), clash1: () => clash(23), clash2: () => clash(37), clash3: () => clash(58),
+  knock0: () => knock(4), knock1: () => knock(12), knock2: () => knock(27), knock3: () => knock(33),
   fall0: () => fall(3), fall1: () => fall(9), latch0: () => latch(2), latch1: () => latch(5),
   mallet: () => mallet(4),
-  roar0: () => roar(5), roar1: () => roar(17, 2.2, 20),
+  roar0: () => roar(5), roar1: () => roar(17, 2.2, 20), roar2: () => roar(29, 3, 34),
+  yell0: () => yell(1), yell1: () => yell(2), yell2: () => yell(3), yell3: () => yell(4), yell4: () => yell(5), yell5: () => yell(6),
+  hurt0: () => hurt(1), hurt1: () => hurt(2), hurt2: () => hurt(3), hurt3: () => hurt(4),
+  flight0: () => flight(2), flight1: () => flight(5), flight2: () => flight(9), hail0: () => hail(3), hail1: () => hail(6), hail2: () => hail(8),
+  crash0: () => crash(4), crash1: () => crash(9), tumble0: () => tumble(3), tumble1: () => tumble(7),
   hornbow0: () => hornbow(2), hornbow1: () => hornbow(7), smallgun0: () => smallgun(3), smallgun1: () => smallgun(8), smallgun2: () => smallgun(15),
   thunder0: () => thunder(4), thunder1: () => thunder(21), pit0: () => pit(3), pit1: () => pit(10), spade: () => spade(5),
-  melee: () => melee(), march: () => march(), fire: () => fire(), river: () => river(), crickets: () => crickets(),
+  hooves: () => hooves(), rumble: () => rumble(), melee: () => melee(), march: () => march(), press: () => press(), host: () => host(), drums: () => drums(), fire: () => fire(), river: () => river(), crickets: () => crickets(),
 };
-export const LOOPS = ['march', 'melee', 'fire', 'river', 'crickets'];
+export const LOOPS = ['march', 'melee', 'press', 'host', 'hooves', 'rumble', 'drums', 'fire', 'river', 'crickets'];
 // Sounds that belong to one kind of ground (`look` in the battle data). The rest are made for every battle.
 const ONLY = { hornbow: 'ridge', smallgun: 'ridge', thunder: 'ridge', pit: 'ridge', spade: 'ridge', crickets: 'ridge', river: 'river', fire: 'siege' };
 export const needed = look => Object.keys(MAKES).filter(k => (ONLY[k.replace(/\d$/, '')] || look) === look);

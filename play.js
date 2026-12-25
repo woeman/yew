@@ -4,6 +4,8 @@ import { ARCHERY, ENGLISH, ECONOMY, RANKS, SEASONS } from './data/agincourt.js';
 import * as C from './campaign.js';
 import { makeRoad, makeMarch, roll } from './road.js';
 import * as S from './sim/battle.js';
+import { makeFury } from './sim/fury.js';
+import { makeQuake } from './quake.js';
 import * as H from './sim/choices.js';
 import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
@@ -49,6 +51,7 @@ const b = S.createBattle(D, { seed, deploy: !D.side });
 const WAVES = D.waves.length;
 const sound = new Sound();
 const around = makeField(sound, b, S);     // the noise of the field beyond your own bow
+const fury = makeFury(b), quake = makeQuake(() => field, fury, () => sound.muted);
 const music = makeMusic(sound, D, () => screen);
 // The pace the player last chose, kept from battle to battle.
 const kept = (() => { try { return +localStorage.getItem('yew-speed') || 2; } catch { return 2; } })();
@@ -565,7 +568,7 @@ function pause() {
   const w = D.waves[Math.max(0, b.wave)];
   card('Paused', screen === 'battle' ? w.name : `${D.name}, ${D.date}`, `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
     ['Resume', () => { paused = false; }], [sound.muted ? 'Sound: off' : 'Sound: on', () => { setMute(!sound.muted); paused = false; pause(); }], ['Start again', restart], ['Title', quit]);
-  $('card-text').append(music.slider());
+  $('card-text').append(music.slider(), quake.toggle());
 }
 
 // ---------------------------------------------------------------- battle HUD
@@ -787,7 +790,13 @@ function float(text, x, y, z, cls = '') {
 }
 
 // ---------------------------------------------------------------- sound and touch
-const buzz = ms => { if (!sound.muted && navigator.vibrate) try { navigator.vibrate(ms); } catch { /* not allowed yet */ } };
+const buzz = ms => quake.buzz(ms);
+// How fierce it is where the player stands with the bow, or looks from above.
+function feel(dt, live) {
+  const s = stand.state, v = field.view;
+  fury.tick(dt, s.active ? { x: s.x, z: s.z, reach: 42 } : { x: v.x, z: v.z, reach: 30 + v.dist * .3 }, live && screen === 'battle' && !sight);
+  quake.tick(dt, s.active ? s.draw : 0);
+}
 function setMute(on) {
   sound.mute(on);
   try { localStorage.setItem('yew-mute', on ? '1' : ''); } catch { /* private window */ }
@@ -806,7 +815,7 @@ function soundFrame(dt) {
     near = Math.min(near, -a.z);
   }
   sound.tick(dt, riders ? 1 - near / 150 : 0, riders, stand.state.drawing ? stand.state.draw : 0);
-  around.tick(screen, dt);
+  around.tick(screen, dt, fury);
 }
 // Every volley and blow is heard once, however fast the battle runs.
 function soundEvent(e) {
@@ -830,7 +839,7 @@ const ransom = { n: 0, x: 0, z: 0, at: null };
 function events() {
   if (ransom.at !== null && tick > ransom.at) { if (!stand.state.active) float(`Ransom +${ransom.n}`, ransom.x, 2, ransom.z, 'gold'); ransom.n = 0; ransom.at = null; }
   for (const e of b.events) {
-    soundEvent(e); around.event(e, panOf);
+    fury.event(e); soundEvent(e); around.event(e, panOf);
     if (!watching && (e.type === 'wave' || e.type === 'waveOver')) honours.note(b);
     if (french) { frenchEvent(e); continue; }
     if (e.type === 'captured') { ransom.n += Math.max(1, Math.round(e.ransom * ECONOMY.perCapture)); ransom.x = e.x; ransom.z = e.z; ransom.at ??= tick + .7; }
@@ -1363,6 +1372,7 @@ function frame(now) {
   clock += dt * rate;
   if (live) { tutor?.tick(dt); sightFrame(dt); cineFrame(dt); walkFrame(dt); leaderFrame(); }
   stand.tick(b, dt * rate, bowHit, live ? dt : 0);
+  feel(dt, live);
   field.render(sight?.stage || b, dt * rate, clock, dt);
   soundFrame(dt);
   events();
@@ -1408,7 +1418,7 @@ async function boot() {
   if (!mode && !params.get('play') && !params.get('watch')) {
     // The title is a painting. The battlefield is not built until there is a battle.
     bindOrders();
-    window.Yew = { C, goTo, sound, music };
+    window.Yew = { fury, C, goTo, sound, music };
     $('load').hidden = true;
     return showMenu();
   }
@@ -1430,7 +1440,7 @@ async function boot() {
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   if (mode !== 'watch' && !params.get('watch')) tutor = makeTutor(D, lessons(), $('td'));
   keysTick = bindPointer(canvas);
-  window.Yew = { tutor, camp, C, around, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
+  window.Yew = { fury, tutor, camp, C, around, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   for (const n of ['victory', 'defeat']) new Image().src = `./assets/ui/${n}.webp`;      // the last card's painting, before it is wanted
   if (road) { screen = 'road'; road.ready(); }
