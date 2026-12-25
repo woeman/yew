@@ -33,7 +33,7 @@ export function makeMan(id, kind = 'light') {
     hunch: r(14) ** 2 * .10, shy: (r(15) - .5) * .12, restless: .6 + .9 * r(16), jog: about(19, .09),
     home: [-(.10 + .06 * r(22)), (r(23) - .5) * .17, .10 + .06 * r(24), (r(25) - .5) * .17],      // where his feet stand at rest: x, ahead
     // Where he is now.
-    t: -1e9, x: 0, z: 0, yaw: 0, size: 1, vx: 0, vz: 0, v: 0, go: 0, going: false, phase: r(26), run: 0, trip: 0, tired: 0, duck: 0, ready: 0,
+    t: -1e9, x: 0, z: 0, yaw: 0, size: 1, vx: 0, vz: 0, v: 0, go: 0, going: false, phase: r(26), run: 0, trip: 0, snag: 0, jolt: 0, tired: 0, duck: 0, ready: 0,
     hipY: HIP - .05, push: 0, look: 0, gaze: 0, nod: 0, dip: 0, lookAt: 0, rest: r(27) < .5 ? -1 : 1, restAt: 0, onto: 0, blow: 0, heave: r(28) * 9, act: 0, flinch: 0, mud: 0, step: .6, duty: .6, heed: 0, next: 0, from: 0, last: 1, clip: 6, force: 1, hit: 1, cut: 0, aside: 0, bow: false, draw: 0, every: 6, shot: 0, fresh: true, shaped: 0,
     // Each foot: its place on the field and the way it points, where it was lifted, how far through its swing, how it is rolled.
     feet: [0, 1].map(() => ({ x: 0, z: 0, yaw: 0, fx: 0, fz: 0, fyaw: 0, tx: 0, tz: 0, down: true, u: 0, p: 0, roll: 0, off: 0, lx: 0, lz: 0, y: 0, way: 0, dir: 0, far: 0, slip: 0, bias: 0 })),
@@ -49,7 +49,7 @@ const dutyAt = (v, run) => { const walk = .69 - .045 * min(v, 1.9); return walk 
 
 // Set his feet down where they would be at this moment of his stride.
 function plant(m, x, z, yaw, size, t) {
-  m.t = t; m.x = x; m.z = z; m.yaw = yaw; m.size = size; m.vx = m.vz = m.v = 0; m.go = 0; m.going = false; m.trip = 0; m.push = 0; m.fresh = true;
+  m.t = t; m.x = x; m.z = z; m.yaw = yaw; m.size = size; m.vx = m.vz = m.v = 0; m.go = 0; m.going = false; m.trip = m.snag = 0; m.push = 0; m.fresh = true;
   for (let i = 0; i < 2; i++) { const f = m.feet[i]; home(m, f, i, 0); f.x = f.tx; f.z = f.tz; f.yaw = f.dir; f.down = true; f.u = 0; f.roll = f.off = 0; }
 }
 function home(m, f, i, wider) {
@@ -61,7 +61,7 @@ function lift(m, f) { f.down = false; f.u = 0; f.fx = f.x; f.fz = f.z; f.fyaw = 
 function land(m, f, sure) {
   f.x = f.tx; f.z = f.tz; f.yaw = f.dir; f.down = true; f.u = 0;
   // Now and then the mud holds a boot, or a tired man misjudges the furrow.
-  if (m.going && dice(m) < sure) m.trip = .55 + .45 * dice(m);
+  if (m.going && dice(m) < sure) m.snag = .75 + .45 * dice(m);
 }
 
 // One moment of his life. x, z, yaw: where he stands and faces, on the field. t: the battle's clock.
@@ -81,7 +81,7 @@ export function tread(m, x, z, yaw, size, t, hurry, o) {
     const d = turnTo(yaw - m.yaw), most = 3.4 * dt; m.yaw += max(-most, min(most, d * soft(8)));
     m.push += (max(-1, min(1, (m.v - was) / dt / 3)) - m.push) * soft(5);
     m.tired += (o.tired - m.tired) * soft(1.5); m.duck += (o.duck - m.duck) * soft(3); m.ready += (o.ready - m.ready) * soft(2.2); m.mud += (o.mud - m.mud) * soft(3); m.flinch *= exp(-dt * 6);
-    m.trip *= exp(-dt * 2.6);
+    m.snag *= exp(-dt * 3.4); m.trip += (m.snag - m.trip) * soft(9); m.jolt += (m.flinch - m.jolt) * soft(22);
     move(m, dt, hurry, o, soft);
     idle(m, dt, t, o, soft);
   }
@@ -148,7 +148,7 @@ function idle(m, dt, t, o, soft) {
     if (o.run && o.flee && dice(m) < .3) m.gaze = m.rest > 0 ? 1.15 : -1.15;       // a man running away looks over his shoulder
     m.lookAt = t + (.7 + 4 * dice(m)) / m.restless;
   }
-  m.look += (m.gaze - m.look) * soft(4.5); m.dip += (m.nod - m.dip) * soft(3);
+  m.look += max(-3.2 * dt, min(3.2 * dt, (m.gaze - m.look) * soft(4.5))); m.dip += (m.nod - m.dip) * soft(3);
 }
 
 // From the feet, the rest of him.
@@ -172,7 +172,7 @@ function shape(m, t, o) {
   m.hipY += (low - m.hipY) * (dt >= .1 ? 1 : 1 - exp(-dt * 26)); m.hy = m.hipY - HIP;
   // The back leans into the going and against a blow. The shoulders turn against the hips and stay nearer level than they do.
   const breath = sin(t * (1.5 + 2.4 * m.tired) + m.heave) * (.006 + .030 * m.tired) * (1 - .5 * g);
-  m.bend = (m.lean + .030 * v + .10 * run + .05 * o.mud + .07 * m.tired) * g + m.hunch * (.4 + .6 * g) + .10 * m.push + .15 * m.duck + .34 * m.trip + .11 * o.fight + .26 * m.blow - .42 * m.flinch + breath + .022 * walk * cos(2 * a - .3);
+  m.bend = (m.lean + .030 * v + .10 * run + .05 * o.mud + .07 * m.tired) * g + m.hunch * (.4 + .6 * g) + .10 * m.push + .15 * m.duck + .34 * m.trip + .11 * o.fight + .26 * m.blow - 1.0 * min(.5, m.jolt) + breath + .022 * walk * cos(2 * a - .3);
   m.twist = (.15 * pace + .10 * run) * m.roll ** .5 * g * cos(a - .12) + m.shy * still;
   m.cant = (.050 * m.roll * pace * g * sin(a + .3) + m.onto * .062) + .04 * sin(t * .43 + m.heave) * still * m.restless * .5 + sore * .05;
   m.arm = (.30 * pace + .26 * run) * m.swing * g * cos(a - .15) + .22 * m.trip;
