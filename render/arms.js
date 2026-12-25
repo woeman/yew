@@ -6,7 +6,7 @@ const { sin, cos, PI, floor, max, min } = Math;
 const frac = x => x - floor(x);
 const pick = (i, s) => frac(sin((i + 1) * 12.9898 + s * 78.233) * 43758.5453);
 const GRIP = [-.285, 1.044, -.344];   // where that joint sits in the resting pose
-const OAK = [.13, .085, .05], ASH = [.24, .165, .095], STEEL = [.27, .29, .32], DARK = [.05, .04, .035], HEMP = [.38, .33, .24], PITCH = [.10, .07, .05];
+const OAK = [.13, .085, .05], ASH = [.24, .165, .095], STEEL = [.27, .29, .32], DARK = [.05, .04, .035], HEMP = [.38, .33, .24], HIDE = [.12, .065, .035], PITCH = [.10, .07, .05];
 
 class Shape {
   constructor() { this.p = []; this.c = []; this.i = []; }
@@ -40,11 +40,12 @@ class Shape {
   build() {
     let g = new T.BufferGeometry();
     const n = this.p.length / 3;
-    for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) this.p[3 * i + a] += GRIP[a];
+    const { joint = 8, at = GRIP } = this;
+    for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) this.p[3 * i + a] += at[a];
     g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i);
     g = g.toNonIndexed(); g.computeVertexNormals();
     const m = g.attributes.position.count, id = new Uint8Array(4 * m), w = new Uint8Array(4 * m);
-    for (let i = 0; i < m; i++) { id[4 * i] = 8; w[4 * i] = 255; }
+    for (let i = 0; i < m; i++) { id[4 * i] = joint; w[4 * i] = 255; }
     g.setAttribute('jointId', new T.BufferAttribute(id, 4)); g.setAttribute('influence', new T.BufferAttribute(w, 4, true));
     return g;
   }
@@ -60,6 +61,8 @@ const MAKE = {
   bow: s => { for (let j = 0; j < 8; j++) { const y = -.88 + j * .22, f = q => .16 * (1 - (q / .88) ** 2); s.bar(ASH, [-f(y), y, 0], [-f(y + .22), y + .22, 0], .013); } return s.bar(HEMP, [0, -.86, 0], [0, .86, 0], .003); },
   crossbow: s => s.slab(OAK, .024, [-.026, -.3], [.026, -.3], [.02, .4], [-.02, .4]).bar(DARK, [0, .36, 0], [-.21, .33, 0], .016).bar(DARK, [0, .36, 0], [.21, .33, 0], .016).bar(DARK, [-.21, .33, 0], [-.35, .25, 0], .011).bar(DARK, [.21, .33, 0], [.35, .25, 0], .011)
     .bar(HEMP, [-.35, .25, 0], [0, .08, .02], .004).bar(HEMP, [.35, .25, 0], [0, .08, .02], .004).bar(STEEL, [-.055, .4, 0], [-.055, .54, 0], .006).bar(STEEL, [.055, .4, 0], [.055, .54, 0], .006).bar(STEEL, [-.055, .54, 0], [.055, .54, 0], .006),
+  // A crossbowman's quiver of short bolts, hung from the belt at his right hip (joint 1), and the hook he spans the bow with.
+  quiver: s => { s.joint = 1; s.at = [.25, .72, .03]; s.rod(-.2, .13, .055, .075, HIDE, 7).rod(.11, .14, .08, .08, DARK, 7); for (let j = 0; j < 7; j++) s.rod(.1, .24 + .02 * (j % 3), .008, .012, j % 2 ? [.5, .46, .38] : ASH, 3, .04 * cos(j * 2.4), .04 * sin(j * 2.4)); return s.bar(STEEL, [-.14, .16, -.2], [-.14, .02, -.21], .008).bar(STEEL, [-.14, .02, -.21], [-.11, .05, -.23], .008); },
   torch: s => s.rod(-.35, .5, .016, .02, OAK).rod(.42, .68, .034, .05, PITCH, 6),
   banner: s => s.rod(-.95, 2.35, .022, .016, ASH).rod(2.35, 2.52, .02, .001, STEEL, 4),
 };
@@ -130,19 +133,23 @@ const UNDYED = [0xb9ab90, 0x9c8e78, 0xcabfa8, 0x8a7f72].map(h => ({ field: C(h),
 export const ENGLISH = { field: C(0xc6bca6), charge: C(0xa02a22), device: CHARGE.cross };
 export const FRENCH_LORD = HOUSES[0];
 // The same eight households on horse cloths, laid out as the horse rig expects: four across, two down.
-export function trapperSheet(old = false) {
+// `arms` paints other lords' arms in their place (render/arms1346.js).
+export function trapperSheet(arms = null) {
   const c = document.createElement('canvas'); c.width = c.height = 1024;
-  const x = c.getContext('2d'), atlas = chargeAtlas(old).image, one = document.createElement('canvas'); one.width = one.height = 128;
+  const x = c.getContext('2d'), atlas = chargeAtlas().image, one = document.createElement('canvas'); one.width = one.height = 128;
   const o = one.getContext('2d', { willReadFrequently: true });
   HOUSES.forEach((h, i) => {
     const X = i % 4 * 256, Y = floor(i / 4) * 512;
-    x.fillStyle = '#' + h.field.getHexString(); x.fillRect(X, Y, 256, 512);
-    // The charge from the atlas, white on black, becomes a stencil in the household's second colour.
-    o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, 128, 128); o.drawImage(atlas, h.device % 4 * 128, floor(h.device / 4) * 128, 128, 128, 0, 0, 128, 128);
-    const d = o.getImageData(0, 0, 128, 128), rgb = [h.charge.r, h.charge.g, h.charge.b].map(v => 255 * (v <= .0031 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));
-    for (let k = 0; k < d.data.length; k += 4) { d.data[k + 3] = d.data[k]; for (let q = 0; q < 3; q++) d.data[k + q] = rgb[q]; }
-    o.putImageData(d, 0, 0);
-    if (h.device === CHARGE.lilies || h.device === CHARGE.cross) for (const y of [0, 256]) x.drawImage(one, X, Y + y, 256, 256); else x.drawImage(one, X, Y, 256, 512);
+    if (arms) { x.save(); x.translate(X, Y); x.beginPath(); x.rect(0, 0, 256, 512); x.clip(); arms(x, i, 256, 512); x.restore(); }
+    else {
+      x.fillStyle = '#' + h.field.getHexString(); x.fillRect(X, Y, 256, 512);
+      // The charge from the atlas, white on black, becomes a stencil in the household's second colour.
+      o.globalCompositeOperation = 'source-over'; o.clearRect(0, 0, 128, 128); o.drawImage(atlas, h.device % 4 * 128, floor(h.device / 4) * 128, 128, 128, 0, 0, 128, 128);
+      const d = o.getImageData(0, 0, 128, 128), rgb = [h.charge.r, h.charge.g, h.charge.b].map(v => 255 * (v <= .0031 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - .055));
+      for (let k = 0; k < d.data.length; k += 4) { d.data[k + 3] = d.data[k]; for (let q = 0; q < 3; q++) d.data[k + q] = rgb[q]; }
+      o.putImageData(d, 0, 0);
+      if (h.device === CHARGE.lilies || h.device === CHARGE.cross) for (const y of [0, 256]) x.drawImage(one, X, Y + y, 256, 256); else x.drawImage(one, X, Y, 256, 512);
+    }
     for (let k = 0; k < 90; k++) { const w = pick(k + i * 90, 1) * 256, g = x.createLinearGradient(X + w - 9, 0, X + w + 9, 0), v = pick(k, 2) < .55 ? '0,0,0' : '255,240,215'; g.addColorStop(0, `rgba(${v},0)`); g.addColorStop(.5, `rgba(${v},${.03 + .07 * pick(k, 3)})`); g.addColorStop(1, `rgba(${v},0)`); x.fillStyle = g; x.fillRect(max(X, X + w - 9), Y, min(18, 256 - w), 512); }
     const mud = x.createLinearGradient(0, Y + 330, 0, Y + 512); mud.addColorStop(0, 'rgba(62,42,28,0)'); mud.addColorStop(1, 'rgba(62,42,28,.8)'); x.fillStyle = mud; x.fillRect(X, Y + 330, 256, 182);
     for (let k = 0; k < 70; k++) { x.fillStyle = `rgba(52,35,24,${.2 + .5 * pick(k + i, 4)})`; const r = 1 + 4 * pick(k, 7); x.beginPath(); x.arc(min(X + 252, max(X + 4, X + pick(k + i * 7, 5) * 256)), Y + 512 - pick(k, 6) ** 2 * 260 - 6, min(r, 3.5), 0, 7); x.fill(); }

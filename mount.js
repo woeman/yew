@@ -174,6 +174,8 @@ export function outfits(geometry){
   const shield=(a)=>J.getX(a)===SHIELD_ARM&&(P.getX(a)>.42||P.getY(a)>2.03||P.getY(a)<1.84);
   const noShield=(a,b,c)=>!shield(a)&&!shield(b)&&!shield(c);
   return {
+    // 1346: the shield still carried, and nothing on the horse but cloth.
+    ancient:make(tris(gear,()=>true),tris(cloth,()=>true),tris(body,()=>true),tris(face,()=>true)),
     knight:make([...tris(gear,noShield),...plate.map(v=>map.get(v))],tris(cloth,a=>J.getX(a)!==SHIELD_ARM),tris(body,()=>true),tris(face,()=>true)),
     squire:make(tris(gear,(a,b,c)=>noShield(a,b,c)&&!trapper(a)&&!isBack(a,b,c)&&!(J.getX(a)===1&&P.getY(a)<1.02&&P.getY(b)<1.02)),tris(cloth,a=>J.getX(a)!==SHIELD_ARM&&J.getX(a)!==1&&!trapper(a)),[...tris(body,()=>true),...back.map(v=>hide.get(v))],tris(face,()=>true)),
   };

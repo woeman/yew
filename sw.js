@@ -4,7 +4,7 @@
 const CACHE = 'yew-offline';
 const PAGE = './play.html';
 // Pictures chosen at random, which a first visit may not have fetched.
-const EXTRAS = ['the-draw', 'the-longbow', 'at-the-stakes', 'french-vanguard'].map(n => `./assets/loading/${n}.jpg`);
+const EXTRAS = ['the-draw', 'the-longbow', 'at-the-stakes', 'french-vanguard', 'crecy-genoese', 'crecy-blind-king', 'crecy-windmill', 'crecy-the-slope'].map(n => `./assets/loading/${n}.jpg`);
 
 self.addEventListener('install', e => {
   self.skipWaiting();

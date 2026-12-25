@@ -14,6 +14,26 @@ Text is in `data/crecy.js`. Checked against the encyclopedia article on the batt
 | "Let the boy win his spurs" † | Froissart says Edward refused help. Geoffrey le Baker says about twenty knights were sent and found the Prince's men resting. The game gives both. |
 | 1,542 lords and knights; English losses of 40, or nearer 300 | The heralds' count, the English roll-call and a modern estimate. |
 
+## Dress, arms and pictures
+
+Drawn in `render/arms1346.js`. The arms were checked against published lists of arms for each house; the lists of the dead come from the same encyclopedia article and a collection of chronicle extracts.
+
+| In the game | On record |
+| --- | --- |
+| Genoese under a banner of red and white lozenges, in padded coats, with no great shields | Carlo Grimaldi and Antonio Doria led them. The lozenges are Grimaldi's arms. That he flew them here is a guess. Genoa's own red cross is left out because it would look English. |
+| Alençon's men lead the second attack: blue strewn with lilies, a red border with silver discs | His arms. He was among the dead. |
+| King John: the silver lion of Bohemia quartered with the red lion of Luxembourg on blue and white bars | He used both lions. The order of the quarters is the usual one, not taken from his own seal. |
+| His household all in Luxembourg's arms | A simplification, so that players can pick them out. |
+| Reins from his horse to the two nearest knights † | Froissart. How they were tied is not known. |
+| Flanders, Lorraine, Harcourt and Blois in the other attacks | All four lost their lord at Crécy. Which attack each man rode in is not known. |
+| Small wooden shields, mail on arms and legs, coats and horse cloths in the lord's arms | Usual for the 1340s. |
+| No armour on the horses | The article says the French horses had none. Cloth covers were common and are assumed here. |
+| Royal arms strewn with lilies | The three-lily shield came later in the century. |
+
+Still wrong for 1346: the helmets are the pointed, visored bascinets of the 1415 model, a generation or more too late, and the plate at knee and elbow is heavier than most men had.
+
+The loading pictures are imagined scenes. `crecy-genoese`, `crecy-blind-king` and `crecy-windmill` were painted with an image model (Muse Image 2) for Yew, to match `crecy-the-slope`, which came from the ChatGPT art batches. In the windmill picture the tips of the bows curl more than a longbow's would. The facts beside them (`data/loading.js`) rest on the sources above; the books they name were not opened.
+
 ## What the game adds
 
 - Six waves, their order after the first two, and every number of men.

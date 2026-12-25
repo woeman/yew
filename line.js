@@ -303,30 +303,53 @@ export async function loadLine() {
 // still: nobody moves, as with the dead, so all of them share one pose.
 // coat: an atlas of charges; the pale cloth in the paint is dyed per man (see dress). bare: leave out the bill
 // that is part of the billman's mesh. kit: weapons to load, {name: geometry or {geometry, map}}.
-function dye(material,atlas) {
+// mail: before about 1350 plate covered little but the knees and elbows, so the bare steel of the limbs is drawn as mail.
+function dye(material,atlas,mail=false) {
   const before=material.onBeforeCompile;
-  material.customProgramCacheKey=()=>'yew-coat-v1';
+  material.customProgramCacheKey=()=>'yew-coat-v2'+mail;
   material.onBeforeCompile=shader=>{
     before(shader);
     shader.uniforms.charges={value:atlas};
     shader.vertexShader='attribute vec4 field; attribute vec3 charge; varying vec4 vField; varying vec3 vCharge,vRest;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vField=field; vCharge=charge; vRest=position;');
-    shader.fragmentShader='uniform sampler2D charges; varying vec4 vField; varying vec3 vCharge,vRest; float yewCloth,yewHide;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform sampler2D charges; varying vec4 vField; varying vec3 vCharge,vRest; float yewCloth,yewHide,yewMail=0.;\n'+shader.fragmentShader
       .replace('#include <map_fragment>',`#include <map_fragment>
         float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11));
         yewCloth=smoothstep(.28,.42,lum);
         yewHide=smoothstep(.10,.32,(diffuseColor.r-diffuseColor.b)/max(lum,.01))*(1.-yewCloth);
         vec2 at=clamp(vec2(vRest.x/.36+.5,(1.40-vRest.y)/.42),vec2(.02),vec2(.98));
         float cell=floor(vField.a+.5);
-        float drawn=texture2D(charges,vec2((mod(cell,4.)+at.x)*.25,1.-(floor(cell/4.)+at.y)*.5)).r;
+        vec3 drawn=texture2D(charges,vec2((mod(cell,4.)+at.x)*.25,1.-(floor(cell/4.)+at.y)*.5)).rgb;
         diffuseColor.rgb=mix(diffuseColor.rgb*1.25,diffuseColor.rgb*1.4*mix(vField.rgb,vCharge,drawn),yewCloth);
+${mail?`float limb=smoothstep(.17,.21,abs(vRest.x))*smoothstep(.8,.86,vRest.y)*(1.-smoothstep(.03,.05,abs(vRest.y-1.12)));
+        limb=max(limb,smoothstep(.54,.60,vRest.y)*(1.-smoothstep(.88,.94,vRest.y)));
+        limb=max(limb,smoothstep(1.40,1.43,vRest.y)*(1.-smoothstep(1.50,1.53,vRest.y)))*(1.-max(yewCloth,yewHide));
+        vec2 link=vec2(vRest.y,vRest.x+vRest.z)*430.;
+        float rings=sin(link.x)*sin(link.y)*(1.-smoothstep(.5,1.3,max(fwidth(link.x),fwidth(link.y))));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.12,.13)*(1.+.8*rings),limb*.95); yewMail=limb;`:''}
         // Plough mud, thickest on the feet and splashed to the thigh.
         float splash=sin(vRest.x*61.+vField.r*40.)*sin(vRest.y*47.+vRest.z*53.)*.5+.5;
         float mud=smoothstep(.95,.05,vRest.y+.42*splash)*.86;
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.052,.032),mud);
         yewHide=max(yewHide,mud);`)
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.36,.86,max(yewCloth,yewHide));')
-      .replace('#include <metalnessmap_fragment>','float metalnessFactor=.62*(1.-max(yewCloth,yewHide));');
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.36,.86,max(max(yewCloth,yewHide),yewMail*.7));')
+      .replace('#include <metalnessmap_fragment>','float metalnessFactor=.62*(1.-max(max(yewCloth,yewHide),yewMail*.5));');
+  };
+  return material;
+}
+// A shield's face shows its bearer's arms, from the same atlas as his coat; the back is bare wood.
+function blazon(material,atlas) {
+  const before=material.onBeforeCompile;
+  material.customProgramCacheKey=()=>'yew-shield-v1';
+  material.onBeforeCompile=shader=>{
+    before(shader);
+    shader.uniforms.charges={value:atlas};
+    shader.vertexShader='attribute vec4 field; attribute vec3 charge; attribute vec2 face; varying vec4 vField; varying vec3 vCharge; varying vec2 vFace;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vField=field; vCharge=charge; vFace=face;');
+    shader.fragmentShader='uniform sampler2D charges; varying vec4 vField; varying vec3 vCharge; varying vec2 vFace;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`float cell=floor(vField.a+.5); vec2 at=clamp(vFace,vec2(.02),vec2(.98));
+        vec3 drawn=texture2D(charges,vec2((mod(cell,4.)+at.x)*.25,1.-(floor(cell/4.)+at.y)*.5)).rgb;
+        diffuseColor.rgb=gl_FrontFacing?mix(vField.rgb,vCharge,drawn):vec3(.16,.10,.06);`);
   };
   return material;
 }
@@ -373,7 +396,7 @@ export function boneRows(count,max) {
   return {bones,texture,send(rows){if(claimed)texture.image.height=Math.max(1,Math.min(max,rows));texture.needsUpdate=true;}};
 }
 const TALL=1.8, SMALL_MAN=58;   // metres, and the height in pixels below which a man is drawn light
-export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null,still=false}={}) {
+export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,normal=false,palette=false,coat=null,bare=false,kit=null,still=false,mail=false}={}) {
   // palette: the distant mesh is painted one colour per triangle from a small swatch texture.
   const [body,far,mini,map,normalMap]=await parts(file,bow,{near:useNear,normal,palette});
   const {near,count,clips,evaluate}=body;
@@ -384,7 +407,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   const steel=skin(new T.MeshStandardMaterial({map,metalness:normal?.6:.47,roughness:normal?.42:.38,color:normal?0xffffff:0xd9e2f1,...extra}),texture);
   // The simplified distant mesh has a few open seams; draw both faces so they never show as holes.
   if(palette&&!useNear)cloth.side=T.DoubleSide;
-  if(coat){dye(cloth,coat);dye(steel,coat);}
+  if(coat){dye(cloth,coat,mail);dye(steel,coat,mail);}
   const root=new T.Group();root.name=file+' • crowd';
   // What each man is given. commit copies the men in sight into the mesh that suits their size.
   const matrix=new Float32Array(16*max),colour=new Float32Array(3*max),field=coat&&new Float32Array(4*max),charge=coat&&new Float32Array(3*max);
@@ -412,7 +435,8 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
   // Weapons ride on the same joint palette: one small mesh for each kind.
   const arms=Object.entries(kit||{}).map(([name,made])=>{
     const wm=skin(new T.MeshStandardMaterial({vertexColors:true,map:made.map||null,roughness:.55,metalness:made.map?0:.25,side:T.DoubleSide}),texture);
-    return {held:made.held||name,...batch(share(made.geometry||made),wm,file+' • '+name,false)};
+    if(made.arms){wm.vertexColors=false;wm.roughness=.7;wm.metalness=0;blazon(wm,coat);}
+    return {held:made.held||name,...batch(share(made.geometry||made),wm,file+' • '+name,!!made.arms)};
   });
   const batches=[...new Set([full,small,...arms])];
   function add(own,i) {
@@ -447,7 +471,7 @@ export async function loadCrowd(file,bow,max,{near:useNear=false,tint=null,norma
       for(let i=0;i<n;i++){
         if(seen[i]===UNSEEN)continue;
         last=i;add(seen[i]===SMALL?small:full,i);
-        if(arms.length)for(const w of arms)if(w.held===held[i])add(w,i);
+        if(arms.length)for(const w of arms)if(w.held===held[i]||w.held==='all')add(w,i);
       }
       for(const {mesh:w,k,sent} of batches){
         w.count=k;w.visible=k>0;
