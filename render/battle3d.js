@@ -369,7 +369,7 @@ export async function makeBattlefield(canvas, b) {
         m.dist += a.speed * dt;
         const w = place(a), hurt = a.hit ? max(0, 1 - (b.t - a.hit) * 2.2) : 0;
         m.place(w.x, w.z, a.face, 1 + (big - 1) * .8);
-        m.pose(m.dist, t, a.speed, max(a.state === 'refuse' ? 1 : 0, hurt), 0);
+        m.pose(m.dist, t, a.speed, max(a.state === 'refuse' ? 1 : 0, hurt), 0, a.state === 'melee' ? 1 : 0);
         if (m.seen === UNSEEN) continue;
         fx.shadow(w.x, w.z, 1 + (big - 1) * .8, HORSE);
         struck(a, w);
