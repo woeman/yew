@@ -41,7 +41,11 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `data/campaign.js` holds the roll of companies, the road between battles with its choices, and `CARRY`, the numbers for what carries over.
 - `campaign.js` is the campaign's record and rules, with no page code: `hostOf` gives the simulation its army, `settle` takes back what is left. It is kept in this browser. A lost battle is fought again with the army as it was.
 - `road.js` draws the map and the pages between battles. Each battle is a fresh page load.
-- `render/scenery.js` gives each `look` its light, ground and landmarks: Harfleur's walls and the great guns, Corbie's fields, the Somme and its broken causeway.
+- `render/scenery.js` gives each `look` its season, ground and landmarks: Harfleur's walls, guns and siege camp, Corbie's fields, the Somme and its broken causeway. Nothing tall is planted where the camera flies as a battle opens (`FLIGHTS`).
+- `render/ground.js` paints each battlefield once, on the graphics chip, when the battle loads: field strips, roads and ruts from the tracks the French use, trampled ground, craters, and the shadows of everything with `userData.casts`. While you play it only adds grain, mud, puddles and light. The ground is flat (y = 0) wherever men fight.
+- `render/plants.js` draws the trees, hedges, reeds and grass, and holds `Kit`, which builds a whole camp or wood as one mesh sharing one picture. `render/camp.js` uses it for tents, carts, wicker, fires, burnt houses and ships.
+- `render/horizon.js` lays the country beyond the field, out to the skyline, and the rivers and floods.
+- `assets/GroundGrain.webp` is the close grain of grass and earth. `python3 tools/grain.py` makes it.
 - `data/choices.js` and `sim/choices.js` hold the decisions put to the player at Agincourt: walk forward or wait, and what becomes of the prisoners. `press` measures the breath the mud has left the French men-at-arms, which decides how a charge by the archers goes.
 - `docs/campaign-history.md` says what is on record and what the game adds.
 - `node tests/choices.test.mjs` checks the decisions at Agincourt.
