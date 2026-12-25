@@ -35,7 +35,7 @@ h1,h2,b{font-weight:400}
 #fp-out{--x:4;--y:3}
 
 /* ---------------------------------------------------------------- enamel: buttons */
-#deploy button,#council .shop button,#council #upgrades button,#council #ask button,#tray button,.act,#hand button,#lanes button,#rally,#press,#fp-bar button,#road-out,.levels button,.spoils .level-btn,#battles .level-btn,.hall-body>.level-btn,.flank{
+#deploy button,#council .shop button,#council #upgrades button,#council #ask button,#tray button,.act,#hand button,#lanes button,#rally,#press,#fp-bar button,#road-out,#road-skip,.levels button,.spoils .level-btn,#battles .level-btn,.hall-body>.level-btn,.flank{
   background:none;border:0 solid transparent;border-image:var(--blue)/19px;text-shadow:0 1px 3px #04081c;color:#fdeccd}
 #deploy button.on,#deploy .go,#tray button.on,.act.hot,#hand button.on,.levels button.on,.flank,#host.aiming #lanes button:not(:disabled){border-image:var(--red)/19px;background:none;text-shadow:0 1px 3px #2a0505}
 #deploy button.on,#tray button.on,#hand button.on,#deploy .go:enabled{filter:drop-shadow(0 0 7px #ffb84daa)}
@@ -119,7 +119,7 @@ button:active{transform:translateY(2px) scale(.985)}
 /* the council: a sheet of vellum on the table */
 #council{background:none;border:18px solid transparent;border-image:var(--vellum)/84px;max-width:480px;padding:7px 7px 3px;color:var(--ink);text-shadow:none;filter:drop-shadow(0 -4px 18px #000b);animation:unroll .42s var(--ease);scrollbar-width:none;bottom:calc(var(--bottom) + 56px);max-height:64vh}
 @keyframes unroll{from{opacity:0;transform:translateY(34px)}}
-#council .overline{font:400 clamp(20px,5.9vw,25px)/1.1 Fell;letter-spacing:0;text-transform:none;color:var(--rubric);justify-content:center;text-align:center;padding:0 24px}
+#council .overline{font:400 clamp(19px,5.1vw,25px)/1.1 Fell;letter-spacing:0;text-transform:none;color:var(--rubric);justify-content:center;text-align:center;padding:0 24px}
 #council-text{font-size:16px;line-height:1.22;margin:6px 2px 8px}
 #council-text .sum{color:var(--ink2)}
 #council-text .warn{color:#a02418}
@@ -317,7 +317,7 @@ body.leaving #game:after{opacity:1;pointer-events:auto}
   #card[data-end] .panel:before{position:absolute;left:28px;top:28px;bottom:28px;width:calc(min(38%,270px) - 44px);height:auto;margin:0}
   .primary{min-height:50px;font-size:21px}#card .buttons{flex-direction:row}
   #top{height:50px}#stats{top:calc(var(--top) + 54px)}
-  #council{max-width:800px;max-height:calc(100vh - 100px);padding:2px 12px}#council .shop button{--s:28px}#council.asking{max-height:84vh}
+  #council{max-width:800px;max-height:calc(100vh - 100px);padding:2px 12px}#council .shop button{--s:34px;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:center;justify-items:center;column-gap:10px;padding:3px}#council .shop button:before{grid-row:1/4;align-self:center;margin:0}#council.asking{max-height:84vh}#council p{margin-block:3px;line-height:1.2}#council blockquote{margin-block:4px;line-height:1.15}#council #upgrades button{padding-block:1px}
   #deploy .tools button{min-height:58px;--s:26px}#tray button{min-height:52px;--s:24px}
   #hand button{min-height:60px;--s:26px}#toast,#tutor,body[data-screen=council] #tutor,body[data-screen=deploy] #tutor{top:calc(var(--top) + 86px)}
 }
