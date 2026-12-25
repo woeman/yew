@@ -134,7 +134,52 @@ async function load(name) {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export async function loadMounts(){
+// For the tower defence field. Sources for 1415 give the horses armour on the head, and good plate had
+// made the knight's shield rare, so: a steel chanfron, no shield, and a second horse for squires with
+// neither cloth nor chanfron. All three index the same vertices, so nothing is stored twice.
+const SHIELD_ARM=19, CLOTHS=[2,11], MUZZLE=32;
+function outfits(geometry){
+  const P=geometry.attributes.position,N=geometry.attributes.normal,J=geometry.attributes.skinIndex,ix=geometry.index.array,[gear,cloth,body,face]=geometry.groups;
+  const tris=(g,keep)=>{const out=[];for(let i=g.start;i<g.start+g.count;i+=3)if(keep(ix[i],ix[i+1],ix[i+2]))out.push(ix[i],ix[i+1],ix[i+2]);return out;};
+  // The chanfron is the front of the horse's own face, raised a finger's breadth and turned to steel.
+  const eye=v=>Math.hypot(Math.abs(P.getX(v))-.105,P.getY(v)-1.80,P.getZ(v)-1.09)<.05;
+  const plate=tris(face,(a,b,c)=>[a,b,c].every(v=>J.getX(v)===MUZZLE&&N.getZ(v)>.22&&P.getY(v)>1.47&&P.getY(v)<1.97&&!eye(v)));
+  const base=P.count,map=new Map();
+  for(const v of plate)if(!map.has(v))map.set(v,base+map.size);
+  // Under the cloth the model has only a lining. On a squire's horse that lining is the horse's own back,
+  // so it takes the hide, laid on from the side.
+  const lining=v=>J.getX(v)===1&&P.getY(v)>1.02&&P.getY(v)<1.64&&(Math.abs(P.getZ(v))>.36||P.getY(v)<1.5);
+  const isBack=(a,b,c)=>lining(a)&&lining(b)&&lining(c)&&span(a,b,c)>.0016;
+  const span=(a,b,c)=>{const u=[0,1,2].map(k=>P.array[3*b+k]-P.array[3*a+k]),w=[0,1,2].map(k=>P.array[3*c+k]-P.array[3*a+k]);
+    return Math.hypot(u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0])/2;};
+  const back=tris(gear,isBack),hide=new Map();
+  for(const v of back)if(!hide.has(v))hide.set(v,base+map.size+hide.size);
+  const total=base+map.size+hide.size, wide={};
+  for(const [name,a] of Object.entries(geometry.attributes)){
+    const n=a.itemSize,arr=new a.array.constructor(total*n);arr.set(a.array);
+    for(const part of [map,hide])for(const [v,w] of part)for(let k=0;k<n;k++)arr[w*n+k]=a.array[v*n+k];
+    wide[name]=new T.BufferAttribute(arr,n,a.normalized);
+  }
+  const steel=new T.Color(0x8d929c);
+  for(const [v,w] of map){
+    for(let k=0;k<3;k++)wide.position.array[3*w+k]+=N.array[3*v+k]*.016;
+    steel.toArray(wide.color.array,3*w);wide.finish.array.set([0,95,150],3*w);
+  }
+  for(const [v,w] of hide)wide.uv.array.set([.12+.3*(P.getZ(v)+1.05),.60+.5*(P.getY(v)-1.05)],2*w);
+  const make=(...parts)=>{const g=new T.BufferGeometry(),all=[];
+    for(const [name,a] of Object.entries(wide))g.setAttribute(name,a);
+    parts.forEach((p,i)=>{g.addGroup(all.length,p.length,i);for(const v of p)all.push(v);});g.setIndex(all);return g;};
+  const trapper=(a)=>CLOTHS.includes(J.getX(a));
+  // The straps and rim of the shield hang outside the forearm.
+  const shield=(a)=>J.getX(a)===SHIELD_ARM&&(P.getX(a)>.42||P.getY(a)>2.03||P.getY(a)<1.84);
+  const noShield=(a,b,c)=>!shield(a)&&!shield(b)&&!shield(c);
+  return {
+    knight:make([...tris(gear,noShield),...plate.map(v=>map.get(v))],tris(cloth,a=>J.getX(a)!==SHIELD_ARM),tris(body,()=>true),tris(face,()=>true)),
+    squire:make(tris(gear,(a,b,c)=>noShield(a,b,c)&&!trapper(a)&&!isBack(a,b,c)&&!(J.getX(a)===1&&P.getY(a)<1.02&&P.getY(b)<1.02)),tris(cloth,a=>J.getX(a)!==SHIELD_ARM&&J.getX(a)!==1&&!trapper(a)),[...tris(body,()=>true),...back.map(v=>hide.get(v))],tris(face,()=>true)),
+  };
+}
+
+export async function loadMounts({field=null}={}){
   const [bank,gear,arms,bay,blaze,dark,grey,greyFace,normal,faceNormal]=await Promise.all(files.map(name=>loadAsset(()=>load(name))));
   const {geometry,joints,bind,clips,stride}=bank;
   const [charge,drive,idle,brace,death]=clips;
@@ -150,6 +195,13 @@ export async function loadMounts(){
     coat(i===2?grey:bay,normal,c,.96),
     coat(i===2?greyFace:i===0||i===3?blaze:dark,faceNormal,c,.86)
   ]);
+
+  // field: a painted sheet of eight household cloths in the same layout as MountArms.jpg.
+  const wear=field&&outfits(geometry);
+  if(field)for(const d of devices){const m=d.map;d.map=field.clone();d.map.repeat.copy(m.repeat);d.map.offset.copy(m.offset);d.map.needsUpdate=true;d.roughness=.9;m.dispose();}
+  const leather=field&&gearMaterial(gear);
+  if(leather){leather.name='Leather and dull iron';leather.color.set(0xc9b8a4);leather.metalness=.2;}
+  const wool=field&&[0x6e5a44,0x5b4a48,0x54583f,0x4d5564].map(c=>new T.MeshStandardMaterial({name:'Squire’s coat',color:c,roughness:.95,metalness:0,side:T.DoubleSide}));
 
   return function createMount(index=0){
     const root=new T.Group();
@@ -204,6 +256,13 @@ export async function loadMounts(){
       }
     }
     pose();
-    return {root,shield,pose};
+    // Dress a horse that is being used again: a household's cloth, or a squire's plain gear.
+    function dress(house,squire){
+      if(!field)return;
+      mesh.geometry=squire?wear.squire:wear.knight;
+      mesh.material=[squire?leather:equipment,squire?wool[house%4]:devices[house%8],...coats[index%6]];
+    }
+    dress(index,false);
+    return {root,shield,pose,dress};
   };
 }
