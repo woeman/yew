@@ -40,7 +40,7 @@ export const HARFLEUR = {
       leaders: [{ type: 'banner', name: 'Banner lord', why: 'While his banner flies, his men will not break.' }],
       groups: [{ type: 'footMaa', count: 28, route: 'centre', delay: 0, aim: 'centre' }, { type: 'banner', count: 1, delay: 0, attach: 0 }, { type: 'crossbow', count: 14, route: 'right', delay: 6 }] },
     { name: 'The last sally', herald: 'Everyone who can still carry a weapon: men-at-arms in the centre, crossbows behind their great shields, and torches on the right.',
-      history: 'The next day the English stormed the bulwark before the gate with fire arrows. Two days later the town agreed to talk.',
+      history: 'The next day the English stormed the bulwark before the gate with fire arrows. Two days later the town agreed to surrender if no help came by the 22nd.',
       leaders: [{ type: 'torch', name: 'Torch-bearer', why: 'The rest light their fires from his.' }, { type: 'banner', name: 'Banner lord', why: 'The last lord still leading men out.' }],
       groups: [{ type: 'footMaa', count: 30, route: 'centre', delay: 0, aim: 'centre' }, { type: 'banner', count: 1, delay: 0, attach: 0 },
                { type: 'torch', count: 22, route: 'right', delay: 4 }, { type: 'pavisier', count: 12, route: 'left', delay: 2 }, { type: 'crossbow', count: 14, route: 'left', delay: 5 }] },
@@ -67,21 +67,21 @@ export const CORBIE = {
   hint: 'There are no stakes. Volleys, and men-at-arms where the horses will strike, are all that stops them.',
   waves: [
     { name: 'Out of the town', herald: 'Horsemen on the right, light foot on the left. Nothing stands between the horses and your archers. Volley early, and shoot at the horses.',
-      history: 'The garrison of Corbie rode out and seized the banner of Guienne from Lord Bourchier. John Bromley, a groom of the king’s chamber, won it back.',
+      history: 'The garrison of Corbie rode out and was beaten back. A later story says they seized the banner of Guienne and that John Bromley, a groom of the king’s chamber, won it back. No chronicle of the march mentions it.',
       leaders: [{ type: 'mountedMaa', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
       groups: [{ type: 'mountedMaa', count: 10, route: 'right', delay: 0, aim: 'right' }, { type: 'coutilier', count: 14, route: 'left', from: 40, delay: 2 }] },
     { name: 'They ride for the banners', herald: 'Horsemen on both sides now, and men-at-arms on foot in the centre behind them. They want the banners.',
-      history: 'Two men-at-arms taken here told Henry that the French meant to ride down his archers with hundreds of armoured horses.',
+      history: 'Two French men-at-arms were taken here. Soon afterwards prisoners warned that the French meant to ride down Henry’s archers with hundreds of armoured horses.',
       leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'mountedMaa', route: 'right', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
       groups: [{ type: 'mountedMaa', count: 8, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 8, route: 'right', delay: 4, aim: 'right' }, { type: 'footMaa', count: 14, route: 'centre', from: 70, delay: 2, aim: 'centre' }] },
   ],
-  won: 'The banners are saved and the horsemen are gone. Two prisoners have something to tell the king.',
+  won: 'The banners are saved and the horsemen are gone. The prisoners have something to tell the king.',
 };
 
 // 19 October 1415. Archers alone on the far bank of the Somme.
 export const BETHENCOURT = {
   id: 'bethencourt', name: 'Béthencourt', title: 'The Far Bank', date: '19 October 1415', place: 'on the Somme',
-  blurb: 'The archers have waded the Somme first. Until the causeway is mended they are alone on the far bank, and the French have seen them.',
+  blurb: 'The archers have waded the Somme first. Until the men-at-arms can follow they are alone on the far bank, and the French have seen them.',
   start: 60, shop: [], arrivals: { menAtArms: 0 },
   look: 'river',
   field: { depth: 220, behind: 70, halfWidthNear: 60, halfWidthFar: 84, wetBase: .3, wetNoise: .2, centreWet: .06, flood: false },
@@ -97,7 +97,7 @@ export const BETHENCOURT = {
   hint: 'Now you have stakes. The French are horsemen: plant them where the paths meet your line.',
   waves: [
     { name: 'Alone on the bank', herald: 'French horsemen from the villages, down both sides. The men-at-arms are still across the water. Trust the stakes.',
-      history: 'Two hundred archers waded through the marsh, waist deep, to hold the far bank while the causeway was mended.',
+      history: 'Archers waded over first. Men-at-arms followed on foot under Sir John Cornwall and Sir Gilbert Umfraville, to hold the far bank while the causeway was mended.',
       leaders: [{ type: 'varlet', name: 'Lead rider', why: 'Drop him and the riders scatter.' }],
       groups: [{ type: 'varlet', count: 16, route: 'left', delay: 0 }, { type: 'mountedMaa', count: 8, route: 'right', delay: 5, aim: 'right' }] },
     { name: 'The villages rise', herald: 'The first men-at-arms are over. French foot are coming down the middle with crossbows on the left.',
@@ -105,7 +105,7 @@ export const BETHENCOURT = {
       leaders: [{ type: 'crossbow', name: 'Captain of crossbows', why: 'Drop him and his men lose heart.' }],
       groups: [{ type: 'coutilier', count: 20, route: 'centre', from: 40, delay: 0 }, { type: 'crossbow', count: 14, route: 'left', from: 40, delay: 2 }, { type: 'footMaa', count: 12, route: 'right', from: 80, delay: 5 }] },
     { name: 'Until nightfall', herald: 'Their last effort before dark: armoured horse on both wings and men-at-arms in the centre. Hold, and the whole army is across.',
-      history: 'The army began to cross about one in the afternoon. The last men were over an hour after nightfall.',
+      history: 'The main army began to cross about one in the afternoon. The last men were not over until about an hour after dark.',
       leaders: [{ type: 'mountedMaa', route: 'left', name: 'Lead rider', why: 'Drop him and the charge falters.' }, { type: 'mountedMaa', route: 'right', name: 'Lead rider', why: 'Drop him and the charge falters.' }],
       groups: [{ type: 'mountedMaa', count: 11, route: 'left', delay: 0, aim: 'left' }, { type: 'mountedMaa', count: 11, route: 'right', delay: 3, aim: 'right' }, { type: 'footMaa', count: 18, route: 'centre', from: 90, delay: 2, aim: 'centre' }] },
   ],

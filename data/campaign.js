@@ -1,6 +1,6 @@
 // Yew • the campaign of 1415: who marches, the road between the battles, and the choices on it.
 // The places, dates and events are on record (docs/campaign-history.md). The company leaders are
-// made-up men doing a real job: a vintenar led twenty archers.
+// made-up men. Leading twenty archers was a real job, the vintenar’s.
 export const ROLL = [
   { key: 'ashton', name: 'Hugh Ashton', shire: 'Cheshire', unit: 'archers' },
   { key: 'fenner', name: 'Wat Fenner', shire: 'Kent', unit: 'archers' },
@@ -35,8 +35,8 @@ export const PLACES = {
 // A choice changes the army through `do`; `after` says what was really done.
 export const ROADS = [
   { battle: 'harfleur', steps: [
-    { at: 'harfleur', date: '13 August 1415', title: 'The landing', text: 'Henry V lands near the mouth of the Seine with about 11,000 men, most of them archers. Before he can go anywhere he must take Harfleur, the port that guards the river.' },
-    { at: 'harfleur', date: '15 September', title: 'Four weeks of guns', text: 'Twelve great guns have broken the walls by day, and each night the garrison has filled the gaps. Your companies hold the trenches before the Leure gate. The gate is opening.' },
+    { at: 'harfleur', date: '14 August 1415', title: 'The landing', text: 'Henry V lands near the mouth of the Seine with about 11,000 men, most of them archers. Before he can go anywhere he must take Harfleur, the port that guards the river.' },
+    { at: 'harfleur', date: '15 September', title: 'Four weeks of guns', text: 'Great guns have battered the walls day after day, and each night the garrison has filled the gaps. Your companies hold the trenches before the Leure gate. The gate is opening.' },
   ] },
   { battle: 'corbie', steps: [
     { at: 'harfleur', date: '22 September', title: 'Harfleur surrenders', sick: true, text: 'The town is won, but dysentery has been in the camp for weeks. More than 1,300 sick men are sent home by ship.' },
@@ -46,7 +46,7 @@ export const ROADS = [
         { label: 'Two thousand more arrows', effect: '+2,000 arrows, but hungry men tire sooner', do: { arrows: 2000, vigour: .8 } },
       ], after: 'Henry’s men carried food for eight days. The march took more than twice that.' } },
     { at: 'blanchetaque', via: ['arques', 'eu'], date: '13 October', title: 'The ford is held', text: 'Arques and Eu have given bread and wine to be left in peace. But the ford at Blanchetaque, which Edward III crossed in 1346, is full of sharpened stakes, and a prisoner says 6,000 men wait behind it. The army turns inland.' },
-    { at: 'corbie', via: ['boves'], date: '17 October', title: 'Along the wrong bank', text: 'Every bridge is broken or guarded, and a French army keeps pace on the far side. The food is gone. Outside Corbie, horsemen ride out at the column.' },
+    { at: 'corbie', via: ['boves'], date: '17 October', title: 'Along the wrong bank', text: 'Every bridge is broken or guarded, and a French army keeps pace on the far side. Food is running short. Outside Corbie, horsemen ride out at the column.' },
   ] },
   { battle: 'bethencourt', steps: [
     { at: 'corbie', date: '17 October', title: 'What the prisoners said', text: 'The French mean to ride down the archers with hundreds of armoured horses. You have just seen what horses do to archers in the open.',
@@ -55,16 +55,16 @@ export const ROADS = [
         { label: 'Half cut stakes, half rest', effect: 'Half the stakes, and 2 men a company return', do: { stakes: .5, men: 2 } },
       ], after: 'Henry ordered every archer to cut a stake about six feet long, sharpened at both ends.' } },
     { at: 'nesle', date: '18 October', title: 'Across the bend', text: 'The river bends north here. The French must march round it and the English cut straight across. Near Nesle someone tells Henry of two crossings left unguarded.' },
-    { at: 'bethencourt', date: '19 October', title: 'The broken causeway', text: 'The causeway over the marsh has been cut in the middle. The archers go first, wading in single file. The men-at-arms must wait until it is mended.' },
+    { at: 'bethencourt', date: '19 October', title: 'The broken causeway', text: 'The causeway over the marsh has been cut in the middle. The archers go first, wading in single file, and men-at-arms will follow on foot. The horses and the rest of the army must wait until it is mended.' },
   ] },
   { battle: 'agincourt', steps: [
-    { at: 'athies', date: '20 October', title: 'Three heralds', text: 'French heralds ride in and kneel. Their lords will fight Henry before he reaches Calais. He answers that he is going straight there, and will not hide.',
+    { at: 'athies', date: '20 October', title: 'Three heralds', text: 'Three French heralds ride in. Their lords will fight Henry before he reaches Calais. He answers that he is going straight there, and will not hide.',
       choice: { key: 'heralds', options: [
-        { label: 'Rest the day in battle order', effect: 'Up to 3 hurt men a company return', do: { men: 3 } },
+        { label: 'Rest the day and make ready', effect: 'Up to 3 hurt men a company return', do: { men: 3 } },
         { label: 'March on at once', effect: 'Time to gather 1,500 spent arrows and cut 30 more stakes', do: { arrows: 1500, extraStakes: 30 } },
-      ], after: 'Henry drew his men up ready to fight that Sunday. No attack came, and they marched on the Monday.' } },
-    { at: 'blangy', via: ['albert'], date: '24 October', title: 'The road is closed', text: 'Four days of rain. As the army climbs from the river at Blangy, scouts see the French filling the valley ahead, more men than anyone can count.' },
-    { at: 'agincourt', date: '25 October', title: 'Saint Crispin’s Day', text: 'Henry ordered silence in the camp all night. It has rained until dawn on fresh ploughed land, and the French stand between two woods across the road to Calais.' },
+      ], after: 'The army stayed put that Sunday, and Henry told his men to be ready to fight next day. On the Monday they marched out armed for battle, but no attack came.' } },
+    { at: 'blangy', via: ['albert'], date: '24 October', title: 'The road is closed', text: 'Scouts bring word of a great French army close by. The English hurry over the river at Blangy and climb the hill. From the top they see the French filling the valley, more men than anyone can count.' },
+    { at: 'agincourt', date: '25 October', title: 'Saint Crispin’s Day', text: 'Henry ordered silence in the camp all night. It has rained for most of the night on fresh ploughed land, and the French stand between two woods across the road to Calais.' },
   ] },
 ];
-export const HOME = { at: 'calais', date: '29 October', title: 'Calais', text: 'Four days after the battle the army walks into Calais. The march was planned as eight days. With the battle it took three weeks.' };
+export const HOME = { at: 'calais', date: '29 October', title: 'Calais', text: 'Four days after the battle Henry rides into Calais. Most of his hungry men are kept outside the walls. The march was planned as eight days. With the battle it took three weeks.' };

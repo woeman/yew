@@ -386,7 +386,7 @@ function finishRoad(s, won) {
 // After Calais: the whole campaign on one page.
 function chronicle() {
   const sum = k => camp.log.reduce((n, l) => n + l[k], 0), best = [...camp.companies].sort((p, q) => q.kills - p.kills)[0];
-  card('Harfleur to Calais', 'The roll of 1415', `<p>${C.armySize(camp)} men march into Calais, under captains who landed with ${camp.companies.reduce((n, k) => n + k.start, 0)}. They loosed ${sum('arrows').toLocaleString('en-GB')} arrows and beat ${sum('french').toLocaleString('en-GB')} French, ${sum('captured')} of them taken for ransom.</p><p>${best.name}’s ${best.shire} men brought down the most: ${best.kills}.</p>`,
+  card('Harfleur to Calais', 'The roll of 1415', `<p>${C.armySize(camp)} men reach Calais, under captains who landed with ${camp.companies.reduce((n, k) => n + k.start, 0)}. They loosed ${sum('arrows').toLocaleString('en-GB')} arrows and beat ${sum('french').toLocaleString('en-GB')} French, ${sum('captured')} of them taken for ransom.</p><p>${best.name}’s ${best.shire} men brought down the most: ${best.kills}.</p>`,
     ['Title', quit], ['March again', () => { C.forget(); goTo('road'); }]);
   $('card-text').append(roll(camp));
 }
@@ -608,7 +608,7 @@ function events() {
     else if (e.type === 'bolt' && e.id) toast('A wounded horse bolts back through its own ranks.', 3, 'bolt');
     else if (e.type === 'companyBroken') toast('A company has broken.', 3, 'broken' + e.id);
     else if (e.type === 'standardFell') toast(D.standard.fell, 4, 'standard');
-    else if (e.type === 'arrive') { later(3.4, () => toast(`${e.count} companies of men-at-arms are across the causeway. Place them.`, 5, null)); }
+    else if (e.type === 'arrive') { later(3.4, () => toast(`${e.count} companies of men-at-arms are across the river. Place them.`, 5, null)); }
     else if (e.type === 'pageDown') toast('A page carrying arrows has been cut down.', 3, 'page');
     else if (e.type === 'waveOver') {
       const s = S.summary(b);
@@ -996,7 +996,7 @@ async function watchCouncil() {
     const pick = ups.length > 1 ? ups.find(u => u.id === (Math.abs(c.x) < 30 ? 'warbow' : 'quick')) : ups[0];
     if (!pick || b.gold < pick.cost || !S.upgrade(b, c, pick.id)) continue;
     select(c);
-    caption({ yeoman: 'Training yeomen: faster, harder', warbow: 'Heavy bows: they pierce armour', quick: 'Quick bows: more arrows, faster' }[pick.id], 2.4);
+    caption({ yeoman: 'Training yeomen: faster, harder', warbow: 'Heavy bows: they hit harder', quick: 'Quick bows: more arrows, faster' }[pick.id], 2.4);
     await wait(2.6);
   }
   select(null);
@@ -1037,7 +1037,7 @@ function watchFrame(dt, live) {
   const h = foot ? 'bodkin' : 'broadhead', o = foot && nearest > 90 ? 'hold' : 'atWill';
   S.setArrowhead(b, 'all', h); S.setOrder(b, 'all', o);
   if (o !== order && act.length) caption(o === 'hold' ? 'Hold: let the armour come close' : 'Loose!', 2.2);
-  else if (h !== head && act.length) caption(h === 'bodkin' ? 'Bodkins: they punch through plate' : 'Broadheads: they cut horses', 2.4);
+  else if (h !== head && act.length) caption(h === 'bodkin' ? 'Bodkins: points made for armour' : 'Broadheads: they cut horses', 2.4);
   if (act.length) { order = o; head = h; }
   for (const r of horse) if (r.z > -130 && r.z < -40) {
     if (S.volleyAt(b, r.x + r.vx * 2.5, r.z + r.vz * 2.5) && tick - volleyAt > 10) { volleyAt = tick; caption('Volley on the horsemen', 2.2); }
