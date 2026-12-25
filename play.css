@@ -247,3 +247,5 @@ body.french:not([data-screen=battle]) #stats,body.french #gold,body.french #stat
 #lanes button.gone small{color:var(--gold)}
 #host.aiming #lanes button:not(:disabled){border-color:var(--gold);background:linear-gradient(#51202c,#64212d);color:var(--paper)}
 @media (max-height:480px){#host{max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.host-top{grid-column:1/-1;min-height:30px}#hand button{min-height:58px}#hand svg{display:none}#lanes{align-self:center}}
+.volume{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:10px;margin:14px 0 0;font:600 14px var(--display);color:var(--gold)}
+.volume input{width:100%;height:44px;margin:0;accent-color:#e5b978;touch-action:pan-y}

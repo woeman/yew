@@ -1,9 +1,12 @@
 // The battle sounds made in code. `node tests/sound.test.mjs`
 import { MAKES, LOOPS, needed } from '../sound/makes.js';
+import { MUSIC, pieceFor } from '../sound/music.js';
+import { existsSync } from 'fs';
 import { AGINCOURT } from '../data/agincourt.js';
 import { BATTLES } from '../data/battles.js';
 import { CRECY } from '../data/crecy.js';
 import { FRENCH_DAY } from '../data/french.js';
+import { makeEndless } from '../data/endless.js';
 
 let failed = 0;
 const check = (ok, msg) => { console.log((ok ? 'ok   ' : 'FAIL ') + msg); if (!ok) failed++; };
@@ -20,4 +23,9 @@ check(has(CRECY, 'smallgun', 'hornbow', 'thunder', 'pit', 'spade', 'crickets'), 
 check(!has(AGINCOURT, 'smallgun') && !has(AGINCOURT, 'thunder'), 'other fields do not make Crécy’s sounds');
 check(has(BATTLES.harfleur, 'fire') && has(BATTLES.bethencourt, 'river'), 'fire at Harfleur, water at Béthencourt');
 check([AGINCOURT, CRECY, FRENCH_DAY, ...Object.values(BATTLES)].every(d => has(d, 'clash', 'fall', 'roar', 'march', 'melee')), 'every battle has the sounds of fighting');
+const pieces = ['title', 'harfleur', 'corbie', 'bethencourt', 'agincourt', 'crecy'];
+check(pieceFor('menu', CRECY) === 'title' && pieceFor('road', BATTLES.corbie) === 'title', 'the title and the road share a piece');
+check(pieceFor('battle', FRENCH_DAY) === 'agincourt' && pieceFor('battle', makeEndless(CRECY, 1)) === 'crecy', 'the French side and endless battles borrow their field’s piece');
+check([AGINCOURT, CRECY, ...Object.values(BATTLES)].every(d => pieces.includes(pieceFor('battle', d))), 'every battle asks for a piece by a known name');
+check(Object.entries(MUSIC).every(([k, f]) => pieces.includes(k) && existsSync(new URL('../assets/music/' + f, import.meta.url))), 'every piece named has its file');
 if (failed) { console.log(failed + ' failed'); process.exit(1); }
