@@ -12,6 +12,7 @@ const unit = t => min(1, max(0, t)), fract = t => t - floor(t), ease = x => x * 
 const TALL = 2.5, REACH = 3.8, SMALL_HORSE = 84;      // metres, metres, and pixels
 const COATS = [0xf4efea, 0xa3acc6, 0xffffff, 0xd4c4c9, 0xfbfdff, 0x8997b7].map(c => new T.Color(c));
 const WOOL = [0x6e5a44, 0x5b4a48, 0x54583f, 0x4d5564].map(c => new T.Color(c));
+const RIDER = [12, 30];                                // the joints of the man in the saddle, first and last
 const GREY = 2;                                        // which of the six coats is the grey
 
 async function farLists() {
@@ -61,7 +62,7 @@ export async function makeHorses(sheet, limit, ancient = false) {
      diffuseColor*=sampledDiffuseColor; diffuseColor.rgb*=vHue.rgb;`, { darkMap: { value: dark }, greyMap: { value: greyFace } });
   // A painted sheet of eight household cloths, four across and two down, laid out as in MountArms.jpg.
   const cloth = dressed(new T.MeshStandardMaterial({ map: sheet, side: T.DoubleSide, metalness: .02, roughness: .9 }), 'cloth', '',
-    'diffuseColor*=texture2D(map,vMapUv*vec2(.246,.492)+vWear.xy);');
+    'diffuseColor*=texture2D(map,vMapUv*vec2(.246,.492)+vWear.xy); diffuseColor.rgb*=1.-vWear.z;');
   const wool = dressed(new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: .95, metalness: 0 }), 'wool', '', 'diffuseColor.rgb*=vWear;');
   const plain = m => {      // the tack: its own shader changes, plus the shared skeleton
     const own = m.onBeforeCompile; skin(m, texture); const skinned = m.onBeforeCompile;
@@ -127,6 +128,7 @@ export async function makeHorses(sheet, limit, ancient = false) {
       if (joints[j].parent >= 0) world[j].premultiply(world[joints[j].parent]);
     }
   }
+  const EMPTY = new T.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
   now.set(bind); compose();
   const inverse = world.map(w => w.clone().invert()), out = new T.Matrix4();
 
@@ -140,7 +142,12 @@ export async function makeHorses(sheet, limit, ancient = false) {
       dress(house, squire) {
         const i = house % 8, w = WOOL[house % 4];
         this.squire = !!squire; this.wear = squire ? [w.r, w.g, w.b] : [.002 + .25 * (i % 4), i < 4 ? .504 : .004, 0];
-        still = false; posed = -1e9;
+        still = false; posed = -1e9; this.soiled = false; this.hue = [c.r, c.g, c.b, set];
+      },
+      // Down for good: the coat and the cloth go dull with mud.
+      soil() {
+        const k = this.squire ? .45 : 1; this.soiled = true;
+        this.hue = [c.r * .4, c.g * .36, c.b * .33, set]; this.wear = this.squire ? this.wear.map(v => v * k) : [this.wear[0], this.wear[1], .58];
       },
       place(x, z, yaw, size) { this.x = x; this.z = z; this.yaw = yaw; this.size = size; this.seen = level(x, 0, z, TALL * size, REACH * size, SMALL_HORSE); },
       pose(distance, time, speed, recoil, fall) {
@@ -159,6 +166,8 @@ export async function makeHorses(sheet, limit, ancient = false) {
         }
         compose();
         for (let j = 0; j < count; j++) out.multiplyMatrices(world[j], inverse[j]).toArray(bones, 16 * (index * count + j));
+        // Once the horse is down its rider is a man on foot, or lies beside it: the saddle is empty.
+        if (collapse > .55) for (let j = RIDER[0]; j <= RIDER[1]; j++) world[1].clone().multiply(EMPTY).toArray(bones, 16 * (index * count + j));
       },
     };
     return horse;

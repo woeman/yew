@@ -67,7 +67,7 @@ const rec = (b, more = {}) => H.record(b, { s: { englishLost: 99, impaled: 0, ar
   check(h.medals.harfleur === undefined && h.pages['harfleur-1'] && !h.pages['harfleur-2'], 'a lost battle still opens the waves that were beaten, and no more');
   check(!lost.challenges.length, 'and wins no challenge');
   check(rec(over(FRENCH_DAY, { result: 'defeat', wave: 1 })).challenges.some(c => c.id === 'two') && h.medals.french === 1 && !h.pages['french-2'], 'the French win when the English line breaks');
-  rec(over({ ...CRECY, endless: true, id: 'endless-crecy' }, { result: 'defeat', wave: 9 }), { mode: 'endless-crecy' });
+  rec(over({ ...CRECY, endless: true, id: 'endless-crecy' }, { result: 'defeat', wave: 10 }), { mode: 'endless-crecy' });
   check(h.medals['endless-crecy'] === 1 && endlessMetal(30, 0) === 0 && endlessMetal(4, 3) === -1, 'an endless medal goes by waves held');
   const gentle = rec(over(atLevel(CRECY, 0), { chosen: { spurs: 0 } }));
   check(!gentle.challenges.length && h.medals.crecy === 0, 'on Gentle the medal is pewter and battle challenges wait');

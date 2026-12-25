@@ -35,6 +35,7 @@ body.cine #stats,body.cine #cmd,body.cine #tray,body.cine #toast,body.cine .flan
 #orders-btn[aria-expanded=true]{background:#64212d;border-color:var(--gold)}
 #now{flex:1;display:flex;gap:8px;min-width:0;justify-content:flex-end}
 .act{flex:1 1 0;max-width:170px;min-height:58px;padding:6px 8px;background:linear-gradient(#2a1c2be8,#150e1cf0);border:1px solid #cc995588;animation:act .28s ease}
+.act[hidden]{display:block!important;visibility:hidden}   /* the other button keeps its place */
 .act b{display:block;font-size:14px;color:var(--gold)}
 .act small{display:block;font:italic 13px/1.15 Fell;letter-spacing:0;color:#e6d3b8;margin-top:2px}
 .act.hot{background:linear-gradient(105deg,#51202c,#8f3344 45%,#64212d);border-color:var(--gold)}
@@ -55,7 +56,7 @@ body.cine #stats,body.cine #cmd,body.cine #tray,body.cine #toast,body.cine .flan
 .flank b{font:inherit;color:inherit;letter-spacing:0;text-transform:none}
 #flank-l{left:0}#flank-r{right:0}
 #flank-c{top:auto;bottom:calc(var(--bottom) + 96px);left:50%;transform:translateX(-50%);white-space:nowrap;animation:peril .7s ease-in-out infinite alternate}
-#td:has(#tray:not([hidden])) #flank-c{bottom:calc(var(--bottom) + 164px)}
+#td:has(#tray:not([hidden])) #flank-c{bottom:calc(var(--bottom) + 194px)}
 @keyframes peril{to{background:#a02c39;box-shadow:0 0 18px #ff9d6b88}}
 #floats{position:absolute;inset:0;overflow:hidden}
 #floats span{position:absolute;font:600 15px var(--display);white-space:nowrap;animation:rise 1.5s ease-out forwards}
@@ -98,7 +99,8 @@ body[data-screen=council] #deploy{background:#0f0a15fa;padding-top:0}
 #council-text .sum{display:block;color:var(--gold);font-style:italic;margin-bottom:4px}
 #council-text .warn{color:#ffb38a}
 /* men or stakes still in hand: their buttons stand between the sheet and the horn */
-body.hands #council:not(.asking){bottom:calc(var(--bottom) + 114px);max-height:calc(100vh - 330px);overflow-y:auto}
+body.hands #council:not(.asking){bottom:calc(var(--bottom) + 114px);max-height:min(40vh,calc(100vh - 330px));overflow-y:auto}
+body.hands #council .lore{display:none}
 #council-text .lore{display:block;margin-top:7px;padding-left:9px;border-left:2px solid #aa8052;font-size:14px;line-height:1.28;color:#d8c4aa;font-style:italic}
 #council .row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #council button{position:relative;background:#1b1220;border:1px solid #cc995569;font-size:12.5px;padding:7px 4px;text-align:center;letter-spacing:0}
@@ -226,13 +228,15 @@ body.french:not([data-screen=battle]) #stats,body.french #gold,body.french #stat
 #host{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:620px;padding:8px 10px var(--bottom);pointer-events:auto;background:linear-gradient(#120c1800,#120c18d9 22%)}
 .host-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px}
 #host-hint{font:italic 16px/1.2 Fell;color:#e6d3b8;text-shadow:0 1px 3px #000}
-#rally{min-height:44px;padding:4px 14px;font-size:14px;letter-spacing:.03em;background:#33539ccc;border:1px solid #9db4ea}
+#rally,#press{flex:0 0 auto;min-height:44px;padding:4px 14px;font-size:14px;letter-spacing:.03em;background:#33539ccc;border:1px solid #9db4ea}
 #hand{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
 #hand:empty{display:none}
-#hand button{flex:1 0 66px;max-width:120px;min-height:72px;padding:6px 3px;letter-spacing:0;text-align:center;background:linear-gradient(#1d2a4ee8,#101629f0);border:1px solid #7e9be077}
+#hand button{flex:1 1 52px;min-width:0;overflow:hidden;max-width:120px;min-height:72px;padding:6px 3px;letter-spacing:0;text-align:center;background:linear-gradient(#1d2a4ee8,#101629f0);border:1px solid #7e9be077}
 #hand svg{width:22px;height:22px;display:block;margin:0 auto 2px;color:#c5d3fa;stroke-width:1.6}
-#hand b{display:block;font-size:11.5px;line-height:1.15;color:var(--paper)}
+#hand b{display:block;font-size:clamp(9.5px,2.75vw,11.5px);line-height:1.15;color:var(--paper)}
 #hand small{display:block;font:italic 13px/1.15 Fell;color:#c5d3fa;text-transform:none}
+#hand.many b{font:13px/1.1 Fell;letter-spacing:-.01em}
+#hand.many small{font-size:11.5px}
 #hand button.on{border-color:var(--gold);background:linear-gradient(#3b5296,#22305c);box-shadow:0 0 0 1px var(--gold)}
 #lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 #lanes button{min-height:62px;padding:6px 8px 9px;letter-spacing:0;background:#140d1bd9;border:1px solid #cc995555;opacity:1;color:#d8c4aa}

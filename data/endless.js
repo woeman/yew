@@ -36,7 +36,7 @@ const GREAT = { name: 'The great assault', herald: 'Every man they have left, ho
   parts: [horse('left', .2), horse('right', .2, 6), foot('footMaa', 'centre', .42, 0, 100), foot('crossbow', 'centre', .1, 9, 60), foot('coutilier', 'left', .08, 12)] };
 
 // How hard wave i is, in men-at-arms on foot. The slope at Crécy does so much for the line that more must come.
-export const strength = (i, ridge) => (40 + 9 * i + 1.1 * i * i) * (ridge ? 1.2 + .07 * i : 1);
+export const strength = (i, ridge) => (40 + 9 * i + 1.1 * i * i) * (ridge ? 1.2 + .08 * i : 1);
 
 function waveOf(i, attack, ridge) {
   const budget = strength(i, ridge) * (attack === GREAT ? 1.15 : 1), groups = [];
@@ -44,7 +44,8 @@ function waveOf(i, attack, ridge) {
     const type = ridge && p.type === 'crossbow' ? 'genoese' : p.type, { share, ...spec } = p;
     const want = max(6, budget * share / WORTH[type]), count = round(min(CAP[type], want));
     // More than the field can show: the same number of better men.
-    groups.push({ ...spec, type, count, grit: round(min(2.6, max(1, want / count) * (1 + max(0, i - 7) * .03)) * 100) / 100 });
+    // What one man can be worth goes on rising, so no line can stand for ever.
+    groups.push({ ...spec, type, count, grit: round(min(2.6 + max(0, i - 9) * (ridge ? .3 : .18), max(1, want / count) * (1 + max(0, i - 7) * .03)) * 100) / 100 });
   }
   const at = groups.findIndex(g => g.type === 'footMaa');
   if (attack.banners && at >= 0) groups.push({ type: 'banner', count: attack.banners, delay: groups[at].delay, attach: at });

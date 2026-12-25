@@ -412,8 +412,10 @@ export async function makeBattlefield(canvas, b) {
     if (spare.length) m = spare.pop();
     else if (made < MAXH) m = horses.makeHorse(made++);
     else {
-      // Out of horses: recycle the oldest corpse.
-      for (const [k, v] of pool) if (v.dead) { pool.delete(k); m = v; break; }
+      // Out of horses: take back the oldest that lies dead, one out of sight if there is one.
+      let old = null;
+      for (const [k, v] of pool) if (v.dead && (!old || v.seen === UNSEEN)) { old = k; if (v.seen === UNSEEN) break; }
+      if (old !== null) { m = pool.get(old); pool.delete(old); }
       if (!m) return null;
     }
     m.dist = 0; m.dead = 0; m.dress(m.house = house, squire);
@@ -505,6 +507,7 @@ export async function makeBattlefield(canvas, b) {
         // The player stands in this place: the camera is his eyes, so he is not drawn.
         if (hide && hide.company === c.id && hide.slot === i) continue;
         const s = slots[i], id = c.id * 100 + i;
+        if (hide && inTheWay(s.x, s.z, 2.6)) continue;
         const off = hash(id, 1);
         if (c.unit === 'archers') {
           if (ka >= archers.max) continue;
@@ -527,6 +530,14 @@ export async function makeBattlefield(canvas, b) {
       }
     }
     archers.commit(ka); english.commit(ke);
+  }
+
+  // From your own bow: a comrade or a cart right in front of the eye would hide the field, so it is left out.
+  function inTheWay(x, z, reach) {
+    const f = api.fp;
+    if (!f) return false;
+    const dx = x - f.x, dz = z - f.z, d = hypot(dx, dz);
+    return d < reach && -dx * sin(f.yaw) - dz * cos(f.yaw) > d * .25;
   }
 
   function drawFrench(b, t, dt) {
@@ -575,12 +586,16 @@ export async function makeBattlefield(canvas, b) {
     // Horses that fell stay where they fell.
     for (const c of b.corpses) {
       if (c.kind !== 'horse') continue;
-      const m = pool.get(c.id) || mountFor(c.id);
+      // One whose horse was taken back for a living man is gone. It must not take another's.
+      const m = pool.get(c.id);
       if (!m) continue;
       seen.add(c.id);
       if (!m.dead) m.dead = .001;
-      m.place(c.x, c.z, c.heading, 1 + (big - 1) * .8);
+      // They fall every way, not in the ranks they rode in.
+      const fell = min(1, m.dead / 1.3), turn = (hash(c.id, 3) - .5) * 2.6 * fell;
+      m.place(c.x + (hash(c.id, 5) - .5) * 1.6 * fell, c.z + (hash(c.id, 7) - .5) * 2.4 * fell, c.heading + turn, 1 + (big - 1) * .8);
       m.dead = min(1.3, m.dead + dt);
+      if (m.dead > 1 && !m.soiled) m.soil();
       m.pose(m.dist, t, 0, 0, min(1, m.dead / 1.3));
     }
     for (const [id, m] of pool) if (!seen.has(id)) { pool.delete(id); spare.push(m); }
@@ -729,7 +744,7 @@ export async function makeBattlefield(canvas, b) {
     for (const k of b.carts) {
       let m = cartMeshes.get(k.id);
       if (!m) { m = cartMesh(); cartMeshes.set(k.id, m); }
-      m.position.set(k.x, 0, k.z); m.visible = true; seen.add(k.id);
+      m.position.set(k.x, 0, k.z); m.visible = !(api.hideSlot && inTheWay(k.x, k.z, 9)); seen.add(k.id);
       m.userData.load.scale.y = max(.05, min(1, k.arrows / 2000));
     }
     for (const [id, m] of cartMeshes) if (!seen.has(id)) m.visible = false;
