@@ -4,7 +4,7 @@
 import * as T from '../three.module.min.js';
 import { loadCrowd, fetchCrowd, loadProp } from '../line.js?v=5';
 import { makeSalvo } from '../salvo.js?v=5';
-import { sky, storm, noiseMap, sampler, Batch } from '../world.js?v=5';
+import { sky, storm, noiseMap, sampler } from '../world.js?v=5';
 import { loadAsset } from '../assets.js';
 import { companySlots, isActive } from '../sim/battle.js';
 import { makeFx } from './fx.js';
@@ -12,10 +12,12 @@ import { makeHorses, fetchHorses } from './horses.js';
 import { see, level, UNSEEN, SMALL } from './view.js';
 import { makePacer, warm } from './pace.js';
 import { weapon, bannerCloth, chargeAtlas, coatFor, woolFor, kitFor, paviseMesh, trapperSheet, ENGLISH } from './arms.js';
-import { lookOf, makeScenery, RIVER } from './scenery.js';
+import { lookOf, makeScenery } from './scenery.js';
+import { makeGround } from './ground.js';
+import { AT, Kit } from './plants.js';
+import { cart } from './camp.js';
 import { makeMood } from './mood.js';
-import { MOAT } from './harfleur.js';
-import { bend, lift, setHill, slope } from './ridge.js';
+import { lift, setHill, slope } from './ridge.js';
 import { GROUND } from '../fps/ballistics.js';
 import { helmOf, loadHelms } from './helms1346.js';
 import { ancientArms, banners1346, coat1346, genoeseCoat, heater, houseOf, lordsAtlas, makeReins, paintTrapper } from './arms1346.js';
@@ -26,174 +28,6 @@ const smooth = x => x * x * (3 - 2 * x);
 const frac = x => x - floor(x);
 const NEAR = 18;      // men drawn in full detail when the camera is down among them
 const hash = (i, s) => frac(sin((i + 1) * 52.127 + s * 31.19) * 2381.07);
-
-// ---------------------------------------------------------------- terrain
-function makeTerrain(scene, field, clock, n, soil, bump, look, routes) {
-  const f = field, depth = f.def.depth, behind = f.def.behind;
-  // Height: flat where men fight, banks rising into the woods and behind the French.
-  function bank(x, z) {
-    const hw = f.halfWidth(z);
-    const e = smooth(sat(max((abs(x) - hw + 2) / 18, (-z - depth - 10) / 30, (z - behind) / 30)));
-    const hill = n(65 + x * .041, 68 - z * .044);
-    if (look.name === 'siege') {
-      // The town's side of the field is flat; the flooded valley lies along both edges.
-      const out = z - (f.def.moatLine ?? -depth - 18);
-      if (out < MOAT.to + 3) return MOAT.floor * smooth(sat((out - MOAT.from + 2) / 2)) * smooth(sat((MOAT.to + 2 - out) / 2));
-      const side = smooth(sat((abs(x) - hw + 2) / 14)), camp = smooth(sat((z - 40) / 30));
-      return side * (1 - camp) * (-1.5 + 2.1 * hill * hill) + camp * (.6 + 2.2 * hill);
-    }
-    if (look.name === 'river' && z > 10) {
-      const wet = smooth(sat((z - RIVER.from + 5) / 6)) * smooth(sat((RIVER.to + 5 - z) / 6));
-      return (1 - wet) * (.25 + (z > RIVER.to ? 1.4 * hill : e * 4 * hill)) - 1.3 * wet - .2;
-    }
-    if (look.name !== 'agincourt') return e * (.6 + 4.5 * hill);
-    return e * (1.2 + 7 * hill) + .25 * sat(z / behind) * 2;
-  }
-  const W = f.half + 60 + (look.wide || 0), z0 = -depth - 90, z1 = behind + 60;
-  const nx = 150, nz = 220, pos = [], uv = [], dye = [], ix = [], mud = [], path = [];
-  for (let i = 0; i <= nz; i++) for (let j = 0; j <= nx; j++) {
-    // The outermost columns reach far into the woods, so a wide screen never sees past the edge.
-    const x = j === 0 ? -W - 220 : j === nx ? W + 220 : -W + 2 * W * j / nx, z = z0 + (z1 - z0) * i / nz;
-    const clod = n(43 + x * .204, 36 - z * .131), gully = n(51 + x * .86, 22 - z * .56);
-    const rut = sin(x * 9.7 + clod * 5.7 - z * .11), rise = bank(x, z);
-    const wet = sat((.75 * gully + .33 * clod - .067 * rut - .194) * 1.46 - rise);
-    pos.push(x, rise, z);
-    uv.push(x * .275 + .155 * clod, -z * .26 + .055 * gully);
-    let trod = 0;
-    if (look.grass) for (const rt of routes) trod = max(trod, 1 - smooth(sat((rt.project(x, z).d - rt.half + 3.5) / 4)));
-    path.push(max(trod, .62 * smooth(sat((z + 52) / 40)) * smooth(sat((34 - z) / 10)) * smooth(sat((70 - abs(x)) / 12))));
-    dye.push(sat(.15 + clod * .84 + rut * .09), wet, sat(1 - rise * .25));
-    mud.push((x + f.half) / (f.cols * f.cell), (z - f.zMin) / (f.rows * f.cell));
-    if (i < nz && j < nx) { const k = i * (nx + 1) + j; ix.push(k, k + nx + 2, k + 1, k, k + nx + 1, k + nx + 2); }
-  }
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('dye', new T.Float32BufferAttribute(dye, 3));
-  geo.setAttribute('mudUv', new T.Float32BufferAttribute(mud, 2));
-  geo.setAttribute('path', new T.Float32BufferAttribute(path, 1));
-  geo.setIndex(ix);
-  geo.computeVertexNormals();
-  // The simulation's wetness grid, uploaded a few times a second.
-  // Red: wetness. Green: standing water in the flooded hollows off the tracks.
-  const wetTex = new T.DataTexture(new Uint8Array(f.cols * f.rows * 2), f.cols, f.rows, T.RGFormat);
-  wetTex.magFilter = wetTex.minFilter = T.LinearFilter;
-  let version = -1;
-  function upload() {
-    if (version === f.version) return;
-    version = f.version;
-    const d = wetTex.image.data;
-    for (let k = 0; k < f.wet.length; k++) { d[2 * k] = f.wet[k] * 255; d[2 * k + 1] = f.pool ? f.pool[k] * 255 : 0; }
-    wetTex.needsUpdate = true;
-  }
-  upload();
-  const mat = new T.ShaderMaterial({
-    uniforms: { t: clock, clay: { value: soil }, ruts: { value: bump }, fogTint: { value: scene.fog.color }, churn: { value: wetTex },
-      fogNear: { value: scene.fog.near }, fogFar: { value: scene.fog.far },
-      key: { value: look.live.key }, shade: { value: look.live.shade },
-      day: { value: look.live.day }, brown: { value: look.brown || 0 }, grass: { value: look.grass }, meadow: { value: new T.Vector3(...(look.meadow || [0, 0, 0])) } },
-    vertexShader: `
-      attribute vec3 dye; attribute vec2 mudUv; attribute float path; varying float trod;
-      varying vec3 xyz,N,pigment; varying vec2 coord,mc;${bend()}
-      void main(){ xyz=vec3(position.x,position.y+ridge(position.z),position.z); N=normal; coord=uv; pigment=dye; mc=mudUv; trod=path;
-        gl_Position=projectionMatrix*viewMatrix*vec4(xyz,1.); }`,
-    fragmentShader: `
-      varying vec3 xyz,N,pigment; varying vec2 coord,mc;
-      uniform sampler2D clay,ruts,churn; uniform vec3 fogTint,meadow,key,shade; uniform float day,brown,t,fogNear,fogFar,grass; varying float trod;
-      void main(){
-        vec3 top=texture2D(clay,coord).rgb;
-        vec3 wash=texture2D(clay,mat2(.38,-.21,.19,.36)*coord).rgb;
-        vec2 relief=texture2D(ruts,coord).rg-.5;
-        // The wetness grid is coarse, so its edge is broken up by the lie of the ground.
-        vec2 wander=vec2(sin(xyz.z*.31+sin(xyz.x*.23)*1.3),sin(xyz.x*.27+sin(xyz.z*.37)*1.6));
-        vec2 rim=mc+wander*.012+(wash.rg-.22)*.05;
-        vec2 edge=smoothstep(vec2(.01),vec2(.07,.13),rim)*smoothstep(vec2(.01),vec2(.07,.13),1.-rim);
-        vec2 fieldTex=texture2D(churn,mc+wander*.007+relief*.016+(wash.rg-.22)*.05).rg*edge.x*edge.y;
-        float field=fieldTex.r, flooded=smoothstep(.42,.60,fieldTex.g+.9*(.2-top.r)+.35*relief.x);
-        float churned=smoothstep(.35,.95,field);
-        float flood=pigment.g*.6+.12-1.68*top.r-.95*wash.r+.5*churned;
-        float pool=max(smoothstep(.72,.82,flood)*.6,flooded*.92);
-        float wet=max(smoothstep(.30,.72,flood),churned);
-        vec3 clod=mix(top,wash,.26); clod=mix(vec3(dot(clod,vec3(.35,.5,.15))),clod,.45)*vec3(.98,1.02,.87);
-        vec3 soil=clod*(.54+.78*pigment.r)*(1.-.38*wet);
-        soil*=1.-.32*churned;
-        soil=mix(soil,dot(soil,vec3(.5,.4,.1))*vec3(1.12,.98,.72),brown);      // chalk country, not red clay
-        // Meadow and stubble, worn to earth where feet and hooves have gone.
-        float green=grass*(1.-smoothstep(.3,.8,trod+.35*(top.r*2.-1.)))*(1.-.75*churned);
-        float blade=texture2D(clay,coord*mat2(3.1,1.2,-1.4,2.9)).g, tuft=texture2D(ruts,coord*.31).r;
-        float mid=texture2D(clay,coord*.47+.3).g, patchy=smoothstep(.25,.75,tuft*.3+mid*.5+pigment.r*.25);
-        vec3 turf=mix(meadow*vec3(1.05,.98,.9),meadow*vec3(.74,.86,.74),patchy)*(.14+.2*pigment.r+2.6*blade*blade+1.2*top.r+1.7*mid*mid);
-        turf=mix(turf,soil*vec3(.85,.9,.85),smoothstep(.42,.6,wash.r+.3*relief.x+.2*relief.y)*.45);
-        soil=mix(soil,turf,green);
-        vec3 U=normalize(N+vec3(relief.x,0.,-relief.y)*3.5);
-        vec3 V=normalize(cameraPosition-xyz);
-        vec3 L=normalize(vec3(-.25,.49,-1.));
-        float light=clamp(dot(U,L),0.,1.);
-        // Cloud shadow drifting over the field.
-        float cloud=sin(xyz.x*.021+t*.05+sin(xyz.z*.017)*1.7)*sin(xyz.z*.026-t*.034+sin(xyz.x*.013)*2.1);
-        vec3 colour=soil*(shade+light*key*(1.+.28*cloud));
-        colour+=pow(clamp(dot(U,normalize(V+L)),0.,1.),58.)*(.024+.066*wet)*key;
-        vec3 lake=normalize(vec3(relief.x*.38,1.,relief.y*.41+sin(xyz.z*6.+xyz.x*1.3+t*3.5)*.011));
-        float streak=pow(clamp(dot(reflect(-V,lake),normalize(vec3(.062,.154,-1.))),0.,1.),114.);
-        float grazing=1.-max(0.,dot(V,lake));
-        vec3 water=fogTint*(.13+.62*grazing*grazing*grazing)+soil*.10+streak*.35*key;
-        colour=mix(colour,water,.8*pool);
-        colour*=.56+.44*pigment.b;
-        // From high above, the field is lifted out of the dusk so men stand out against it.
-        colour*=1.+.45*smoothstep(10.,50.,cameraPosition.y);
-        colour*=mix(vec3(.2,.27,.44),vec3(1.),day);      // night takes the light and leaves it blue
-        float mist=smoothstep(fogNear,fogFar,distance(cameraPosition,xyz));
-        gl_FragColor=vec4(mix(colour,fogTint,mist),1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const ground = new T.Mesh(geo, mat);
-  ground.name = 'Agincourt • the ploughland';
-  scene.add(ground);
-  return { bank, upload, mat };
-}
-
-// Bare October woods along both edges, baked into one mesh.
-function makeWoods(scene, field, bank, r, look) {
-  const timber = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const bark = [0x2b2622, 0x3a312a, 0x302b28, 0x453a30].map(c => new T.Color(c));
-  const wood = new Batch();
-  const V = (x, y, z) => new T.Vector3(x, y, z);
-  // The last russet leaves of late October, a few flecks on each twig.
-  const leaf = [0x6b4a26, 0x7c5a2a, 0x59402a, 0x6d5f30].map(c => new T.Color(c));
-  function leaves(at, h) {
-    for (let i = 0; i < 2; i++) {
-      const c = leaf[floor(r(0, 4))], k = wood.p.length / 3, x = at.x + r(-.5, .5) * h, y = at.y + r(-.45, .3) * h, z = at.z + r(-.5, .5) * h, s = r(.25, .6);
-      wood.vertex(V(x - s, y, z + r(-s, s)), c); wood.vertex(V(x + s, y + r(-.2, .3), z + r(-s, s)), c); wood.vertex(V(x + r(-s, s), y + s * 1.3, z + r(-s, s)), c); wood.i.push(k, k + 1, k + 2);
-    }
-  }
-  function branch(a, b, w, depth, col) {
-    const d = b.clone().sub(a), h = d.length();
-    const mid = a.clone().lerp(b, .54).add(V(r(-.3, .3), 0, r(-.3, .3)));
-    wood.log(a, mid, w, w * .65, col, depth > 1 ? 5 : 3);
-    wood.log(mid, b, w * .65, w * .24, col, depth > 1 ? 4 : 3);
-    if (depth === 0) { if (r() < .75) leaves(b, h); return; }
-    const side = r() < .5 ? -1 : 1;
-    branch(mid, mid.clone().addScaledVector(d, .41).addScaledVector(V(side * r(.25, .65), r(.02, .25), r(-.36, .36)), h), w * .47, depth - 1, col);
-    branch(b, b.clone().addScaledVector(d, .54).addScaledVector(V(-side * r(.19, .47), r(.05, .18), r(-.33, .33)), h), w * .34, depth - 1, col);
-  }
-  const depth = field.def.depth, behind = field.def.behind;
-  for (let i = 0; i < look.trees; i++) {
-    const side = i % 2 ? -1 : 1, z = r(-depth - 40, behind + 30);
-    if (look.name === 'river' && z > RIVER.from - 6 && z < RIVER.to + 6) continue;
-    const x = side * (field.halfWidth(z) + r(1, 45));
-    const h = r(7, 17);
-    const a = V(x, bank(x, z) - .8, z), b = a.clone().add(V(r(-1.5, 1.5), h, r(-1.5, 1.5)));
-    branch(a, b, .045 * h, i % 3 === 0 ? 3 : 2, bark[i % 4]);
-  }
-  for (let i = 0; i < look.farTrees; i++) {
-    const x = r(-90, 90), z = r(-depth - 80, -depth - 40);
-    const h = r(6, 14), a = V(x, bank(x, z) - .8, z);
-    branch(a, a.clone().add(V(r(-1, 1), h, r(-1, 1))), .045 * h, 2, bark[i % 4]);
-  }
-  wood.draw(scene, 'The woods of Tramecourt and Agincourt', timber);
-}
 
 // ---------------------------------------------------------------- small props
 function makeStakes(scene, max, prop) {
@@ -227,8 +61,15 @@ function makeStakes(scene, max, prop) {
 
 // The small pits dug on the slope at Crécy: a dark hole with the spoil thrown up on the uphill side.
 function makePits(scene, max) {
-  const hole = new T.InstancedMesh(new T.CircleGeometry(.62, 9).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0x0d0806 }), max);
-  const heap = new T.InstancedMesh(new T.ConeGeometry(.62, .3, 7).scale(1.25, 1, .6), new T.MeshLambertMaterial({ color: 0x5a4029, flatShading: true }), max);
+  // One small picture: a black mouth, its trodden lip, and crumbs of earth thrown out round it.
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 70, 4, 64, 64, 60);
+  g.addColorStop(0, 'rgba(8,5,4,1)'); g.addColorStop(.42, 'rgba(18,12,8,1)'); g.addColorStop(.52, 'rgba(70,50,34,1)'); g.addColorStop(.66, 'rgba(112,84,58,.85)'); g.addColorStop(1, 'rgba(96,72,50,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 90; i++) { const a = hash(i, 11) * 6.28, d = 30 + hash(i, 12) * 28, v = 60 + hash(i, 13) * 90; x.fillStyle = `rgba(${v},${v * .76},${v * .54},.8)`; x.beginPath(); x.arc(64 + cos(a) * d, 64 + sin(a) * d, 1 + hash(i, 14) * 2.6, 0, 7); x.fill(); }
+  const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace;
+  const hole = new T.InstancedMesh(new T.PlaneGeometry(2.5, 2.5).rotateX(-PI / 2), new T.MeshLambertMaterial({ map, transparent: true, depthWrite: false }), max);
+  const heap = new T.InstancedMesh(new T.IcosahedronGeometry(.5, 1).scale(1.45, .32, .62), new T.MeshLambertMaterial({ color: 0x6e5338, flatShading: true }), max);
   hole.name = 'Pits'; hole.frustumCulled = heap.frustumCulled = false; hole.renderOrder = 1; scene.add(hole, heap);
   const m = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), s = new T.Vector3(), up = new T.Vector3(0, 1, 0);
   return function update(pits) {
@@ -340,18 +181,13 @@ export async function makeBattlefield(canvas, b) {
   const stakeModel = b.data.pits ? null : loadProp('Stake'), heraldry = name => loadAsset(() => loader.loadAsync(new URL(`../assets/heraldry/${name}.jpg`, import.meta.url).href)).catch(() => null);
   const shields = Promise.all(['france-shield', 'albret-surcoat', 'royal-shield'].map(heraldry));
   stakeModel?.catch(() => { /* reported where it is used */ });
-  const [soil, bump] = await Promise.all([
-    loadAsset(() => loader.loadAsync(new URL('../assets/Soil.webp', import.meta.url).href)),
-    loadAsset(() => loader.loadAsync(new URL('../assets/FallowBump.webp', import.meta.url).href)),
-  ]);
-  soil.colorSpace = T.SRGBColorSpace;
-  for (const map of [soil, bump]) { map.wrapS = map.wrapT = T.RepeatWrapping; map.anisotropy = min(4, renderer.capabilities.getMaxAnisotropy()); }
+  const grain = await loadAsset(() => loader.loadAsync(new URL('../assets/GroundGrain.webp', import.meta.url).href));
+  grain.generateMipmaps = false; grain.minFilter = T.LinearFilter;
   const clock = { value: 0 }, noise = noiseMap();
   // No eclipse over the battle: the black sun is a painted mood, not an event of the day.
   sky(scene, clock, noise.tex, { eclipse: 0, tone: mood.live });
   const rain = storm(scene, glow, sampler(1326));
-  const terrain = makeTerrain(scene, b.field, clock, noise.n, soil, bump, look, Object.values(b.routes));
-  makeWoods(scene, b.field, terrain.bank, sampler(1415), look);
+  const terrain = makeGround(scene, renderer, b, clock, noise.n, look, grain);
   const stakes = b.data.pits ? makePits(scene, 500) : makeStakes(scene, 400, await stakeModel);
   const [france, albret, royalArms] = await shields, old = b.data.arms === 'ancient';
   const arms = old ? ancientArms(france, royalArms) : { france, albret, royal: royalArms };
@@ -425,7 +261,8 @@ export async function makeBattlefield(canvas, b) {
     return m;
   }
   const fx = makeFx(scene, renderer);
-  const place3d = await makeScenery(scene, b, look, sampler(1066), terrain.bank, fx, clock);
+  const place3d = await makeScenery(scene, b, look, sampler(1066), terrain, fx, clock, noise.n);
+  terrain.paint();
   const salvo = makeSalvo(scene, { origin: () => new T.Vector3() }, () => {});
   const deadMen = [];       // [x, z, yaw, french, seconds since he fell]
   // The sim steps 20 times a second. Men and horses are drawn part-way between their last two
@@ -733,14 +570,14 @@ export async function makeBattlefield(canvas, b) {
     m.renderOrder = 2; m.visible = false; scene.add(m); return m;
   });
   const cartMeshes = new Map();
-  const wood = new T.MeshLambertMaterial({ color: 0x5a3d2a }), sheaf = new T.MeshLambertMaterial({ color: 0xb59a6b });
+  // The army's own carts, stacked with sheaves of arrows.
+  const cartKit = new Kit(), loadKit = new Kit(), chance = sampler(77);
+  cart(cartKit, chance, 0, 0, 0, PI, 'none');
+  for (let i = 0; i < 26; i++) { const x = (i % 5 - 2) * .27, z = (i % 2 ? .66 : -.66) + chance(-.08, .08), y = .1 + floor(i / 5) * .2; loadKit.rod(new T.Vector3(x, y, z - .6), new T.Vector3(x, y, z + .6), .13, .12, AT.hay, [new T.Color(.75, .72, .66), new T.Color(.5, .44, .34)], 6, { cap: AT.stubble }); }
+  const cartShape = cartKit.geometry(), loadShape = loadKit.geometry();
   function cartMesh() {
-    const g = new T.Group();
-    const bed = new T.Mesh(new T.BoxGeometry(1.6, .35, 2.8), wood); bed.position.y = .9; g.add(bed);
-    for (const x of [-.9, .9]) { const w = new T.Mesh(new T.CylinderGeometry(.6, .6, .12, 12).rotateZ(PI / 2), wood); w.position.set(x, .6, .2); g.add(w); }
-    const load = new T.Mesh(new T.BoxGeometry(1.3, .5, 2.2), sheaf); load.position.y = 1.3; g.add(load);
-    const shaft = new T.Mesh(new T.BoxGeometry(.1, .1, 2.4), wood); shaft.position.set(0, .8, -2.4); g.add(shaft);
-    g.userData.load = load;
+    const g = new T.Group(), load = new T.Mesh(loadShape, place3d.mat);
+    load.position.y = .92; g.add(new T.Mesh(cartShape, place3d.mat), load); g.userData.load = load;
     scene.add(g); return g;
   }
   function drawCarts(b) {
@@ -822,14 +659,18 @@ export async function makeBattlefield(canvas, b) {
     drawEnglish(b, t);
     drawFrench(b, t, dt);
     drawDead(dt);
-    place3d.tick(dt, t, big);
+    place3d.tick(dt, t, big); place3d.thin(camera);
     fx.commitShadows(); fx.tick(dt);
     stakes(b.stakes);
     drawCarts(b);
     drawOverlay();
     banners(b, camera);
     if (mood.tick(b, dt)) { daylight(); terrain.mat.uniforms.day.value = mood.live.day; }
-    rain.amount = mood.rain; scene.fog.far = look.fog[1] * (1 - .3 * mood.rain);
+    rain.amount = mood.rain; 
+    // Haze lies along the ground: seen from high above, the field is clearer.
+    const above = max(0, camera.position.y - 12);
+    scene.fog.near = look.fog[0] + above * 1.3; scene.fog.far = look.fog[1] * (1 - .3 * mood.rain) + above * 2;
+    terrain.mat.uniforms.fogNear.value = scene.fog.near;
     terrain.mat.uniforms.fogFar.value = scene.fog.far;
     rain.tick(t, dt, camera);
     mudT -= dt;
