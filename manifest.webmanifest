@@ -1,0 +1,18 @@
+{
+  "id": "./play.html",
+  "name": "Yew: Harfleur to Agincourt, 1415",
+  "short_name": "Yew",
+  "description": "Lead nine companies of English longbowmen and men-at-arms from Harfleur to Agincourt, 1415.",
+  "lang": "en",
+  "start_url": "./play.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#0e0a13",
+  "theme_color": "#120d18",
+  "categories": ["games"],
+  "icons": [
+    { "src": "assets/icon/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

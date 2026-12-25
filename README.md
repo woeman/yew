@@ -47,6 +47,10 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 
 Open `play.html?seed=7` to replay a particular battle.
 
+### Installing on a phone
+
+`play.html` is an installable web app. `manifest.webmanifest` names it and its icons, `install.js` runs the "Install on this phone" button, and `sw.js` keeps a copy of everything a visit loads so the game also opens without a signal. The network always comes first, so there is no cache version to change on release. The icon is an arrow planted in the mud, its feathers making the Y of Yew. `maskable-512.png` has the wider margins Android needs to cut the icon to a circle.
+
 ### Models from the Meshy community library
 
 These models come from the Meshy community library, where shared models are CC0 (public domain), so they can ship in a paid game without credit. We thank their makers here all the same.
