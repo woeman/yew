@@ -21,13 +21,14 @@ async function farLists() {
   if (w[0] !== 1415) throw Error('Unknown horse list');
   let at = 1;
   const outfit = () => [0, 1, 2, 3].map(() => { const n = w[at++], list = w.subarray(at, at + n); at += n; return list; });
-  return { knight: outfit(), squire: outfit() };
+  return { knight: outfit(), squire: outfit(), ancient: outfit() };
 }
 let reading = null;
 const read = () => reading ??= Promise.all([mountParts(), loadAsset(farLists)]);
 export const fetchHorses = () => { read().catch(() => { /* makeHorses reports it */ }); };
 
-export async function makeHorses(sheet, limit) {
+// ancient: the knights of 1346, with shields and bare-headed horses.
+export async function makeHorses(sheet, limit, ancient = false) {
   const [[bank, gear, , bay, blaze, dark, grey, greyFace, normal, faceNormal], lists] = await read();
   const { joints, bind, clips, stride } = bank, count = joints.length;
   const [charge, drive, idle, brace, death] = clips;
@@ -72,7 +73,7 @@ export async function makeHorses(sheet, limit) {
 
   // ---------------------------------------------------------------- one mesh for each outfit and size
   const root = new T.Group(); root.name = 'Destriers, riders and lances';
-  const wear = outfits(bank.geometry);
+  const wear = outfits(bank.geometry), lance = ancient ? 'ancient' : 'knight';
   function batch(name, outfit, small) {
     const from = wear[outfit], g = new T.BufferGeometry();
     for (const [k, a] of Object.entries(from.attributes)) g.setAttribute({ skinIndex: 'jointId', skinWeight: 'influence' }[k] || k, a);
@@ -92,7 +93,7 @@ export async function makeHorses(sheet, limit) {
     return own;
   }
   const sets = {
-    knight: [batch('Knights’ horses', 'knight', false), batch('Knights’ horses • small', 'knight', true)],
+    knight: [batch('Knights’ horses', lance, false), batch('Knights’ horses • small', lance, true)],
     squire: [batch('Squires’ horses', 'squire', false), batch('Squires’ horses • small', 'squire', true)],
   };
   const batches = [...sets.knight, ...sets.squire];

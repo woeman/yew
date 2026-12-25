@@ -17,7 +17,7 @@ import { makeMood } from './mood.js';
 import { MOAT } from './harfleur.js';
 import { bend, lift, setHill, slope } from './ridge.js';
 import { GROUND } from '../fps/ballistics.js';
-import { ancientArms } from './arms1346.js';
+import { ancientArms, banners1346, coat1346, genoeseCoat, heater, houseOf, lordsAtlas, makeReins, paintTrapper } from './arms1346.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot, atan2, exp } = Math;
 const sat = x => max(0, min(1, x));
@@ -267,7 +267,7 @@ function armsMaterial(tex, colours, cross) {
   m.userData.aspect = tex && tex.image ? tex.image.width / tex.image.height : 64 / 96;
   return m;
 }
-function makeBanners(scene, arms = {}, agincourt = true) {
+function makeBanners(scene, arms = {}, agincourt = true, own = null) {      // own: gives a group a banner of its own, or null
   const french = armsMaterial(arms.france, ['#1d2f6b', '#c9a33b']);
   const albret = arms.albret ? armsMaterial(arms.albret) : french;
   const royal = armsMaterial(arms.royal, ['#a3221c', '#d8b247']);
@@ -293,7 +293,7 @@ function makeBanners(scene, arms = {}, agincourt = true) {
       if (!n) continue;
       const s = get(k++);
       s.visible = true;
-      s.material = g.wave === VANGUARD ? albret : french;
+      s.material = own?.(g, b) || (g.wave === VANGUARD ? albret : french);
       const w = size * .8, h = w / s.material.userData.aspect;
       s.position.set(x / n, 4 + h * .9 + lift(z / n), z / n);
       s.scale.set(w, h, 1);
@@ -354,24 +354,25 @@ export async function makeBattlefield(canvas, b) {
   const stakes = b.data.pits ? makePits(scene, 500) : makeStakes(scene, 400, await stakeModel);
   const [france, albret, royalArms] = await shields, old = b.data.arms === 'ancient';
   const arms = old ? ancientArms(france, royalArms) : { france, albret, royal: royalArms };
-  const banners = makeBanners(scene, arms, look.name === 'agincourt');
+  const banners = makeBanners(scene, arms, look.name === 'agincourt', old ? banners1346(tex => armsMaterial(tex)) : null);
 
   // Men and horses.
   // The man-at-arms (made with Meshy for Yew) and the billman (Meshy community, CC0) are fitted to the
   // Arrowstorm skeleton, so they share its idle, walk and fighting clips.
   const MAXH = 80;
-  const coat = chargeAtlas(old);
+  const coat = chargeAtlas(old), lords = old ? lordsAtlas() : coat, mail = old;
+  const dressOf = a => (old ? coat1346(a, b) : coatFor(a));
   const flag = { geometry: bannerCloth(), map: arms.france, held: 'banner' };
-  const heavyKit = () => ({ lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}) });
-  const lightKit = () => Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)]));
+  const heavyKit = () => ({ lance: weapon('lance'), axe: weapon('axe'), sword: weapon('sword'), banner: weapon('banner'), ...(arms.france ? { flag } : {}), ...(old ? { shield: { geometry: heater(), arms: true, held: 'all' } } : {}) });
+  const lightKit = () => ({ ...Object.fromEntries(['spear', 'falchion', 'crossbow', 'bow', 'torch'].map(k => [k, weapon(k)])), ...(old ? { quiver: { geometry: weapon('quiver'), held: 'crossbow' } } : {}) });
   const [archers, english, french, frenchLight, fallen, fallenEnglish, horses] = await Promise.all([
     loadCrowd('Longbow', true, 220),
-    loadCrowd('ManAtArms', false, 60, { palette: true, coat, kit: { lance: weapon('lance'), axe: weapon('axe') } }),
-    loadCrowd('ManAtArms', false, 420, { palette: true, coat, kit: heavyKit() }),
+    loadCrowd('ManAtArms', false, 60, { palette: true, coat, mail, kit: { lance: weapon('lance'), axe: weapon('axe') } }),
+    loadCrowd('ManAtArms', false, 420, { palette: true, coat: lords, mail, kit: heavyKit() }),
     loadCrowd('Billman', false, 320, { palette: true, normal: true, bare: true, kit: lightKit() }),
-    loadCrowd('ManAtArms', false, 300, { palette: true, coat, still: true }),
+    loadCrowd('ManAtArms', false, 300, { palette: true, coat: lords, mail, still: true }),
     loadCrowd('Bill', false, 120, { tint: new T.Color(0xd8c8b0), still: true }),
-    makeHorses(trapperSheet(old), MAXH),
+    makeHorses(trapperSheet(old ? paintTrapper : null), MAXH, old),
   ]);
   for (const c of [archers, english, french, frenchLight, fallen, fallenEnglish]) scene.add(c.mesh);
   // The same men in full detail, for the few who stand right before the camera. That can only happen once a
@@ -380,7 +381,7 @@ export async function makeBattlefield(canvas, b) {
   let knightsNear = null, lightNear = null;
   async function loadNear() {
     const pair = await Promise.all([
-      loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat, kit: heavyKit() }),
+      loadCrowd('ManAtArms', false, NEAR, { near: true, normal: true, coat: lords, mail, kit: heavyKit() }),
       loadCrowd('Billman', false, NEAR, { near: true, normal: true, bare: true, kit: lightKit() }),
     ]);
     const wings = new T.Group(); for (const c of pair) wings.add(c.mesh);
@@ -404,9 +405,10 @@ export async function makeBattlefield(canvas, b) {
   scene.add(horses.root);
   const pool = new Map(), spare = [];
   let made = 0;
-  function mountFor(id, squire) {
+  const reins = old ? makeReins(scene) : null;
+  function mountFor(id, squire, house = floor(id / 5)) {
     let m = pool.get(id);
-    if (m) return m;
+    if (m) { if (house !== m.house && old && !m.dead) m.dress(m.house = house, squire); return m; }
     if (spare.length) m = spare.pop();
     else if (made < MAXH) m = horses.makeHorse(made++);
     else {
@@ -414,7 +416,7 @@ export async function makeBattlefield(canvas, b) {
       for (const [k, v] of pool) if (v.dead) { pool.delete(k); m = v; break; }
       if (!m) return null;
     }
-    m.dist = 0; m.dead = 0; m.dress(floor(id / 5), squire);
+    m.dist = 0; m.dead = 0; m.dress(m.house = house, squire);
     pool.set(id, m);
     return m;
   }
@@ -464,7 +466,7 @@ export async function makeBattlefield(canvas, b) {
         const c = b.companies.find(k => k.id === e.company);
         if (c) for (let i = 0; i < e.n; i++) { const x = c.x + (Math.random() - .5) * c.front, z = c.z - Math.random() * 2; deadMen.push([x, z, PI + Math.random() - .5, 0, 0]); fx.burst('mud', x, .3, z, 2, .7); }
       } else if (e.type === 'death') {
-        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0, coatFor(b.agents.find(o => o.id === e.id) || e)]);
+        deadMen.push([e.x, e.z, e.heading + (Math.random() - .5) * 1.4, 1, 0, dressOf(b.agents.find(o => o.id === e.id) || e)]);
         fx.burst('mud', e.x, .3, e.z, 4, .8);
       } else if (e.type === 'land') {
         const f = e.flight, d = max(1, f.range), ux = (f.x - f.sx) / d, uz = (f.z - f.sz) / d;
@@ -534,7 +536,7 @@ export async function makeBattlefield(canvas, b) {
     for (const a of b.agents) {
       if (!isActive(a)) continue;
       if (a.mounted) {
-        const m = mountFor(a.id, a.type === 'varlet');
+        const m = mountFor(a.id, a.type === 'varlet', old ? houseOf(a, b) : undefined);
         if (!m) continue;
         seen.add(a.id);
         m.dist += a.speed * dt;
@@ -550,7 +552,7 @@ export async function makeBattlefield(canvas, b) {
       const crowd = close ? (heavy ? knightsNear : lightNear) : heavy ? french : frenchLight, k = close ? (heavy ? nf : nl) : heavy ? kf : kl;
       if (k >= crowd.max) continue;
       const off = hash(a.id, 1);
-      if (heavy) crowd.dress(k, coatFor(a)); else crowd.colour(k, woolFor(a));
+      if (heavy) crowd.dress(k, dressOf(a)); else crowd.colour(k, a.type === 'genoese' ? genoeseCoat(a) : woolFor(a));
       crowd.arm(k, kitFor(a));
       const w = place(a), yaw = a.state === 'melee' ? 0 : a.face;
       // A man thrown or beaten down rises again as he finds his feet.
@@ -583,6 +585,7 @@ export async function makeBattlefield(canvas, b) {
     }
     for (const [id, m] of pool) if (!seen.has(id)) { pool.delete(id); spare.push(m); }
     horses.commit(pool.values());
+    reins?.(b, 1 + (big - 1) * .8);
   }
 
   function drawDead(dt) {
