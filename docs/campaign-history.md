@@ -19,6 +19,7 @@ Text for the road and the three new battles is in `data/campaign.js` and `data/b
 
 - On record: the coast, the Somme's bend at Péronne, the towns, the marsh by the river, the chalk coast of Normandy. The fleet left Southampton on 11 August 1415.
 - Added by the painter: the villages, woods, windmills, fields and small roads between the named towns, and the look of every town. The crossing shows 13 ships; the real fleet was far larger. The two armies are tokens, not to scale.
+- Added by the game: the waves, wind, birds, chimney smoke and turning mills. The sails were painted out of the picture so that they can turn. `tools/living.py` and `tools/living-scenes.py` mark what may move; run them again if a painting changes.
 
 ## The paintings on the road
 

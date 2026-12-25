@@ -31,6 +31,7 @@ check([...LOADING_ART, ...CRECY_ART].every(a => existsSync(new URL('../' + a.src
 // The painted map: a painting for every stop, a story for every town.
 const file = p => existsSync(new URL('../assets/road/' + p, import.meta.url)), stops = [...ROADS.flatMap(r => r.steps), HOME, ...MARCH_1346];
 check(stops.every(s => s.art && file(`scenes/${s.art}.webp`)), 'every stop on both roads has its painting');
+check(stops.every(s => file(`scenes/moving/${s.art}.webp`)), 'every painting on the road knows what moves in it');
 check(new Set(stops.map(s => s.art)).size === stops.length, 'no painting is used twice');
 check(MARCH_1346.every(s => s.text.split(/\s+/).length <= 50), 'every page of the march to Crécy is short');
 check(MARCH_1346.every(s => [s.at, ...(s.via || [])].every(k => PLACES_1346[k] && ROUTE_1346.some(p => p[0] === k))), 'the march to Crécy stays on its road');

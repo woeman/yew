@@ -5,6 +5,7 @@ import { HOME, ROADS, CROSSING } from './data/campaign.js';
 import { SEASONS, RANKS } from './data/agincourt.js';
 import * as C from './campaign.js';
 import { makeMap, smooth, LANDS } from './render/map.js';
+import { livingPicture } from './render/living.js';
 import { ROUTE_1346, FRENCH_1346, MARCH_1346 } from './data/march1346.js';
 import { TOWN_NOTES, TOWN_NOTES_1346 } from './data/places.js';
 
@@ -52,12 +53,12 @@ function makePage(root, { year, route, notes, french, onQuit }) {
     const by = +b.dataset.by, all = told(); tell(by ? all[(all.indexOf(map.state.picked) + by + all.length) % all.length] : null);
   };
 
-  const scene = q('#scene'), img = scene.firstChild, file = art => `./assets/road/scenes/${art}.webp`;
+  const scene = q('#scene'), img = scene.firstChild, file = art => `./assets/road/scenes/${art}.webp`, moving = livingPicture(scene, img);
   scene.onclick = () => scene.classList.toggle('whole');
   // `quick`: the same stop again, after a choice or once the field is ready.
   function show(step, next, quick) {
     if (!quick) {
-      tell(null); scene.classList.remove('whole', 'in'); img.onload = () => { scene.classList.add('in'); if (next?.art) new Image().src = file(next.art); }; img.src = file(step.art);
+      tell(null); scene.classList.remove('whole', 'in'); moving.hide(); img.onload = () => { scene.classList.add('in'); moving.show(step.art, file('moving/' + step.art)); if (next?.art) new Image().src = file(next.art); }; img.src = file(step.art);
     }
     for (const k of [...(step.via || []), step.at]) map.state.seen.add(places[k][2]);
     q('.overline').textContent = step.date; q('h2').textContent = step.title; q('.tale').textContent = step.text;

@@ -4,6 +4,7 @@
 // The painting was made over an exact plan of the coast, so a longitude and latitude falls where it should.
 import { PLACES } from '../data/campaign.js';
 import { PLACES_1346 } from '../data/march1346.js';
+import { livingMap } from './living.js';
 
 const S = 230, K = .643;     // map units to a degree of latitude, and how much narrower a degree of longitude is up here
 export const at = ([lon, lat]) => [lon * K * S, (51.14 - lat) * S];
@@ -31,7 +32,7 @@ export function smooth(points) {
   return { points: out, stops, total: len };
 }
 
-const PIECES = ['map.webp', 'english.webp', 'seal-red.webp', 'rose.webp'];
+const PIECES = ['map.webp', 'living.webp', 'english.webp', 'seal-red.webp', 'rose.webp'];
 // names: where each sits beside its town (how far to move it, in screen pixels, and which end is fixed).
 // other: towns the army never enters. fields: the battles, in order. goal: where the road ends. built: towns the painter left out.
 export const LANDS = {
@@ -51,15 +52,20 @@ export const LANDS = {
     fields: ['crecy'], built: ['caen'],
   },
 };
+// Small life on the painting, in map units: the caps of the two windmills, chimneys with a fire under them, and flights of birds.
+const MILLS = [[350.8, 72.6], [399.3, 344]], CHIMNEYS = [[244.6, 263.5], [374, 377], [335.4, 417.6], [288, 452.5], [12, 460], [191, 482], [160.5, 341], [437.5, 187.5], [373.5, 43.5], [369.5, 329.5], [494.5, 463.5], [-20.5, -12.5]];
+const BIRDS = [{ n: 7, r: 26, at: [40, 230], gull: true }, { n: 5, r: 18, at: [196, 120], gull: true }, { n: 5, r: 15, at: [-8, 372], gull: true }, { n: 9, from: [-90, 90], to: [560, 330], every: 46 }, { n: 7, from: [560, 420], to: [-90, 250], every: 61 }];
+// Where the cloth is on each army's picture, in its own pixels: left, top, right, bottom. The pole is on the left.
+const CLOTH = { english: [[80, 14, 206, 119]], french: [[146, 26, 253, 146], [262, 96, 320, 182]], 'french-1346': [[146, 26, 253, 146], [262, 96, 320, 182]] };
 const WATER = [['The Narrow Sea', .52, 50.42, 19], ['Seine', .74, 49.40, 12], ['Somme', 2.0, 49.945, 13]];
 // Light and weather: a wash laid over the painting, how dark it is at the edges, rain, mist, smoke, fires.
 const MOODS = {
-  summer: { wash: '#fffaf0', edge: .2 }, siege: { wash: '#fbe3c0', edge: .34, siege: 1 }, autumn: { wash: '#fdf0dc', edge: .26 }, grey: { wash: '#dcdfe6', edge: .32, cloud: .8 },
-  marsh: { wash: '#cfd9dd', edge: .34, cloud: .8, mist: .5 }, dusk: { wash: '#a596c2', edge: .55, rain: 1, fires: 1, cloud: .7 }, dawn: { wash: '#e0ccd0', edge: .4, mist: 1, cloud: .4 }, home: { wash: '#fff3d6', edge: .18 },
-  july: { wash: '#e9ffc9', edge: .22 }, sunrise: { wash: '#ffe6c4', edge: .34, mist: .45 }, storm: { wash: '#d9dcc6', edge: .42, cloud: 1 },
+  summer: { wash: '#fffaf0', edge: .2 }, siege: { wash: '#fbe3c0', edge: .34, siege: 1 }, autumn: { wash: '#fdf0dc', edge: .26 }, grey: { wash: '#dcdfe6', edge: .32, cloud: .8, wind: 1.2 },
+  marsh: { wash: '#cfd9dd', edge: .34, cloud: .8, mist: .5, wind: .5 }, dusk: { wash: '#a596c2', wind: 1.3, edge: .55, rain: 1, fires: 1, cloud: .7 }, dawn: { wash: '#e0ccd0', edge: .4, mist: 1, cloud: .4, wind: .35 }, home: { wash: '#fff3d6', edge: .18 },
+  july: { wash: '#e9ffc9', edge: .22 }, sunrise: { wash: '#ffe6c4', edge: .34, mist: .45 }, storm: { wash: '#d9dcc6', edge: .42, cloud: 1, wind: 1.6 },
 };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const full = m => ({ wash: rgb(m.wash), edge: m.edge, rain: m.rain || 0, mist: m.mist || 0, cloud: m.cloud || .3, siege: m.siege || 0, fires: m.fires || 0 });
+const full = m => ({ wash: rgb(m.wash), edge: m.edge, rain: m.rain || 0, mist: m.mist || 0, cloud: m.cloud || .3, wind: m.wind || .8, siege: m.siege || 0, fires: m.fires || 0 });
 const blend = (a, b, u) => Object.fromEntries(Object.keys(a).map(k => [k, k === 'wash' ? a[k].map((v, i) => mix(v, b[k][i], u)) : mix(a[k], b[k], u)]));
 
 export function makeMap(box, road, land = LANDS[1415]) {
@@ -67,14 +73,15 @@ export function makeMap(box, road, land = LANDS[1415]) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d'), art = {};
   cv.setAttribute('aria-hidden', 'true'); box.prepend(cv);
   const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  let living = null, D = 1;     // the painting that moves, once it has loaded, and screen pixels to a page pixel
   let W = 1, H = 1, view = null, shown = 0, clock = 0, last = 0, drawn = 0, moving = 0, busy = false;
   const state = { pos: 0, french: null, here: '', seen: new Set(), chapter: 0, facing: 1, fleet: null, words: null, beside: 1, picked: '' };
   let mood = full(MOODS.summer);
-  for (const f of land.pieces) { const i = new Image(); i.onload = () => { art[f.split('.')[0]] = i; drawn = 0; }; i.src = ART + f; }
+  for (const f of land.pieces) { const i = new Image(); i.onload = () => { art[f.split('.')[0]] = i; drawn = 0; if (!still && !living && art.map && art.living) living = livingMap(art.map, art.living); }; i.src = ART + f; }
 
   function size() {
     const r = box.getBoundingClientRect(), d = min(devicePixelRatio || 1, 2.5);
-    W = max(1, r.width); H = max(1, r.height); cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
+    W = max(1, r.width); H = max(1, r.height); D = d; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
     if (view) view = fitted(view); drawn = 0;
   }
   // A view is its middle and its width. It never looks past the edge of the painting.
@@ -96,11 +103,20 @@ export function makeMap(box, road, land = LANDS[1415]) {
   const px = (x, y) => [(x - view[0]) * W / view[2] + W / 2, (y - view[1]) * W / view[2] + H / 2];
   const zoom = () => clamp(W / view[2] / 1.7, .6, 1.5);     // the pieces grow a little as the eye comes closer
 
-  function piece(name, x, y, w, { flip, alpha = 1, turn = 0, mid } = {}) {
+  function piece(name, x, y, w, { flip, alpha = 1, turn = 0, mid, wave } = {}) {
     const i = art[name]; if (!i) return;
     const h = w * i.height / i.width;
     g.save(); g.globalAlpha *= alpha; g.translate(x, y); if (turn) g.rotate(turn); if (flip) g.scale(-1, 1);
-    g.drawImage(i, -w / 2, mid ? -h / 2 : -h, w, h); g.restore();
+    const top = mid ? -h / 2 : -h, k = w / i.width, cloth = wave !== undefined && !still && CLOTH[name];
+    if (!cloth) g.drawImage(i, -w / 2, top, w, h);
+    else {     // everything but the banners, then each banner in narrow strips that rise and fall away from the pole
+      g.save(); g.beginPath(); g.rect(-w / 2 - 1, top - 1, w + 2, h + 2); for (const [l, t, r, b] of cloth) g.rect(-w / 2 + l * k, top + t * k, (r - l) * k, (b - t) * k); g.clip('evenodd'); g.drawImage(i, -w / 2, top, w, h); g.restore();
+      for (const [l, t, r, b] of cloth) for (let s = l; s < r; s += 5) {
+        const u = (s - l) / (r - l), n = min(5, r - s), blow = .7 + .3 * mood.wind;
+        g.drawImage(i, s, t, n, b - t, -w / 2 + s * k, top + (t + sin(wave * 5.2 * blow - s * .062) * 9 * u * blow) * k, n * k + .35, (b - t) * k);
+      }
+    }
+    g.restore();
   }
   function shadow(x, y, w, a = .42) {
     g.save(); g.translate(x, y); g.scale(1, .24);
@@ -175,12 +191,46 @@ export function makeMap(box, road, land = LANDS[1415]) {
     if (state.french) {     // the two hosts face each other and never stand on one another
       let [x, y] = px(...state.french); const w = 58 * z, near = clamp(1 - abs(x - ex) / (70 * z), 0, 1);
       if (near && state.fleet === null) y = min(y, mix(y, ey - 50 * z, min(1, near * 2)));
-      shadow(x, y - 1, w * 1.15); piece(land.french, x, y + 2 - (moving ? abs(sin(step * 7 + 1)) * 1.6 : 0), w, { alpha: state.frenchIn ?? 1 });
+      shadow(x, y - 1, w * 1.15); piece(land.french, x, y + 2 - (moving ? abs(sin(step * 7 + 1)) * 1.6 : 0), w, { wave: t + 2, alpha: state.frenchIn ?? 1 });
     }
     if (state.fleet !== null) return;
     const w = 70 * z, x = ex + 44 * z * state.beside, y = ey, fy = y + 9 * z;     // outside the walls of Harfleur, not on top of them
     if (moving && !still) for (let i = 0; i < 5; i++) { const u = (t * .9 + i / 5) % 1; puff(x - state.facing * w * (.3 + u * .4), fy - 3 - u * 8, 4 + u * 11, '214,184,132', .34 * (1 - u)); }
-    shadow(x, fy - 2, w * 1.15); piece('english', x, fy - (moving ? abs(sin(step * 8)) * 2.2 : 0), w, { flip: state.facing < 0, turn: moving ? sin(step * 8) * .018 : 0 });
+    shadow(x, fy - 2, w * 1.15); piece('english', x, fy - (moving ? abs(sin(step * 8)) * 2.2 : 0), w, { wave: t, flip: state.facing < 0, turn: moving ? sin(step * 8) * .018 : 0 });
+  }
+  function drawLife(t) {     // sails, chimney smoke
+    if (still) return;
+    const k = W / view[2], seen = (x, y, r) => x > -r && y > -r && x < W + r && y < H + r;
+    MILLS.forEach(([mx, my], i) => {
+      const [x, y] = px(mx, my), r = 11 * k; if (!seen(x, y, r)) return;
+      g.save(); g.globalAlpha = shown; g.translate(x, y); g.rotate(t * (.35 + .5 * mood.wind) + i); g.lineCap = 'butt';
+      for (let a = 0; a < 4; a++) {
+        g.rotate(PI / 2); g.fillStyle = '#b99b6cd9'; g.fillRect(r * .22, 0, r * .76, r * .24); g.strokeStyle = '#4a2d18'; g.lineWidth = max(.5, r * .022); g.beginPath();
+        for (let q = 0; q <= 6; q++) { const s = r * (.22 + q * .1267); g.moveTo(s, 0); g.lineTo(s, r * .24); } g.moveTo(r * .22, r * .12); g.lineTo(r * .98, r * .12); g.moveTo(r * .22, r * .24); g.lineTo(r * .98, r * .24); g.stroke();
+        g.lineWidth = max(.8, r * .06); g.strokeStyle = '#3d2413'; g.beginPath(); g.moveTo(0, 0); g.lineTo(r, 0); g.stroke();
+      }
+      g.fillStyle = '#3d2413'; g.beginPath(); g.arc(0, 0, r * .09, 0, 7); g.fill(); g.restore();
+    });
+    CHIMNEYS.forEach(([mx, my], i) => {
+      const [x, y] = px(mx, my); if (!seen(x, y, 30 * k)) return;
+      for (let j = 0; j < 7; j++) { const u = (t * .085 + j / 7 + noise(i)) % 1; puff(x + (u * u * 15 * mood.wind + sin(t * .8 + u * 7 + i) * u * 1.6) * k, y - u * 15 * k, (.7 + u * 3.6) * k, '226,220,210', .42 * shown * sin(min(1, u * 1.15) * PI)); }
+    });
+  }
+  function drawBirds(t) {
+    if (still) return;
+    const k = W / view[2], z = clamp(k * 1.35, 1.7, 5);
+    BIRDS.forEach((f, i) => {
+      const u = f.every ? (t / f.every + noise(i)) % 1 : 0; g.strokeStyle = f.gull ? '#fffaf0' : '#1f1512'; g.lineCap = 'round'; g.lineWidth = max(.8, z * .34);
+      for (let j = 0; j < f.n; j++) {
+        let mx, my, size = z * (.75 + noise(i * 9 + j) * .4), beat = sin(t * (7 + noise(j) * 2) + j * 1.7);
+        if (f.gull) { const a = t * (.16 + noise(j + i) * .1) * (j % 2 ? 1 : -1) + j * 2.4, r = f.r * (.5 + noise(j + 20) * .6); mx = f.at[0] + cos(a) * r + sin(t * .11 + i) * 14; my = f.at[1] + sin(a) * r * .5 + cos(t * .09 + j) * 6; if (sin(t * .5 + j * 2) > .1) beat = .5; }     // they glide more than they fly
+        else { const s = j % 2 ? 1 : -1, o = Math.ceil(j / 2), d = f.to[0] > f.from[0] ? -1 : 1; mx = mix(f.from[0], f.to[0], u) + d * o * 5.2; my = mix(f.from[1], f.to[1], u) + s * o * 3.6 + sin(t * .9 + j) * .8; }
+        const [x, y] = px(mx, my); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+        const up = beat * size * .75; g.globalAlpha = shown * .9;
+        g.beginPath(); g.moveTo(x - size * 1.5, y - up); g.quadraticCurveTo(x - size * .6, y - up * .9 - size * .35, x, y); g.quadraticCurveTo(x + size * .6, y - up * .9 - size * .35, x + size * 1.5, y - up); g.stroke();
+      }
+    });
+    g.globalAlpha = 1;
   }
   function drawTowns() {     // a town the painter left out is lifted from another part of the painting
     for (const k of built) { const [x, y] = px(...at(places[k])), w = 52 * W / view[2]; piece('town', x, y + w * .3, w, { alpha: shown }); }
@@ -253,10 +303,12 @@ export function makeMap(box, road, land = LANDS[1415]) {
     const [x, y] = px(EDGE.x0, EDGE.y0), w = EDGE.size * W / view[2];
     g.globalAlpha = shown; g.imageSmoothingQuality = 'high';
     // only the part in sight is drawn
-    const k = art.map.width / w; g.drawImage(art.map, -x * k, -y * k, W * k, H * k, 0, 0, W, H);
+    if (living?.draw(W * D, H * D, [-x / w, -y / w, W / w, H / w], t, { wind: mood.wind })) g.drawImage(living.canvas, 0, 0, W, H);
+    else { const k = art.map.width / w; g.drawImage(art.map, -x * k, -y * k, W * k, H * k, 0, 0, W, H); }
     g.globalAlpha = 1;
     { const [rx, ry] = px(8, 168); piece('rose', rx, ry, 58 * W / view[2], { mid: true, alpha: .85 * shown }); }
-    drawSea(t); drawTowns(); drawRoad(); drawFleet(t); drawArmies(t); drawWeather(t);
+    if (!living) drawSea(t);
+    drawTowns(); drawLife(t); drawRoad(); drawFleet(t); drawArmies(t); drawBirds(t); drawWeather(t);
     if (state.fleet === null) drawSeals(t);
     drawNames(t); drawPicked(t);
     const e = g.createRadialGradient(W / 2, H * .46, min(W, H) * .36, W / 2, H * .5, hypot(W, H) * .6); e.addColorStop(0, 'rgba(14,8,14,0)'); e.addColorStop(1, `rgba(14,8,14,${mood.edge + .14})`);
@@ -335,13 +387,13 @@ export function makeMap(box, road, land = LANDS[1415]) {
 
   let raf = 0;
   function tick(now) {
-    if (!box.isConnected || box.closest('[hidden]')) { raf = 0; return; }
+    if (!box.isConnected || box.closest('[hidden]')) { raf = 0; living?.end(); living = null; return; }
     raf = requestAnimationFrame(tick);
     const dt = min(.1, (now - last) / 1000 || 0); last = now; clock += dt;
     const ready = !!art.map; if (ready) shown = still ? 1 : min(1, shown + dt * 1.6);
     if (trip && ready) { trip.t += dt; const j = trip, u = j.T ? min(1, j.t / j.T) : 1; if (u >= 1) settleTrip(); else j.each(u); }
-    // At rest the sea and the weather are drawn 24 times a second, to spare the battery.
-    if (drawn && !trip && !busy && now - drawn < (still ? 500 : 41)) return;
+    // At rest the sea and the weather are drawn 30 times a second, to spare the battery.
+    if (drawn && !trip && !busy && now - drawn < (still ? 500 : 31)) return;
     drawn = now; paint(clock);
   }
   size(); new ResizeObserver(size).observe(box); document.fonts?.ready.then(() => { drawn = 0; });
