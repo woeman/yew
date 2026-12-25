@@ -48,7 +48,7 @@ export function frenchSide(b, ui) {
       for (const t of b.f.hand) count[t] = (count[t] || 0) + 1;
       $('hand').textContent = '';
       for (const t in count) {
-        const T = TROOPS[t], btn = document.createElement('button'), n = t === 'rallied' ? b.f.back : T.groups[0].count;
+        const T = TROOPS[t], btn = document.createElement('button'), n = t === 'rallied' ? b.f.back : F.menIn(b, T.groups[0]);
         btn.dataset.troop = t; btn.className = t === picked ? 'on' : ''; btn.setAttribute('aria-pressed', t === picked);
         btn.innerHTML = `<svg viewBox="0 0 24 24"><path d="${ICONS[T.icon]}"/></svg><b>${T.name}</b><small>${n} men${count[t] > 1 ? ` · ×${count[t]}` : ''}</small>`;
         btn.onclick = () => pick(t);

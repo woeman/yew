@@ -375,7 +375,7 @@ export function startWave(b) {
   b.wave++;
   const w = b.data.waves[b.wave];
   if (!w) return false;
-  if (early) { earn(b, ECONOMY.earlyBonus + ECONOMY.waveBonus); gather(b); }
+  if (early) { earn(b, ECONOMY.earlyBonus + ECONOMY.waveBonus); gather(b); b.stats.early = (b.stats.early || 0) + 1; }
   b.phase = 'battle';
   rebuildStakes(b);
   for (const c of b.companies) c.sector = c.household ? 1 : c.x < -12 ? 0 : c.x > 12 ? 2 : 1;

@@ -184,11 +184,13 @@ check(wise.every(r => r.t < 720), 'no won battle runs past 12 minutes of fightin
   let a = null;
   for (let i = 0; i < 20 * 60 && !a; i++) { S.step(b, 1 / 20); a = S.callLeader(b); b.events.length = 0; }
   check(!!a && a.mounted && a.z < -28, 'the first rider into bowshot on the wing is marked as a leader');
-  const mates = a.group.agents.filter(o => o !== a && S.isActive(o)), before = mates.reduce((n, o) => n + o.morale, 0), gold = b.gold;
+  const mates = a.group.agents.filter(o => o !== a && S.isActive(o)), was = mates.map(o => o.morale), gold = b.gold;
   let n = 0;
   while (b.leader && n++ < 6) S.playerHit(b, c, a, { draw: 1, range: 90, height: 1.2, perfect: true });
   check(n === 1, `one perfect arrow brings the lead rider down (${n})`);
-  check(mates.reduce((n, o) => n + o.morale, 0) < before - .25 * mates.length && b.gold >= gold + 25, 'his men lose heart and he pays a bounty');
+  const beside = mates.filter(o => Math.hypot(o.x - a.x, o.z - a.z) < 9), drop = was.map((m, i) => m - mates[i].morale);
+  check(beside.length > 2 && beside.every(o => drop[mates.indexOf(o)] >= .25) && b.gold >= gold + 25, 'the men beside him lose heart and he pays a bounty');
+  check(drop.filter((_, i) => !beside.includes(mates[i])).every(d => d < .2), 'the rest of the column rides on');
   check(b.events.some(e => e.type === 'leaderDown' && e.own), 'the game is told he fell to your bow');
   for (const w of AGINCOURT.waves) check((w.leaders || []).every(l => w.groups.some(g => g.type === l.type && (!l.route || g.route === l.route))), `every leader in "${w.name}" is a man in that wave`);
   const v = S.volleyTarget(b, o => o.mounted);

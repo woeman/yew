@@ -87,11 +87,11 @@ export const FRENCH = {
 export const RANKS = {
   archer:  { name: 'Archers', interval: 1, pen: 1, quiver: 48, skill: .2, range: 220 },
   yeoman:  { name: 'Yeomen', cost: 60, from: 'archer', interval: .85, pen: 1.2, quiver: 60, skill: .25, range: 230,
-             blurb: 'Shoot faster and harder, carry more arrows.' },
+             blurb: 'A sixth faster, hit harder, and carry 12 more arrows each. Lasts for good.' },
   warbow:  { name: 'Heavy bowmen', cost: 120, from: 'yeoman', interval: .95, pen: 1.9, quiver: 60, skill: .25, range: 250,
-             blurb: 'Heavy bows that punch through mail and poorer plate at close range.' },
+             blurb: 'Best against plate: punch through mail and poorer armour up close. A little slower than yeomen.' },
   quick:   { name: 'Quick bowmen', cost: 120, from: 'yeoman', interval: .6, pen: 1.15, quiver: 72, skill: .25, range: 220,
-             blurb: 'Loose nearly twice as fast. Best against horses and light foot.' },
+             blurb: 'Best against horses and light men: nearly twice as fast as plain archers.' },
 };
 
 // What campaigning makes of a company, by battles come through and Frenchmen brought down.

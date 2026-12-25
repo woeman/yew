@@ -83,13 +83,6 @@ body.cine #stats,body.cine #cmd,body.cine #tray,body.cine #toast,body.cine .flan
 #deploy-hint,#who{font:italic 16px/1.2 Fell;text-align:center;max-width:min(94%,440px)}
 body[data-screen=council] #deploy-hint,#deploy #undo:disabled,#deploy #remove:disabled{display:none}
 #who{position:absolute;left:10px;right:10px;margin:auto;width:max-content;background:#140d1bc8;padding:5px 12px;border:1px solid #aa805244;bottom:calc(var(--bottom) + 192px);pointer-events:none}
-/* title menu */
-#menu{display:grid;place-items:end center;background:linear-gradient(#0c081200 35%,#0c0812d8 75%)}
-#menu .menu-box{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;width:min(92%,460px);padding-bottom:max(8vh,var(--bottom))}
-#menu h1{font-size:clamp(64px,18vw,120px);line-height:1}
-#menu .blurb{font-size:17px;margin:6px 0 14px;color:var(--paper)}
-#menu .small{font:italic 13px Fell;color:#cdb79c;margin:10px 0 0}
-#menu .plain{margin-top:6px}
 /* pause, card buttons */
 #card .buttons{display:flex;flex-direction:column;align-items:center;gap:2px;position:sticky;bottom:-21px;margin:0 -21px -21px;padding:10px 21px 16px;background:linear-gradient(#100c1500,#130e19 14px)}
 #card .buttons .plain{margin-top:6px}
@@ -168,9 +161,6 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #fact cite{font-size:13px;color:#cdb38a;font-style:normal;letter-spacing:.04em}
 .fact-note{font-style:italic;color:#e9d6b4}.fact-note small{display:block;margin-top:4px;font-style:normal;color:#cdb38a}
 
-/* title: the lesser choices, two by two */
-#menu .more{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;margin-top:8px}
-#menu .small{margin:8px 0 0;font-size:15px}
 /* the road between battles */
 #road{display:flex;flex-direction:column;background:#14101a;overflow:auto;touch-action:pan-y;z-index:4}
 #road #map{position:relative;flex:1 1 46%;min-height:240px;overflow:hidden;box-shadow:inset 0 0 60px #0c0812}
@@ -219,7 +209,7 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 .co.gone{opacity:.5}.co.gone b{text-decoration:line-through}
 body.sight #top,body.sight #deploy{visibility:hidden}
 @media (min-aspect-ratio:1/1){#road{flex-direction:row}#road #map{flex:1 1 55%;min-height:0;height:100%}#road article{flex:0 0 min(45%,480px);max-height:100%;overflow:auto;align-self:center;margin:0}}
-@media (max-height:480px){#menu h1{font-size:54px}#menu .blurb{display:none}#menu .more{grid-template-columns:repeat(4,auto)}#road .tale{font-size:16px}}
+@media (max-height:480px){#road .tale{font-size:16px}}
 /* the other battles (modes.js) */
 #battles{overflow:auto;background:linear-gradient(#0c0812b0,#0c0812e6);display:block}
 .battle-list{width:min(92%,520px);margin:0 auto;padding:calc(var(--top) + 14px) 0 calc(var(--bottom) + 14px);display:flex;flex-direction:column;gap:10px;align-items:stretch;text-align:center}
