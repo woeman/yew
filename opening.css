@@ -1,0 +1,28 @@
+/* Yew • the film before a battle (opening.js): two dark bars, one line of history, and the battle's name. */
+#film{position:absolute;inset:0;z-index:4;pointer-events:auto;cursor:pointer;overflow:hidden}
+#film .dark{position:absolute;inset:0;background:#07050a;opacity:0;pointer-events:none}
+#film .bar{position:absolute;left:0;right:0;top:0;height:max(9vh,calc(env(safe-area-inset-top) + 34px));background:#07050afc;animation:film-top .7s ease-out both}
+#film .foot{top:auto;bottom:0;height:auto;min-height:max(21vh,150px);animation-name:film-foot;padding:18px 22px calc(var(--bottom) + 50px);display:grid;place-items:center}
+#film .foot p{max-width:30em;text-align:center;font:20px/1.34 Fell;color:var(--paper);text-wrap:balance;animation:film-say .8s .3s ease-out both}
+#film .foot button{position:absolute;right:10px;bottom:var(--bottom);color:var(--gold);letter-spacing:.1em}
+#film .name{position:absolute;left:0;right:0;top:11%;padding:56px 18px;text-align:center;opacity:0;background:radial-gradient(closest-side,#0c08128c,#0c081259 45%,#0c08121c 78%,#0c081200)}
+#film .name small{display:block;font:600 14px/1.3 var(--display);letter-spacing:.26em;padding-left:.26em;text-transform:uppercase;color:var(--gold)}
+#film .name h2{font-size:clamp(34px,10vw,72px);line-height:1.12;margin:8px 0 6px;text-wrap:balance;background:linear-gradient(#fffbea 15%,#ffedbe 51%,#c79763 92%) 0 0/100% 1.12em;-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 7px #000)}
+#film .name p{font:italic 20px Fell}
+#film .name.on{animation:film-name 1.6s .9s ease-out both}
+#film.wait .bar,#film.wait .name{display:none}
+#film.out{pointer-events:none}
+#film.out .bar,#film.out .name{display:none}
+#film.out .dark{transition:opacity .6s ease-in}
+#card:not([hidden]){z-index:5}
+@keyframes film-top{from{transform:translateY(-100%)}}
+@keyframes film-foot{from{transform:translateY(100%)}}
+@keyframes film-say{from{opacity:0;transform:translateY(8px)}}
+@keyframes film-name{from{opacity:0;letter-spacing:.09em}to{opacity:1;letter-spacing:0}}
+@media (min-aspect-ratio:1/1){
+  #film .bar{height:9vh}
+  #film .foot{height:auto;min-height:19vh;padding:10px 130px calc(var(--bottom) + 2px)}
+  #film .name{top:12%;padding:14px}
+}
+@media (max-height:480px){#film .foot p{font-size:18px}#film .name h2{font-size:40px;margin:3px 0}#film .name p{font-size:18px}}
+@media (prefers-reduced-motion:reduce){#film .bar,#film .foot p{animation:none}#film .name.on{animation:none;opacity:1}#film.out .dark{transition:none}}

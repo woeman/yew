@@ -30,7 +30,9 @@ Drawn in `render/arms1346.js`. The arms were checked against published lists of 
 | No armour on the horses | The article says the French horses had none. Cloth covers were common and are assumed here. |
 | Royal arms strewn with lilies | The three-lily shield came later in the century. |
 
-Still wrong for 1346: the helmets are the pointed, visored bascinets of the 1415 model, a generation or more too late, and the plate at knee and elbow is heavier than most men had.
+Helmets (`render/helms1346.js`). The snouted visor of the Agincourt model came in about 1380, so nobody wears it here. The encyclopedia article on the bascinet has it open-faced or with a fairly flat visor in the 1330s and 1340s, with mail hung from its edge on staples, and says that by the middle of the century the great helm was giving way to it. So most men wear the open bascinet, plainer men a kettle hat over a mail hood, and about three riders in ten a great helm. That share is a guess, and so is the gold circlet that marks King John. Visored bascinets existed by 1346 and are left out.
+
+Still wrong for 1346: the plate at knee and elbow is heavier than most men had, and every man on foot or horseback has the same face.
 
 The loading pictures are imagined scenes. `crecy-genoese`, `crecy-blind-king` and `crecy-windmill` were painted with an image model (Muse Image 2) for Yew, to match `crecy-the-slope`, which came from the ChatGPT art batches. In the windmill picture the tips of the bows curl more than a longbow's would. The facts beside them (`data/loading.js`) rest on the sources above; the books they name were not opened.
 
