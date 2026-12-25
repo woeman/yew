@@ -52,6 +52,12 @@ export function clash(seed = 1) {
   }
   return level(x, .9);
 }
+// The same blow stopped by padding, wood or a man behind the steel: it knocks and does not ring. Most blows are these.
+export function knock(seed = 1) {
+  const x = low(clash(seed), 3600), r = dice(seed + 7), d = 16 + r() * 12, n = low(hiss(.7, seed + 40), 800), f = 130 + r() * 90;
+  for (let i = 0; i < x.length; i++) { const t = i / RATE; x[i] = x[i] * exp(-t * d) + n[i] * 1.8 * exp(-t * 32) + .5 * exp(-t * 28) * sin(TAU * f * t); }
+  return level(x, .88);
+}
 // A man in armour going down in the mud.
 export function fall(seed = 1) {
   const x = blank(.8), r = dice(seed), n = low(hiss(.4, seed), 520);
@@ -140,10 +146,10 @@ export function hail(seed = 1) {
     const t = low(hiss(.12, seed + k), 700 + k * 500), f = 120 + k * 45;
     for (let i = 0; i < t.length; i++) { const s = i / RATE; t[i] = t[i] * 3 * exp(-s * 70) + .8 * exp(-s * 50) * sin(TAU * f * s); }
     return level(t, 1);
-  }), tick = [0, 1].map(k => clash(seed * 3 + k).slice(0, floor(.16 * RATE)));
+  }), tick = [0, 1].map(k => knock(seed * 3 + k).slice(0, floor(.16 * RATE)));
   for (const t of tick) for (let i = 0; i < t.length; i++) t[i] *= 1 - i / t.length;
   for (let m = 0; m < 64; m++) lay(x, thud[floor(r() * 3)], (r() + r()) * .55, .2 + r() * .7);
-  for (let m = 0; m < 11; m++) lay(x, tick[m % 2], .1 + r() * .9, .12 + r() * .25);
+  for (let m = 0; m < 4; m++) lay(x, tick[m % 2], .1 + r() * .9, .1 + r() * .25);
   return level(x, .88);
 }
 // ---- weight
@@ -157,7 +163,7 @@ export function crash(seed = 1) {
     for (let i = 0; i < s.length; i++) s[i] *= exp(-i / RATE * 55);
     lay(x, level(s, 1), .01 + r() * .35, .2 + r() * .35);
   }
-  for (let k = 0; k < 9; k++) lay(x, clash(seed * 17 + k), .02 + r() * .7, .12 + r() * .26);
+  for (let k = 0; k < 9; k++) lay(x, k % 3 ? knock(seed * 17 + k) : clash(seed * 17 + k), .02 + r() * .7, .12 + r() * .26);
   lay(x, roar(seed + 80, .9, 7), .1, .3);
   for (let i = 0; i < RATE * .3; i++) x[x.length - 1 - i] *= i / (RATE * .3);
   return level(x, .95);
@@ -258,18 +264,19 @@ export function march(seed = 4) {
 export function melee(seed = 6) {
   const x = blank(5), r = dice(seed), blows = [1, 2, 3, 4, 5].map(k => clash(seed * 13 + k)), far = blows.map(s => low(s, 1500)), thud = [1, 2].map(k => fall(seed + k));
   for (let k = 0; k < 34; k++) lay(x, far[floor(r() * 5)], r() * 5, .25 + r() * .4, true);
-  for (let k = 0; k < 13; k++) lay(x, blows[floor(r() * 5)], r() * 5, .16 + r() * .3, true);
+  for (let k = 0; k < 5; k++) lay(x, blows[k], r() * 5, .14 + r() * .24, true);
+  for (let k = 0; k < 12; k++) lay(x, knock(seed * 11 + k % 4), r() * 5, .2 + r() * .3, true);
   for (let k = 0; k < 6; k++) lay(x, thud[k % 2], r() * 5, .3 + r() * .25, true);
   for (let k = 0; k < 5; k++) lay(x, roar(seed + 40 + k, .5 + r() * .7, 4), k + r() * .6, .24 + r() * .16, true);
   return level(x, .85);
 }
 // The thick of it, where the melee is one noise: laid over `melee`, and of another length so the two never line up twice.
 export function press(seed = 12) {
-  const x = blank(6.7), r = dice(seed), blows = [1, 2, 3, 4, 5, 6, 7].map(k => clash(seed * 19 + k)), dull = blows.map(s => low(s, 2200)), thud = [1, 2, 3].map(k => fall(seed + k)), men = [1, 2, 3, 4].map(k => yell(seed + k));
+  const x = blank(6.7), r = dice(seed), blows = [1, 2, 3].map(k => clash(seed * 19 + k)), dull = [1, 2, 3, 4, 5, 6, 7].map(k => knock(seed * 23 + k)), thud = [1, 2, 3].map(k => fall(seed + k)), men = [1, 2, 3, 4].map(k => yell(seed + k));
   for (let k = 0; k < 120; k++) lay(x, dull[floor(r() * 7)], r() * 6.7, .15 + r() * .35, true);
-  for (let k = 0; k < 40; k++) lay(x, blows[floor(r() * 7)], r() * 6.7, .1 + r() * .3, true);
+  for (let k = 0; k < 9; k++) lay(x, blows[k % 3], r() * 6.7, .08 + r() * .2, true);
   for (let k = 0; k < 20; k++) lay(x, thud[k % 3], r() * 6.7, .3 + r() * .3, true);
-  for (let k = 0; k < 15; k++) lay(x, men[k % 4], r() * 6.7, .12 + r() * .2, true);
+  for (let k = 0; k < 22; k++) lay(x, men[k % 4], r() * 6.7, .2 + r() * .3, true);
   return level(x, .85);
 }
 // Hundreds of men shouting without a pause, near and far.
@@ -336,6 +343,7 @@ export function river(seed = 9) {
 
 export const MAKES = {
   clash0: () => clash(11), clash1: () => clash(23), clash2: () => clash(37), clash3: () => clash(58),
+  knock0: () => knock(4), knock1: () => knock(12), knock2: () => knock(27), knock3: () => knock(33),
   fall0: () => fall(3), fall1: () => fall(9), latch0: () => latch(2), latch1: () => latch(5),
   mallet: () => mallet(4),
   roar0: () => roar(5), roar1: () => roar(17, 2.2, 20), roar2: () => roar(29, 3, 34),

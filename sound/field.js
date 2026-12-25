@@ -100,7 +100,7 @@ export function makeField(sound, b, S) {
   function scatter(dt) {
     const side = () => Math.random() * 1.7 - .85, some = v => v * (.5 + Math.random() * .5);
     steel += dt * 11 * fury.clash ** 1.3; voices += dt * (fury.level > .2 ? 3.4 * over(fury.level, .2) : 0);
-    if (steel > 1) { steel = Math.random() * .5; hit(either('clash', 4), some(.16 + .24 * fury.clash), side(), .04, .8 + Math.random() * .4); }
+    if (steel > 1) { steel = Math.random() * .5; hit(either(Math.random() < .3 ? 'clash' : 'knock', 4), some(.16 + .24 * fury.clash), side(), .04, .8 + Math.random() * .4); }
     if (voices > 1) { voices = Math.random() * .5; hit(either('yell', 6), some(.14 + .2 * fury.level), side(), .1, .9 + Math.random() * .2); }
   }
   // The battle, read once a frame.
@@ -119,8 +119,8 @@ export function makeField(sound, b, S) {
     loop('rumble', .46 * fury.ground + .2 * fury.blow);
     loop('melee', fury.clash > .02 ? .1 + .46 * fury.clash : 0);
     loop('press', .8 * over(fury.clash, .15));
-    loop('host', .52 * over(fury.level, .25));
-    loop('drums', .34 * over(fury.level, .35));
+    loop('host', .6 * over(fury.level, .25));
+    loop('drums', .26 * over(fury.level, .35));
     if (fight) scatter(dt);
     loop('fire', torches ? .05 + .09 * clamp(torches / 20) : 0);
     loop('river', screen !== 'menu' && screen !== 'road' ? (fight ? .045 : .09) : 0);
@@ -131,11 +131,11 @@ export function makeField(sound, b, S) {
   // `pan` puts a place on the field between the ears.
   function event(e, pan) {
     const at = () => pan(e.x, e.z) / 5;
-    if (e.type === 'contact') { hit(either('clash', 4), .42, 0, .07); blow(either('crash', 2), .34 + .3 * fury.level, Math.random() * .8 - .4, 1.1); }
+    if (e.type === 'contact') { hit(either(Math.random() < .4 ? 'clash' : 'knock', 4), .42, 0, .07); blow(either('crash', 2), .34 + .3 * fury.level, Math.random() * .8 - .4, 1.1); }
     else if (e.type === 'loose') hit(either('flight', 3), .1 + .3 * clamp(e.flight.n / 130), pan(e.flight.sx, e.flight.sz) / 6, .14);
     else if (e.type === 'land') hit(either('hail', 3), .08 + .3 * clamp(e.flight.n / 130), pan(e.flight.x, e.flight.z) / 6, .12);
     else if (e.type === 'horseDown') hit(either('tumble', 2), .5, at(), .13, 1, true);
-    else if (e.type === 'englishDown') { if (e.cause === 'melee') hit(either('clash', 4), .2, 0, .22, .9); hit(either('hurt', 4), .24, Math.random() - .5, .5); }
+    else if (e.type === 'englishDown') { if (e.cause === 'melee') hit(either('knock', 4), .24, 0, .22, .9); hit(either('hurt', 4), .24, Math.random() - .5, .5); }
     else if (e.type === 'death') { if (e.plate) hit(either('fall', 2), .24, at(), .09); if (Math.random() < .4) hit(either('hurt', 4), .22, at(), .28); }
     else if (e.type === 'ridden') hit(either('fall', 2), .3, at(), .12, .85);
     else if (e.type === 'impale') { if (D.pits) hit(either('pit', 2), .5, at(), .1); else blow(either('crash', 2), .5, at(), .45); }
