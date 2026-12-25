@@ -83,7 +83,7 @@ export function kitFor(a) {
     case 'banner': return 'banner';
     case 'footMaa': return r < .5 ? 'lance' : r < .84 ? 'axe' : 'sword';
     case 'thrown': return 'sword';
-    case 'crossbow': return 'crossbow';
+    case 'crossbow': case 'genoese': return 'crossbow';
     case 'archer': return 'bow';
     case 'torch': return 'torch';
     case 'pavisier': return 'falchion';
@@ -95,7 +95,8 @@ export function kitFor(a) {
 // Illustrative households, not portraits of named lords. The charges are drawn once into a small
 // atlas and laid over the coat by the shader, so they stay sharp on the lightest model.
 export const CHARGE = { plain: 0, cross: 1, bend: 2, chevron: 3, lilies: 4, fess: 5, pale: 6, saltire: 7 };
-export function chargeAtlas() {
+// `old`: before about 1376 the lilies of France were strewn all over the blue, not set in a three.
+export function chargeAtlas(old = false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const x = c.getContext('2d');
   x.fillStyle = '#000'; x.fillRect(0, 0, 512, 256); x.fillStyle = x.strokeStyle = '#fff';
@@ -110,7 +111,7 @@ export function chargeAtlas() {
   cell(1, () => { x.fillRect(54, 0, 20, 128); x.fillRect(0, 36, 128, 20); });
   cell(2, () => line(26, [-10, -6], [138, 128]));
   cell(3, () => line(22, [4, 104], [64, 44], [124, 104]));
-  cell(4, () => { lily(36, 34, 1.15); lily(92, 34, 1.15); lily(64, 86, 1.15); });
+  cell(4, () => { if (old) for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) lily(c * 32 + (r % 2 ? 16 : 0), r * 30 + 4, .5); else { lily(36, 34, 1.15); lily(92, 34, 1.15); lily(64, 86, 1.15); } });
   cell(5, () => { x.fillRect(0, 26, 128, 18); x.fillRect(0, 66, 128, 18); });
   cell(6, () => x.fillRect(64, 0, 64, 128));
   cell(7, () => { line(18, [6, 6], [122, 122]); line(18, [122, 6], [6, 122]); });
@@ -129,9 +130,9 @@ const UNDYED = [0xb9ab90, 0x9c8e78, 0xcabfa8, 0x8a7f72].map(h => ({ field: C(h),
 export const ENGLISH = { field: C(0xc6bca6), charge: C(0xa02a22), device: CHARGE.cross };
 export const FRENCH_LORD = HOUSES[0];
 // The same eight households on horse cloths, laid out as the horse rig expects: four across, two down.
-export function trapperSheet() {
+export function trapperSheet(old = false) {
   const c = document.createElement('canvas'); c.width = c.height = 1024;
-  const x = c.getContext('2d'), atlas = chargeAtlas().image, one = document.createElement('canvas'); one.width = one.height = 128;
+  const x = c.getContext('2d'), atlas = chargeAtlas(old).image, one = document.createElement('canvas'); one.width = one.height = 128;
   const o = one.getContext('2d', { willReadFrequently: true });
   HOUSES.forEach((h, i) => {
     const X = i % 4 * 256, Y = floor(i / 4) * 512;

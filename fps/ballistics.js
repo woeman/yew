@@ -14,6 +14,10 @@ export const BOW = {
   nock: 1.5,            // the arrow leaves the bow about here
 };
 
+// How the ground lies, as drawn (render/ridge.js). The flight is worked out as if on the flat; only where
+// the eye must look to see a man changes with the slope.
+export const GROUND = { lift: () => 0 };
+
 // Advance one arrow by dt. s = { x, y, z, vx, vy, vz }.
 export function fly(s, dt) {
   const v = Math.hypot(s.vx, s.vy, s.vz), k = BOW.drag * v;
@@ -85,7 +89,7 @@ export function pointedAt(men, x, z, yaw, pitch, held = null, leader = null) {
     let dy = Math.atan2(-dx, -dz) - yaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     if (Math.abs(dy) > .3) continue;
-    const dp = Math.atan2((m.mounted ? 1.5 : 1.1) - BOW.eye, dist) - pitch;
+    const dp = Math.atan2((m.mounted ? 1.5 : 1.1) - BOW.eye + GROUND.lift(m.z) - GROUND.lift(z), dist) - pitch;
     let d = Math.hypot(dy, dp * .8) / (.03 + (m.mounted ? 1.4 : .8) / dist);
     if (m === held) d *= .7;
     // In a crowd his own men stand all around him: near enough to him is him.

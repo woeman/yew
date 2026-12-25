@@ -4,6 +4,7 @@ import * as T from '../three.module.min.js';
 import { Batch } from '../world.js?v=5';
 import { loadCrowd } from '../line.js?v=5';
 import { makeTown, houses, church, wallTexture, MOAT } from './harfleur.js';
+import { ridgeScenery } from './crecy.js';
 
 const { sin, cos, abs, max, min, floor, PI, hypot } = Math;
 const frac = x => x - floor(x);
@@ -11,6 +12,7 @@ const V = (x, y, z) => new T.Vector3(x, y, z);
 
 // The light itself, and how it changes through a battle, is in mood.js.
 export const LOOKS = {
+  ridge: { fog: [170, 640], brown: 1, grass: .8, meadow: [.23, .19, .075], trees: 0, farTrees: 0, wide: 40 },
   agincourt: { fog: [130, 560], grass: 0, trees: 520, farTrees: 260 },
   siege: { fog: [150, 620], grass: .72, meadow: [.17, .165, .085], trees: 0, farTrees: 0 },
   fields: { fog: [130, 520], grass: .85, meadow: [.15, .17, .07], trees: 210, farTrees: 90 },
@@ -193,6 +195,7 @@ export async function makeScenery(scene, b, look, r, bank, fx, clock) {
     makeWater(scene, look, clock, -190, 190, gz + MOAT.from - 1, gz + MOAT.to + 1, MOAT.water);
     return siege(scene, b, r, bank, fx);
   }
+  if (look.name === 'ridge') return ridgeScenery(scene, b, r, bank, fx, look.live);
   if (look.name === 'fields') return fields(scene, b, r, bank);
   if (look.name === 'river') return river(scene, b, r, bank, fx, look, clock);
   return { tick() {} };

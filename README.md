@@ -45,6 +45,8 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `data/choices.js` and `sim/choices.js` hold the decisions put to the player at Agincourt: walk forward or wait, and what becomes of the prisoners. `press` measures the breath the mud has left the French men-at-arms, which decides how a charge by the archers goes.
 - `docs/campaign-history.md` says what is on record and what the game adds.
 - `node tests/choices.test.mjs` checks the decisions at Agincourt.
+- The other battles are chosen in `modes.js`. `data/crecy.js` is Crécy, `data/endless.js` makes the waves of the battle without end on either field, and `data/french.js` with `sim/french.js` and `french.js` is Agincourt from the French side. `render/crecy.js` draws the ridge and the light going; `render/ridge.js` bends everything drawn down the slope while the rules stay flat.
+- `node tests/crecy.test.mjs`, `node tests/endless.test.mjs` and `node tests/french.test.mjs` play them headless.
 - `node tests/campaign.test.mjs` marches the whole campaign headless with two bots.
 
 Open `play.html?seed=7` to replay a particular battle.
