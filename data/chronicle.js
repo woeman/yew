@@ -40,7 +40,7 @@ export const CHAPTERS = [
     chose(FRENCH_DAY.choices[0], 'Who Goes in Front?', 'Settle the French order of battle'),
     ...FRENCH_DAY.waves.map((w, i) => ({ id: `french-${i}`, title: w.name, text: plain(w.history), how: `Send in ${w.name.toLowerCase()} as the French`, wave: w.history })),
   ] },
-  { id: 'crecy', name: 'Crécy, 1346', art: 'at-the-stakes', pos: '20% 40%', pages: [
+  { id: 'crecy', name: 'Crécy, 1346', art: 'crecy-blind-king', pos: '50% 18%', pages: [
     ...wavesOf(CRECY, 'crecy'), chose(CRECY.choices[4], 'The Prince’s Spurs', 'Answer the Prince’s message at Crécy'),
     chose(CRECY.choices[5], 'The Morning After', 'Decide who leaves the ranks at Crécy'), wonAt(CRECY, 'crecy', 'The Count of the Dead'),
   ] },

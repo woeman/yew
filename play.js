@@ -9,7 +9,7 @@ import { makeBattlefield } from './render/battle3d.js';
 import { makeStand } from './fps/stand.js';
 import { Sound } from './audio.js?v=5';
 import { makeField } from './sound/field.js';
-import { LOADING_FACTS, pick } from './data/history.js';
+import { LOADING_FACTS, pick } from './data/loading.js';
 import { battleFor, isMode, showBattles, keepBest, bestOf } from './modes.js';
 import { gunsReady, fireGuns } from './sim/guns.js';
 import { tidy } from './data/endless.js';

@@ -60,6 +60,8 @@ Open `play.html?seed=7` to replay a particular battle.
 - `ManAtArms*`: the man-at-arms of 1415, made for Yew with Meshy: a visored bascinet, plate to the feet and no shield. The pale cloth in his paint is dyed for each man in the shader (`dye` in `line.js`), so one model serves every French house and the English cross of St George.
 - `render/arms.js` holds weapons, coats of arms, horse cloths and pavises, all drawn in code. The French wear their lord's arms or plain wool. The English wear the red cross.
 - `mount.js` dresses horses. Knights' horses have a steel plate on the head only, as was usual in 1415. Squires' horses have none.
+- `render/arms1346.js` dresses the battles at Crécy: the lords' arms in full colour, banners, shields, bare-headed horses, the Genoese and King John's tied reins. Agincourt and the campaign do not use it.
+- `data/loading.js` picks the loading painting and fact. Crécy has its own set.
 - `render/harfleur.js` builds the town: wall and towers, gate with drawbridge and portcullis, wet moat, timber bulwark, patched breaches and St Martin's church. The guns break the wall where they strike.
 - `render/mood.js` sets the light. Each battle has two or three moments, and moves between them wave by wave.
 - `assets/TownWall.jpg` was painted in code for Yew.

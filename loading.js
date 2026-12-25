@@ -1,6 +1,6 @@
 // Loading screen for play.html: a painting from the art batches and one checked history fact.
 // A separate module so it shows at once, before three.js and the battlefield have downloaded.
-import { LOADING_FACTS, LOADING_ART, pick } from './data/history.js';
+import { LOADING_FACTS, LOADING_ART, pick } from './data/loading.js';
 
 const $ = id => document.getElementById(id);
 // The title has a painting of its own, so it shows at once and its buttons come alive when play.js is ready.

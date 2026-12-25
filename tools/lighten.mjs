@@ -98,7 +98,7 @@ function stake() {
 function horse() {
   const b = fs.readFileSync(at('MountRig.bytes'));
   const wear = outfits(rig(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).geometry), words = [1415];
-  for (const name of ['knight', 'squire']) {
+  for (const name of ['knight', 'squire', 'ancient']) {
     const g = wear[name], n = g.attributes.position.count, attr = new Float32Array(n * 5);
     for (let i = 0; i < n; i++) attr.set([g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i), g.attributes.uv.getX(i), g.attributes.uv.getY(i)], i * 5);
     let total = 0;
