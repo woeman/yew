@@ -54,7 +54,7 @@ export function showBattles(goTo, back) {
     btn.onclick = () => goTo(c.mode);
     list.append(btn);
   }
-  const out = document.createElement('button'); out.className = 'plain'; out.textContent = 'Back';
+  const out = document.createElement('button'); out.className = 'plain'; out.textContent = '‹ Back';
   out.onclick = () => { box.remove(); back(); };
   list.append(out); box.append(list);
   document.getElementById('game').append(box);
