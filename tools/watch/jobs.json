@@ -1,0 +1,1 @@
+{ "probe": { "url": "play.html?watch=1", "size": [1280, 720], "from": 5, "every": 15, "count": 6, "fps": 20 } }

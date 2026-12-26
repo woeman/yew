@@ -1,0 +1,24 @@
+# Plays the watch-me-plays in a real browser and takes pictures. Only for claude/ branches, when a commit says [shots].
+name: Watch pictures
+on: { push: { branches: ['claude/**'] } }
+permissions: { contents: read }
+jobs:
+  list:
+    if: contains(github.event.head_commit.message, '[shots]')
+    runs-on: ubuntu-latest
+    outputs: { names: "${{ steps.n.outputs.names }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: n
+        run: echo "names=$(node -p 'JSON.stringify(Object.keys(JSON.parse(require("fs").readFileSync("tools/watch/jobs.json"))))')" >> "$GITHUB_OUTPUT"
+  shoot:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { name: "${{ fromJSON(needs.list.outputs.names) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.56 >/dev/null && npx playwright install --with-deps chromium-headless-shell >/dev/null && ln -s /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"
+      - run: node tools/watch/shoot.mjs tools/watch/jobs.json ${{ matrix.name }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: shots, compression-level: 0 }

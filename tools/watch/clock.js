@@ -1,0 +1,25 @@
+// Put into the page before anything else by shoot.mjs. It takes over the page's clock, so that a slow computer with no
+// graphics card can still play minutes of the game, at the right speed, and draw only the moments that are wanted.
+// __run(seconds, fps) plays on; __shot is true while a frame is to be drawn. The page never knows.
+(() => {
+  const real = { raf: requestAnimationFrame.bind(window), set: setTimeout.bind(window), now: performance.now.bind(performance), date: Date.now };
+  let now = 0, id = 1; const frames = new Map(), timers = new Map(), t0 = real.date();
+  performance.now = () => now; Date.now = () => t0 + now;
+  window.requestAnimationFrame = fn => (frames.set(++id, fn), id); window.cancelAnimationFrame = i => frames.delete(i);
+  window.setTimeout = (fn, ms = 0, ...a) => (timers.set(++id, { fn, a, at: now + (+ms || 0) }), id);
+  window.setInterval = (fn, ms = 0, ...a) => (timers.set(++id, { fn, a, at: now + (+ms || 0), every: Math.max(4, +ms || 0) }), id);
+  window.clearTimeout = window.clearInterval = i => timers.delete(i);
+  const breathe = () => new Promise(ok => real.set(ok, 0));
+  const step = (ms) => {
+    now += ms;
+    for (const [i, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) { if (t.at > now || !timers.has(i)) continue; if (t.every) t.at = now + t.every; else timers.delete(i); if (typeof t.fn === 'function') t.fn(...t.a); }
+    const go = [...frames.values()]; frames.clear(); for (const fn of go) fn(now);
+  };
+  window.__real = real; window.__shot = true; window.__now = () => now / 1000;
+  window.__run = async (secs, fps = 30, most = 40000) => {
+    const end = now + secs * 1000, from = real.now(); let n = 0; window.__shot = false;
+    while (now < end - 1 && real.now() - from < most) { step(1000 / fps); if (++n % 6 === 0) await breathe(); }
+    return now >= end - 1;
+  };
+  window.__draw = async () => { window.__shot = true; step(1000 / 30); await breathe(); };
+})();
