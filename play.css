@@ -111,12 +111,6 @@ body.hands #council .lore{display:none}
 #upgrades .hint{grid-column:1/-1;margin:0;text-align:center;font:italic 15px Fell;color:#e6d3b8}
 @media (min-aspect-ratio:1/1){#council{max-height:62vh}}
 @media (max-height:480px){#council{max-width:760px;max-height:calc(100vh - 116px);padding:8px 14px 10px}#council-text{font-size:15px;margin:3px 0 6px}#council button{padding:4px}#stats{gap:12px}}
-/* watch mode: the game plays itself, captions say why */
-#caption{position:absolute;left:50%;bottom:calc(var(--bottom) + 70px);transform:translate(-50%,8px);width:max-content;max-width:88%;text-align:center;
-  font:600 clamp(19px,5.4vw,26px)/1.2 var(--display);letter-spacing:.03em;color:var(--paper);background:#120c18c8;border:1px solid var(--edge);padding:9px 16px;
-  opacity:0;transition:opacity .35s,transform .35s;pointer-events:none}
-#caption.on{opacity:1;transform:translate(-50%,0)}
-body.watching #deploy,body.watching #council,body.watching #cmd,body.watching #tray,body.watching .flank,body.watching #leader-pin,body.watching #who,body.watching #toast{display:none!important}
 /* first person: your own bow */
 body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.fp .flank{visibility:hidden}
 #fp{position:absolute;inset:0;pointer-events:none}
@@ -200,7 +194,7 @@ body.fp #cmd,body.fp #tray,body.fp #who,body.fp #speed-btn,body.fp #stats,body.f
 #council-text .after{display:block;margin-bottom:8px;padding-left:9px;border-left:2px solid #aa8052;font-size:15px;color:#e6d3b8;font-style:italic}
 /* how much breath the mud has left the men in plate */
 #breath{position:absolute;left:50%;top:calc(var(--top) + 88px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:4px 11px;background:#120c18b8;border:1px solid #aa805266;font:italic 15px Fell;color:#e6d3b8;white-space:nowrap}
-#breath[hidden],body.cine #breath,body.fp #breath,body.watching #breath{display:none}
+#breath[hidden],body.cine #breath,body.fp #breath{display:none}
 #breath i{width:84px;height:6px;background:#0009;box-shadow:0 0 0 1px #aa805277}#breath i b{display:block;height:100%;background:linear-gradient(90deg,#a8483a,#e0b060);transform-origin:0 50%;transition:transform .4s}
 #breath:not([hidden])~#toast{top:calc(var(--top) + 126px)}
 #breath em{min-width:44px;color:var(--gold)}#breath.spent em{color:#ff9d78}

@@ -9,9 +9,9 @@ import { livingPicture } from './render/living.js';
 import { ROUTE_1346, FRENCH_1346, MARCH_1346 } from './data/march1346.js';
 import { TOWN_NOTES, TOWN_NOTES_1346 } from './data/places.js';
 
-const ROUTE = [['harfleur'], [.38, 49.73], [.8, 49.83], ['arques'], ['eu'], ['blanchetaque'], [1.86, 50.05], [2.1, 49.93], ['boves'], ['corbie'], [2.68, 49.83], ['nesle'], ['bethencourt'], ['athies'], [2.87, 49.95], ['albert'], [2.38, 50.14], [2.28, 50.28], ['blangy'], ['agincourt'], [2.02, 50.68], ['calais']];
+export const ROUTE = [['harfleur'], [.38, 49.73], [.8, 49.83], ['arques'], ['eu'], ['blanchetaque'], [1.86, 50.05], [2.1, 49.93], ['boves'], ['corbie'], [2.68, 49.83], ['nesle'], ['bethencourt'], ['athies'], [2.87, 49.95], ['albert'], [2.38, 50.14], [2.28, 50.28], ['blangy'], ['agincourt'], [2.02, 50.68], ['calais']];
 // Where the French army stood, as the English found it.
-const FRENCH = { blanchetaque: [1.8, 50.24], corbie: [2.6, 50.0], nesle: [2.9, 50.0], bethencourt: [2.97, 49.96], athies: [2.88, 49.99], blangy: [2.17, 50.5], agincourt: [2.14, 50.51] };
+export const FRENCH = { blanchetaque: [1.8, 50.24], corbie: [2.6, 50.0], nesle: [2.9, 50.0], bethencourt: [2.97, 49.96], athies: [2.88, 49.99], blangy: [2.17, 50.5], agincourt: [2.14, 50.51] };
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 

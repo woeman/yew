@@ -1,1 +1,6 @@
-{ "probe": { "url": "play.html?watch=1", "size": [1280, 720], "from": 5, "every": 15, "count": 6, "fps": 20 } }
+{ "ridge-a": { "url": "play.html?watch=1&tv=1&style=ridge&seed=5", "size": [1280, 720], "from": 1, "every": 6, "count": 24, "fps": 20, "most": 700 },
+  "road-1": { "url": "play.html?watch=1&tv=1&style=campaign&chapter=1&seed=5", "size": [1280, 720], "from": 1, "every": 7, "count": 24, "fps": 20, "most": 700 },
+  "storm-a": { "url": "play.html?watch=1&tv=1&style=storm&seed=5", "size": [1280, 720], "from": 20, "every": 8, "count": 24, "fps": 20, "most": 700 },
+  "bowman-a": { "url": "play.html?watch=1&tv=1&style=bowman&seed=5", "size": [1280, 720], "from": 45, "every": 6, "count": 24, "fps": 20, "most": 700 },
+  "lords-a": { "url": "play.html?watch=1&tv=1&style=lords&seed=5", "size": [1280, 720], "from": 25, "every": 7, "count": 24, "fps": 20, "most": 700 },
+  "shell": { "url": "play.html?watch=1&tv=1&style=campaign&seed=5", "size": [844, 390], "from": 1, "every": 5, "count": 8, "fps": 20, "most": 500 } }

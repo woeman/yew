@@ -1,0 +1,30 @@
+/* Yew • watch me play: the picture, one short caption, and nothing else of the page. */
+html.watching #load,html.watching #menu,body.watching #card,body.watching #td>:not(#film){display:none!important}
+body.watching #td{display:block!important}
+body.watching,body.watching *{cursor:none!important}
+#watch{position:fixed;inset:0;z-index:20;pointer-events:none;overflow:hidden}
+#watch>*{position:absolute;inset:0}
+#w-dark{background:#07050a}
+#w-blend{width:100%;height:100%;display:none}
+#w-map{background:#12263f;opacity:0;transition:opacity 1s}
+#w-map.on{opacity:1}
+#w-map canvas{position:absolute;inset:0;width:100%;height:100%}
+#w-art{overflow:hidden}
+#w-art>div{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 1s}
+#w-art>div.on{opacity:1}
+#w-art img,#w-art canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 46%;animation:w-near 16s linear both}
+#w-art canvas{animation:none}
+#w-art>div:after{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 46%,#0000 55%,#07050a99)}
+@keyframes w-near{from{transform:scale(1.02)}to{transform:scale(1.13)}}
+#w-say{inset:auto auto max(7vh,calc(env(safe-area-inset-bottom) + 26px)) 0!important;margin:0;padding:34px 90px 26px clamp(22px,5vw,96px);max-width:92%;opacity:0;transform:translateY(8px);transition:opacity .9s,transform 1.4s cubic-bezier(.2,.7,.2,1);
+  background:linear-gradient(90deg,#07050aa6,#07050a59 55%,#07050a00);-webkit-mask:linear-gradient(#0000,#000 38%,#000 66%,#0000);mask:linear-gradient(#0000,#000 38%,#000 66%,#0000)}
+#w-say.on{opacity:1;transform:none}
+#w-say small{display:block;font:600 clamp(11px,1.15vw,20px)/1.3 var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--gold);text-shadow:0 1px 4px #000}
+#w-say small:empty{display:none}
+#w-say b{display:block;font:400 clamp(29px,3.7vw,68px)/1.14 Fell,Georgia,serif;color:#fff1d4;letter-spacing:0;text-shadow:0 2px 10px #000c}
+#watch #film{z-index:0;position:absolute}
+#watch #film .bar,#watch #film .name{display:none}
+body.held #w-art *{animation-play-state:paused}
+/* the long cut: each battle in a frame of its own */
+#chapters{position:fixed;inset:0;z-index:30;background:#07050a}
+#chapters iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#07050a}

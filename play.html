@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#120d18">
 <meta name="robots" content="noindex">
 <title>Yew • Harfleur to Agincourt, 1415</title>
+<script src="./watch/guard.js"></script>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon/icon-192.png">
 <link rel="apple-touch-icon" href="./assets/icon/apple-touch-icon.png">
@@ -19,6 +20,7 @@
 <link rel="stylesheet" href="./title.css">
 <link rel="stylesheet" href="./opening.css">
 <link rel="stylesheet" href="./ui.css">
+<link rel="stylesheet" href="./watch/watch.css">
 <link rel="preload" as="image" href="./assets/title/field.webp">
 <!-- Everything play.js imports, so a phone asks for it all at once and not one layer at a time.
      tests/preload.test.mjs keeps the list true. -->
@@ -94,6 +96,12 @@
 <link rel="modulepreload" href="./sound/field.js">
 <link rel="modulepreload" href="./sound/makes.js">
 <link rel="modulepreload" href="./sound/music.js">
+<link rel="modulepreload" href="./watch/styles.js">
+<link rel="modulepreload" href="./watch/run.js">
+<link rel="modulepreload" href="./watch/bot.js">
+<link rel="modulepreload" href="./watch/shots.js">
+<link rel="modulepreload" href="./watch/tell.js">
+<link rel="modulepreload" href="./watch/shell.js">
 </head>
 <body>
 <main id="game">
@@ -144,7 +152,6 @@
     <div id="floats" aria-hidden="true"></div>
     <div id="leader-pin" hidden><i></i></div>
     <div id="toast" hidden></div>
-    <div id="caption" aria-live="polite"></div>
 
     <aside id="council" hidden>
       <div class="overline" id="council-over"></div>

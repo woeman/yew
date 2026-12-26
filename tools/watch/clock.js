@@ -2,6 +2,14 @@
 // graphics card can still play minutes of the game, at the right speed, and draw only the moments that are wanted.
 // __run(seconds, fps) plays on; __shot is true while a frame is to be drawn. The page never knows.
 (() => {
+  // A frame inside the page lives by the page's clock.
+  if (parent !== window && parent.__run) {
+    const P = parent, mine = window.frameElement, on = fn => (...a) => { if (mine?.isConnected && typeof fn === 'function') fn(...a); };
+    performance.now = () => P.performance.now(); Date.now = () => P.Date.now(); window.requestAnimationFrame = fn => P.requestAnimationFrame(on(fn)); window.cancelAnimationFrame = i => P.cancelAnimationFrame(i);
+    window.setTimeout = (fn, ms, ...a) => P.setTimeout(on(fn), ms, ...a); window.setInterval = (fn, ms, ...a) => P.setInterval(on(fn), ms, ...a); window.clearTimeout = window.clearInterval = i => P.clearTimeout(i);
+    Object.defineProperty(window, '__shot', { get: () => P.__shot });
+    return quieten();
+  }
   const real = { raf: requestAnimationFrame.bind(window), set: setTimeout.bind(window), now: performance.now.bind(performance), date: Date.now };
   let now = 0, id = 1; const frames = new Map(), timers = new Map(), t0 = real.date();
   performance.now = () => now; Date.now = () => t0 + now;
@@ -15,8 +23,13 @@
     for (const [i, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) { if (t.at > now || !timers.has(i)) continue; if (t.every) t.at = now + t.every; else timers.delete(i); if (typeof t.fn === 'function') t.fn(...t.a); }
     const go = [...frames.values()]; frames.clear(); for (const fn of go) fn(now);
   };
+  quieten();
+  function quieten() {
   // Nothing is really drawn unless it is wanted: that is what takes the time without a graphics card.
   for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'multiDrawArraysWEBGL']) { const f = C.prototype[k]; if (f) C.prototype[k] = function (...a) { if (window.__shot) return f.apply(this, a); }; }
+  // A copy of a picture that was not drawn is left empty, and not black.
+  const copy = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (i, ...a) { if (window.__shot || !(i instanceof HTMLCanvasElement)) return copy.call(this, i, ...a); };
+  }
   window.__real = real; window.__shot = true; window.__now = () => now / 1000;
   window.__run = async (secs, fps = 30, most = 40000) => {
     const end = now + secs * 1000, from = real.now(); let n = 0; window.__shot = false;
