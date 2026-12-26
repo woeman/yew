@@ -24,7 +24,7 @@ export function runShell(plan) {
     if (event === 'ready') { clearTimeout(wait); if (!begun) { begun = true; tell('ready', { game: 'yew', style: plan.id, seconds: plan.seconds }); } if (held) post('pause'); }
     else if (event === 'chapter') tell('chapter', { title: e.data.title });
     else if (event === 'failed') lost(e.data.reason);
-    else if (event === 'ended') { if (at >= plan.chapters.length) tell('ended'); else next(); }
+    else if (event === 'ended') { if (at < plan.chapters.length) return next(); tell('ended'); if (!plan.tv) setTimeout(() => location.replace(`${location.pathname}?watch=1`), 9000); }
   });
   listen(on => { held = on; post(on ? 'pause' : 'play'); });
   next();

@@ -11,7 +11,7 @@ import { makeMap, smooth, LANDS } from '../render/map.js';
 import { livingPicture } from '../render/living.js';
 import { makeOpening } from '../opening.js';
 import { drawUp, council, orders, marshal, hurry } from './bot.js';
-import { makeShots, survey, clear, aim, mix, ease } from './shots.js';
+import { makeShots, survey, clear, aim, seen, mix, ease } from './shots.js';
 import { tell, listen } from './tell.js';
 
 const { min, max, hypot, floor } = Math;
@@ -37,7 +37,7 @@ export function* armyFor(chapter, seed) {
 
 export function makeShow(plan) {
   const root = el('div', 'watch'), art = el('div', 'w-art'), chart = el('div', 'w-map'), blend = el('canvas', 'w-blend'), dark = el('i', 'w-dark'), say = el('p', 'w-say');
-  say.append(el('small'), el('b')); chart.hidden = true; root.append(art, chart, blend, dark, say); document.body.append(root); document.body.classList.add('watching');
+  say.append(el('small'), el('b')); chart.hidden = true; root.append(chart, art, blend, dark, say); document.body.append(root); document.body.classList.add('watching');
   const chapter = plan.chapter, french = chapter.mode === 'french', tall = () => innerWidth / innerHeight < .9;
   let seedR = plan.seed * 7919 % 2147483647; const r = () => ((seedR = seedR * 48271 % 2147483647) - 1) / 2147483646;
 
@@ -93,16 +93,20 @@ export function makeShow(plan) {
   }
 
   // ---------------------------------------------------------------- the camera
-  let shots = null, shot = null, shotT = 0, s = null, seeT = 0, slow = 0, slowAt = -99, last = '', bow = null;
+  let shots = null, shot = null, shotT = 0, s = null, seeT = 0, slow = 0, slowAt = -99, last = false, bow = null;
   // Changes shot. `soft`: seconds for one picture to melt into the next; 0 is a plain cut.
   function cut(make, soft = .55) { want = { make, soft }; }
   const turn = (name, ...more) => cut(() => shots.next(s, name, ...more));
   const scenes = (make, soft = .8) => cut(make, soft);
+  // The picture just drawn, kept on a sheet of its own.
+  function still(canvas) {
+    const w = blend.width = min(1920, canvas.width), h = blend.height = Math.round(w * canvas.height / canvas.width);
+    try { blend.getContext('2d').drawImage(canvas, 0, 0, w, h); return true; } catch { return false; }
+  }
   function swap(canvas) {
     const { make, soft } = want; want = null;
     if (soft > 0 && shot) {
-      const w = blend.width = min(1920, canvas.width), h = blend.height = Math.round(w * canvas.height / canvas.width);
-      try { blend.getContext('2d').drawImage(canvas, 0, 0, w, h); mixing = 1; mixBy = 1 / soft; } catch { mixing = 0; }
+      mixing = still(canvas) ? 1 : 0; mixBy = 1 / soft;
     }
     const next = make(); if (!next) return; shot = next; shotT = 0;
     if (bow && next.name !== 'bow') { on.stand.exit(); bow = null; }
@@ -117,14 +121,17 @@ export function makeShow(plan) {
   }
 
   // ---------------------------------------------------------------- the battle, as the camera follows it
-  let fighting = false, brain = 0, waveT = 0, lastMood = '';
+  const fallen = [], fell = e => { if (e.type === 'death' || e.type === 'horseDown') { fallen.push({ x: e.x, z: e.z }); if (fallen.length > 90) fallen.shift(); } };
+  let fighting = false, empty = 0, brain = 0, waveT = 0, lastMood = '';
   function direct(dt) {
     waveT += dt; const age = shotT, mood = shots.mood(s), T = shots.temper;
     if (on.b.t >= brain) { brain = on.b.t + 1; (french ? marshal : orders)(on.b); }
     if (bow) return archer(dt);
     if (want) return;
     const crash = mood === 'crash' && !['crash', 'stakes', 'escort'].includes(shot?.name), clash = mood === 'melee' && lastMood !== 'melee' && shot?.name !== 'duel';
-    const lost = shot?.hold && ((shot.name === 'stakes' || shot.name === 'crash' || shot.name === 'escort') && !s.riders && age > 2);
+    // A picture with no one left in it is not held.
+    empty = shot && on.field.shot && seen(on.b, s.act, on.field.shot, innerWidth / innerHeight) < 4 ? empty + dt : 0;
+    const lost = empty > .9 || shot?.hold && ((shot.name === 'stakes' || shot.name === 'crash' || shot.name === 'escort') && !s.riders && age > 2);
     if (!shot || age > shot.sec || ((crash || clash) && age > 2.6 && !shot.hold) || lost) {
       lastMood = mood;
       if (chapter.mode === 'agincourt' && plan.eye === 'bow' && age > 2 && !lastBow-- && takeBow()) return;
@@ -177,7 +184,7 @@ export function makeShow(plan) {
     if (on.camp) S.muster(b, C.hostOf(on.camp));
     const steps = drawUp(b, chapter.line), army = steps.filter(p => p.unit !== 'stakes'), stakes = steps.filter(p => p.unit === 'stakes'), d = r() < .5 ? 1 : -1;
     s = survey(b);
-    scenes(() => ({ name: 'muster', sec: 99, pace: 1, pose: t => { const u = min(1, t / 9); return [[d * mix(30, 12, ease(u)), mix(24, 15, ease(u)), mix(-40, -34, u)], [0, 0, mix(4, 3, u)], tall() ? 60 : 40]; } }), 0);
+    scenes(() => ({ name: 'muster', sec: 99, pace: 1, pose: t => { const u = min(1, t / 9); return [[d * mix(46, 14, ease(u)), mix(12, 8.5, ease(u)), mix(-26, -29, u)], [d * mix(4, -6, u), 0, mix(2, 1, u)], tall() ? 62 : 42]; } }), 0);
     await shade(0, .7); await sleep(.4);
     for (const p of army) { p.go(); await sleep(.36); }
     await sleep(.8);
@@ -191,11 +198,11 @@ export function makeShow(plan) {
     b.phase = 'between';
   }
   // Before a wave: what was bought is looked at, once, and briefly.
-  const WORDS = { yeoman: 'Yeomen', warbow: 'Heavy bows', quick: 'Quick bows', archers: 'Fresh archers', menAtArms: 'Men-at-arms', stakes: 'More stakes', arrows: 'More arrows' };
+  const told = new Set(), WORDS = { yeoman: 'Yeomen', warbow: 'Heavy bows', quick: 'Quick bows', archers: 'Fresh archers', menAtArms: 'Men-at-arms', stakes: 'More stakes', arrows: 'More arrows' };
   async function parley(i, quick) {
     const { b } = on; s = survey(b);
     if (french) { if (i > 0) { turn('valley'); await sleep(4); } return; }
-    const did = council(b, chapter.taste, true);
+    const did = council(b, chapter.taste, true).filter(d => !d.company || !told.has(d.what));
     if (b.march) {
       const line = b.standard.z; marching = 0;
       cut(() => ({ name: 'march', sec: 9, pace: 1, pose: t => { const u = min(1, t / 7); return [[-31 + u * 5, 1.9 + u * 1.6, line - 8 + u * 2], [-31 + u * 5 - 20, 1.6, line - 8 - 22], tall() ? 58 : 40]; } }), .7);
@@ -203,7 +210,7 @@ export function makeShow(plan) {
     }
     if (quick) return;
     const look = did.filter(d => d.company && WORDS[d.what]).slice(0, 2), one = look[0];
-    if (one) { turn('company', one.company); speak(WORDS[one.what], '', 3); await sleep(4.6); }
+    if (one) { turn('company', one.company); told.add(one.what); speak(WORDS[one.what], '', 3); await sleep(4.6); }
     else { turn(r() < .5 ? 'banner' : 'behind'); await sleep(4); }
   }
   const title = i => (on.D.endless ? `Wave ${i + 1}` : on.D.waves[i].name);
@@ -221,7 +228,7 @@ export function makeShow(plan) {
   async function rush(done) {
     const { b } = on, kept = [], bot = french ? marshal : orders; let end = false;
     fighting = false; rushing = () => {
-      hurry(b, { bot, plan: chapter, most: 90, done: () => (end = done()), sofar: ev => { for (const e of ev) if (['death', 'englishDown', 'horseDown'].includes(e.type)) kept.push(e); } });
+      hurry(b, { bot, plan: chapter, most: 90, done: () => (end = done()), sofar: ev => { for (const e of ev) if (['death', 'englishDown', 'horseDown'].includes(e.type)) { kept.push(e); fell(e); } } });
       if (end || b.phase === 'over' || done()) { b.events = kept.slice(-260); rushing = null; }
     };
     await until(() => !rushing); s = survey(b);
@@ -233,7 +240,7 @@ export function makeShow(plan) {
     if (on.army) { while (!on.army.done) await sleep(.02); on.camp = on.army.value; }
     tell('chapter', { title: chapter.title });
     await shade(1, .6); firstArt?.off(); firstArt = null; covered = false; chart.hidden = true; art.hidden = true;
-    shots = makeShots({ b, tall, r, eye: plan.eye }); s = survey(b);
+    shots = makeShots({ b, tall, r, eye: plan.eye, fallen }); s = survey(b);
     if (!plan.skipTo) { sleep(.4).then(() => speak(chapter.title, chapter.date, 4.4)); shade(0, .8); await opening(); shade(1, .01); darkness = 1; } else darkness = 1;
     if (french) { F.command(b); const d = H.decisionFor(b); if (d) F.choose(b, d, plan.seed % 2); b.phase = 'between'; cut(() => shots.next(s, 'valley'), 0); await sleep(.1); await shade(0, .7); await sleep(1.5); }
     else await build();
@@ -248,13 +255,17 @@ export function makeShow(plan) {
       } else { await parley(i, i === 0 && !!b.stakeTotal && r() < .4); await wave(i, true); }
       if (b.phase !== 'over' && b.wave < end) { turn(r() < .65 ? 'sun' : 'calm'); await sleep(5); }
     }
-    const won = b.result === 'victory' || (D.endless && b.phase !== 'over'), ours = french ? b.result === 'defeat' : won;
+    const won = b.phase !== 'over' || b.result === 'victory', ours = french ? b.result === 'defeat' : won;
     turn('sun'); await sleep(6);
     speak(french ? (ours ? 'The line is broken' : 'The line still stands') : won ? 'The line holds' : 'The line is broken', '', 5.5);
     cut(() => ({ ...shots.next(s, D.endless || french ? 'valley' : 'crane'), sec: 99 }), 1.2); await sleep(8.5);
     if (on.camp && won) { C.settle(on.camp, b); try { if (parent.yewWatch) parent.yewWatch.camp = JSON.stringify({ seed: plan.seed, camp: on.camp }); } catch { /* another site's page */ } }
     if (plan.inner && plan.at < plan.chapters.length) await shade(1, .9);
-    over = true; tell('ended');
+    last = true;
+  }
+
+  function end() {
+    tell('ended');
     if (!plan.tv && !plan.inner) setTimeout(() => location.replace(`${location.pathname}?watch=1`), 9000);
   }
 
@@ -288,8 +299,12 @@ export function makeShow(plan) {
       if (darkness !== darkTo) { darkness = darkness < darkTo ? min(darkTo, darkness + dt * darkBy) : max(darkTo, darkness - dt * darkBy); dark.style.opacity = darkness.toFixed(3); }
       mixing = max(0, mixing - dt * mixBy); blend.style.opacity = ease(mixing).toFixed(3); blend.style.display = mixing > 0 ? '' : 'none';
     },
-    after(canvas) { if (want && !film) swap(canvas); },
+    after(canvas) {
+      if (want && !film) swap(canvas);
+      if (last && !over) { still(canvas); mixing = 0; blend.style.display = ''; blend.style.opacity = 1; over = true; end(); }      // the last picture is kept, whatever becomes of the window
+    },
     event(e) {
+      fell(e);
       if (!fighting || slow > 0 || tick - slowAt < 9 || !shot) return;
       if ((e.type === 'impale' && ['stakes', 'crash', 'escort'].includes(shot.name)) || (e.type === 'contact' && ['crash', 'stakes', 'duel'].includes(shot.name))) { const c = on.field.shot; if (c && hypot(e.x === undefined ? 0 : e.x - c.x, e.z === undefined ? 0 : e.z - c.z) < 26) { slow = 1.5; slowAt = tick; } }
     },

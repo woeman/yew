@@ -31,6 +31,7 @@ Three.js is distributed under the MIT licence, see THREE-LICENSE.txt. Font licen
 - `fps/` is your own bow. `ballistics.js` is the flight, the aiming and the hit test; `stand.js` is the archer's eyes and hands. The player points at a man and the archer judges the height. Loosing within `BOW.perfectFor` seconds of full draw is a perfect shot: it flies true, hits hardest, and the player's company looses with it.
 - `leaders` in each wave of `data/agincourt.js` names the men marked for the player's own bow. Bringing one down shakes the men behind him (`LEADERS`).
 - `play.js` connects the simulation, the field, the sound (`audio.js`) and the HUD. `ACTS` and `wanted` decide which two orders the phone shows at any moment; the rest are in the tray.
+- `node tests/watch.test.mjs` plays every chapter of Watch me play to its end. How it works: [docs/watch.md](docs/watch.md).
 - `node tests/sim.test.mjs` plays the whole battle headless with two bots. A careless bot that looses at everything should lose; a bot that holds on armour, volleys horses and charges tired men should win.
 
 ### The campaign of 1415

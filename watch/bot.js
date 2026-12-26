@@ -16,7 +16,7 @@ export const LINES = {
   // Two wings of archers thrown forward, so that whoever comes for the middle is shot at from three sides.
   jaws: () => [...mirror([{ unit: 'archers', x: 56, z: -17, face: .5 }, { unit: 'archers', x: 43, z: -10, face: .4 }, { unit: 'archers', x: 30, z: -4, face: .24 }, { unit: 'menAtArms', x: 10, z: 0, face: 0 }]), { unit: 'archers', x: 0, z: 2, face: 0 }],
   // A short, close line about the banner, every company within a shout of the next.
-  crown: () => [...mirror([{ unit: 'archers', x: 50, z: 1, face: .3 }, { unit: 'archers', x: 36, z: -3, face: .2 }, { unit: 'archers', x: 22, z: -5, face: .1 }, { unit: 'menAtArms', x: 9, z: -3, face: 0 }]), { unit: 'archers', x: 0, z: 5, face: 0 }],
+  crown: () => [...mirror([{ unit: 'archers', x: 50, z: 1, face: .3 }, { unit: 'archers', x: 36, z: -3, face: .2 }, { unit: 'archers', x: 22, z: -5, face: .1 }, { unit: 'menAtArms', x: 9, z: 2, face: 0 }]), { unit: 'archers', x: 0, z: 6, face: 0 }],
 };
 const LATE = [[-15, 9], [15, 9], [0, 11], [-30, 9], [30, 9], [-45, 8], [45, 8]];
 
@@ -92,11 +92,12 @@ export function orders(b) {
   if (S.meleeAvailable(b)) S.meleeCharge(b);
 }
 
-// The French side: weight on one track until it gives way, then on the next, light men and shields in front.
+// The French side: light men and shields in front, then everyone after them.
 export function marshal(b) {
   if (b.phase !== 'battle') return;
   const f = b.f, line = F.lineOf(b), open = F.LANES.map((l, i) => [l, line[i]]).filter(([, m]) => m > F.GIVES);
-  f.goal = open.some(([l]) => l === f.goal) ? f.goal : open.sort((p, q) => p[1] - q[1])[0]?.[0];
+  // The vanguard goes down every track, as the lords wanted. After that the weight goes where the line is thinnest.
+  f.goal = !b.wave ? F.LANES[f.sent % 3] : open.some(([l]) => l === f.goal) ? f.goal : open.sort((p, q) => p[1] - q[1])[0]?.[0];
   if (!f.goal) return;
   const first = ['shields', 'crossbows', 'knives', 'nobles', 'rallied', 'squires', 'riders', 'raiders'];
   if (f.hand.includes('raiders')) F.send(b, 'raiders', f.goal);

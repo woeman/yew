@@ -46,6 +46,10 @@ export function clear(b, p) {
     if (d < .8) y = max(y, mix(2.95, 1.05, clamp(d / .8, 0, 1)));
   }
   for (const k of b.carts) { const d = hypot(p[0] - k.x, p[2] - k.z); if (d < 5) y = max(y, mix(3.6, 1, clamp((d - 2.5) / 2.5, 0, 1))); }
+  // A banner pole right before the lens would hide the field: the eye steps aside.
+  const pole = (x, z) => { const dx = p[0] - x, dz = p[2] - z, d = hypot(dx, dz); if (d < 2.6 && y < 9) { p[0] = x + (dx || .1) / (d || .1) * 2.6; p[2] = z + dz / (d || .1) * 2.6; } };
+  pole(b.standard.x, b.standard.z);
+  for (const a of b.agents) if (S.isActive(a)) { if (a.type === 'banner') pole(a.x, a.z); else if (y < 2.9 && hypot(p[0] - a.x, p[2] - a.z) < (a.mounted ? 2.2 : 1.1)) y = 2.95; }
   p[1] = y; return p;
 }
 // Eye and target to the set shot of render/battle3d.js.
@@ -54,7 +58,17 @@ export function aim(e, a, fov, roll = 0) {
   return { x: e[0], y: e[1], z: e[2], yaw, pitch: atan2(a[1] + lift(a[2]) - e[1] - lift(e[2]), hypot(dx, dz)) - slope(e[2]) * cos(yaw), fov, roll };
 }
 
-export function makeShots({ b, tall, r, eye }) {
+// How many living men a set shot has before it, near enough to be made out.
+export function seen(b, act, q, wide) {
+  const half = Math.atan(Math.tan(q.fov * PI / 360) * wide) * .92, far = q.y > 9 ? 150 : 95; let n = 0;
+  const look = (x, z, k) => { const dx = x - q.x, dz = z - q.z, d = hypot(dx, dz); if (d > far || d < 1.5) return; let a = atan2(-dx, -dz) - q.yaw; a = atan2(sin(a), cos(a)); if (abs(a) < half) n += k; };
+  for (const a of act) look(a.x, a.z, 1);
+  for (const c of b.companies) if (c.men > 0) look(c.x, c.z, c.men);
+  return n;
+}
+
+// fallen: where men have lately gone down, newest last.
+export function makeShots({ b, tall, r, eye, fallen = [] }) {
   const T = EYES[eye], side = () => (r() < .5 ? -1 : 1), lens = f => (tall() ? min(74, f * 1.5) : f);
   const archers = () => b.companies.filter(c => c.unit === 'archers' && c.men > 6 && c.state === 'line');
   const by = (list, x) => [...list].sort((p, q) => abs(p.x - x) - abs(q.x - x));
@@ -71,7 +85,7 @@ export function makeShots({ b, tall, r, eye }) {
     // Low behind the archers, over their shoulders, arrows going up into the sky.
     behind(s) {
       const c = pick(s.lead?.x ?? 0); if (!c) return null; const d = side(), sec = long(), to = trail(s.lead?.x ?? c.x, -60, .8);
-      return { sec, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.lead && { x: n.lead.x, z: -60 }, dt); return [from(c, d * mix(4.2, -2.2, u), mix(-7.5, -5.6, u), mix(2.3, 3.3, u)), [mix(c.x, to.x, .55), mix(5.5, 3.5, u), c.z - 48], lens(42)]; } };
+      return { sec, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.lead && { x: n.lead.x, z: -60 }, dt); return [from(c, d * mix(4.2, -2.2, u), mix(-7.5, -5.6, u), mix(2.3, 3.2, u)), [mix(c.x, to.x, .55), mix(4.2, 2, u), c.z - 48], lens(42)]; } };
     },
     // Down the front of a company, bows bending one after another.
     profile(s) {
@@ -91,7 +105,8 @@ export function makeShots({ b, tall, r, eye }) {
     // Along the line of points, for the crash.
     crash(s) {
       if (!s.riders || s.riders.front < -46 || s.riders.front > -7) return null; const c = by(archers(), s.riders.x)[0]; if (!c) return null; const d = -Math.sign(c.x || 1), g = b.data.stakeGap, sec = 5.5;
-      return { sec, hold: true, pace: .75, pose: t => { const u = drift(t / sec); return [from(c, d * mix(c.front / 2 + 6.5, c.front / 2 + 4.4, u), g + mix(4.5, 3, u), mix(1.5, 1.9, u)), from(c, -d * 2.5, g + mix(4, 2, u), 1.3), lens(38)]; } };
+      const to = trail(s.riders.x, s.riders.front, 4), x0 = s.riders.x, z0 = c.z - g;
+      return { sec, hold: true, pace: .75, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.rider, dt); return [[x0 + d * mix(14, 10.5, u), mix(1.4, 1.95, u), z0 - mix(4.5, 1.5, u)], [mix(x0, to.x, .7), 1.35, clamp(to.z, z0 - 16, z0 + 5)], lens(40)]; } };
     },
     // Riding with them.
     escort(s) {
@@ -128,9 +143,9 @@ export function makeShots({ b, tall, r, eye }) {
           f = b.flights.filter(o => o.from === c.id && o.land - b.t > 1.2).sort((p, q) => q.n - p.n)[0] || null; t0 = b.t;
           return [base, [mix(c.x, n.lead?.x ?? c.x, .5), 6, c.z - 45], lens(44)];
         }
-        const all = max(1, f.land - t0), u = clamp((b.t - t0) / all, 0, 1.6), k = ease(u) * .86, h = 1.226 * f.t * f.t;      // how high the shafts climb
+        const all = max(1, f.land - t0), u = clamp((b.t - t0) / all, 0, 1.6), k = ease(u) * .9, h = 1.226 * f.t * f.t;      // how high the shafts climb
         const dx = f.x - f.sx, dz = f.z - f.sz, L = max(1, hypot(dx, dz)), ax = dx / L, az = dz / L, w = clamp((b.t - t0) / 1.1, 0, 1);
-        const e = [f.sx + dx * k - ax * 7, 3.4 + 4 * h * 1.02 * k * (1 - k) + 2.2 * u, f.sz + dz * k - az * 7], a = [f.x, 1.2, f.z];
+        const e = [f.sx + dx * k - ax * 7, 3 + 4 * h * k * (1 - k) + .6 * u, f.sz + dz * k - az * 7], a = [f.x, 1.2, f.z];
         return [m3(base, e, ease(w)), m3([mix(c.x, f.x, .5), 6, c.z - 45], [mix(e[0] + ax * 30, a[0], ease(u)), mix(e[1] + 3, 1.2, ease(u * 1.15)), mix(e[2] + az * 30, a[2], ease(u))], ease(w)), lens(46)];
       } };
     },
@@ -146,12 +161,14 @@ export function makeShots({ b, tall, r, eye }) {
     // The whole field.
     wide(s) {
       const d = side(), sec = long(1.1), x = (s.lead?.x ?? 0) * .3;
-      return { sec, far: true, pose: t => { const u = drift(t / sec); return [[d * mix(58, 42, u), mix(27, 21, u), mix(33, 21, u)], [x - d * 7, 0, mix(-34, -40, u)], lens(39)]; } };
+      return { sec, far: true, pose: t => { const u = drift(t / sec); return [[d * mix(50, 34, u), mix(20, 15, u), mix(27, 17, u)], [x - d * 9, 0, mix(-28, -34, u)], lens(39)]; } };
     },
     // Straight down on the crossing arrows.
     top(s) {
-      const to = trail((s.lead?.x ?? 0) * .6, clamp((s.lead?.z ?? -60) * .55, -70, -24), .7), sec = long(), d = side();
-      return { sec, far: true, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.lead && { x: n.lead.x * .6, z: clamp(n.lead.z * .55, -70, -24) }, dt); return [[to.x + d * mix(9, -5, u), tall() ? 74 : mix(58, 50, u), to.z + mix(26, 20, u)], [to.x, 0, to.z], lens(40), d * mix(.05, -.03, u)]; } };
+      if (!s.lead || s.near > 105) return null;
+      // The nearest of them and the men they are coming for, both in the picture.
+      const at = q => ({ x: q.x * .93, z: clamp(q.z * .52, -52, -8) }), a0 = at(s.lead), to = trail(a0.x, a0.z, .7), sec = long(), d = side(), high = clamp(s.near * .5 + 20, 30, 62);
+      return { sec, far: s.near > 60, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.lead && at(n.lead), dt); return [[to.x + d * mix(9, -5, u), (tall() ? 1.25 : 1) * mix(high, high * .86, u), to.z + mix(high * .42, high * .34, u)], [to.x, 0, to.z], lens(40), d * mix(.05, -.03, u)]; } };
     },
     // Up from the banner until the whole line lies below.
     crane() {
@@ -166,8 +183,11 @@ export function makeShots({ b, tall, r, eye }) {
     // ---- when nothing presses
     // The ground where they fell, arrows standing in it, and the light behind.
     sun() {
-      const d = side(), x = (r() - .5) * 40, sec = long(1.1);
-      return { sec, calm: true, pose: t => { const u = drift(t / sec); return [[x + d * mix(-5, 4, u), mix(1.15, 1.7, u), mix(-13, -17, u)], [x + d * mix(6, 2, u), mix(2.2, 4.2, u), -70], lens(33)]; } };
+      // Where most of them lie, of a few places looked at.
+      let p = { x: (r() - .5) * 40, z: -24 }, most = 0;
+      for (let i = 0; i < 9 && fallen.length; i++) { const q = fallen[Math.floor(r() * fallen.length)]; let n = r(); for (const o of fallen) if (hypot(o.x - q.x, o.z - q.z) < 7) n++; if (n > most && q.z < 4) { most = n; p = q; } }
+      const d = p.x > 20 ? 1 : p.x < -20 ? -1 : side(), sec = long(1.1);
+      return { sec, calm: true, pose: t => { const u = drift(t / sec); return [[p.x + d * mix(-4.5, 3.5, u), mix(1.1, 1.75, u), p.z + mix(7.5, 5.5, u)], [p.x + d * mix(1.5, -2, u), mix(1.5, 3, u), p.z - 26], lens(34)]; } };
     },
     calm() {
       const d = side(), sec = long(1.1);
