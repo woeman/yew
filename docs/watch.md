@@ -34,5 +34,3 @@ Outside the channel any key, tap or stick goes to the title.
 The page sends to its parent, on `https://woeman.github.io` or its own origin: `{app:'watch', event:'ready', game:'yew', style, seconds}`, `{event:'chapter', title}`, `{event:'ended'}` (the last picture stays), `{event:'failed', reason}`. It listens for `{app:'watch', do:'play'|'pause'}` from the same places.
 
 ## Pictures for checking
-
-A push to a `claude/` branch with `[shots]` in the message runs `.github/workflows/watch.yml`: it plays the stretches in `tools/watch/jobs.json` in a real browser on a clock of its own. `sh tools/watch/fetch.sh owner/repo branch folder` brings the sheets back.
