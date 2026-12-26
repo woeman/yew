@@ -2,6 +2,8 @@
 // Screens: title menu → place the army → council before each wave → battle → victory or defeat.
 import { ARCHERY, ENGLISH, ECONOMY, RANKS, SEASONS } from './data/agincourt.js';
 import * as C from './campaign.js';
+import { ROADS } from './data/campaign.js';
+import { BATTLES as ROAD_BATTLES } from './data/battles.js';
 import { makeRoad, makeMarch, roll } from './road.js';
 import * as S from './sim/battle.js';
 import { makeFury } from './sim/fury.js';
@@ -14,6 +16,7 @@ import { makeField } from './sound/field.js';
 import { makeMusic } from './sound/music.js';
 import { LOADING_FACTS, pick } from './data/loading.js';
 import { battleFor, isMode, showBattles, keepBest, bestOf, marchesFirst } from './modes.js';
+import * as F from './sim/french.js';
 import { gunsReady, fireGuns } from './sim/guns.js';
 import { tidy } from './data/endless.js';
 import { frenchSide } from './french.js';
@@ -23,6 +26,9 @@ import { makeTutor, firstLesson, teachAgain } from './tutor.js';
 import { showTitle } from './title.js';
 import { makeOpening } from './opening.js';
 import { hallButton, levelButton, openHall, spoils } from './halls.js';
+import { planFor } from './watch/styles.js';
+import { makeShow } from './watch/run.js';
+import { runShell } from './watch/shell.js';
 
 const $ = id => document.getElementById(id);
 const set = (id, s) => { if ($(id).textContent !== s) $(id).textContent = s; };
@@ -43,10 +49,14 @@ const mode = (() => {
 })();
 // Set when the same battle is being fought again, so its opening is kept short.
 const again = (() => { try { const a = sessionStorage.getItem('yew-again'); sessionStorage.removeItem('yew-again'); return !!a; } catch { return false; } })();
-const camp = mode === 'road' ? C.load() || C.newCampaign(Date.now() % 100000) : null;
-const seed = +params.get('seed') || (Date.now() % 100000);
+// Watch me play (watch/): which battle, and how it is shown. Null when the page is to be played.
+const plan = planFor(location.search, window.yewWatch ? 'watch' : '');
+let show = null;
+const camp = plan ? null : mode === 'road' ? C.load() || C.newCampaign(Date.now() % 100000) : null;
+const seed = plan?.seed || +params.get('seed') || (Date.now() % 100000);
 // The title and a watched battle are always at the level the game was tuned for.
-const D = atLevel(camp ? C.battleOf(camp) : battleFor(mode, seed), mode && mode !== 'watch' ? honours.level() : FAIR);
+const D = plan ? atLevel(plan.chapter.road === undefined ? battleFor(plan.chapter.mode, seed) : ROAD_BATTLES[ROADS[plan.chapter.road].battle], FAIR)
+  : atLevel(camp ? C.battleOf(camp) : battleFor(mode, seed), mode ? honours.level() : FAIR);
 const b = S.createBattle(D, { seed, deploy: !D.side });
 const WAVES = D.waves.length;
 const sound = new Sound();
@@ -56,7 +66,7 @@ const music = makeMusic(sound, D, () => screen);
 // The pace the player last chose, kept from battle to battle.
 const kept = (() => { try { return +localStorage.getItem('yew-speed') || 2; } catch { return 2; } })();
 let field, stand, speed = kept, fieldSpeed = kept, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
-let screen = 'menu', tool = null, selected = null, watching = false;
+let screen = 'menu', tool = null, selected = null;
 // Timers on the game's own clock, so they stop while paused and can be stepped frame by frame.
 let tick = 0;
 const timers = [];
@@ -146,7 +156,7 @@ function startDeploy() {
   Object.assign(field.view, { x: 0, z: -14, dist: 105, pitch: .95, yaw: 0 });
   set('wave-name', 'Place the army'); set('wave-count', D.date);
   refreshDeploy();
-  if (!watching) approach();
+  approach();
 }
 // A battle with ground or rules of its own explains them before the army is placed.
 function opening() {
@@ -253,7 +263,7 @@ function openCouncil(summary = '', after = '') {
   $('deploy').hidden = false; $('council').hidden = false;
   $('historical').hidden = true; $('remove').hidden = true;
   set('ready', 'Sound the horn');
-  field.overlay.zones = !watching; field.overlay.routes = true;
+  field.overlay.zones = true; field.overlay.routes = true;
   set('wave-name', `Before wave ${b.wave + 2}`); set('wave-count', D.endless ? `${b.frenchLost} felled` : `${WAVES - b.wave - 1} still to come`);
   set('council-over', `Wave ${b.wave + 2}${D.endless ? '' : ` of ${WAVES}`}: ${w.name}`);
   if (D.endless) tidy(b);
@@ -289,7 +299,7 @@ function gone() {
 let framed = '';
 const viewKey = v => [v.x, v.z, v.dist, v.pitch, v.yaw].map(n => n.toFixed(1)).join();
 function frameLine() {
-  if (!portrait() || watching) return;
+  if (!portrait()) return;
   // Once the player has moved the camera it is theirs.
   if (framed && viewKey(field.view) !== framed) return;
   const line = b.companies.filter(c => c.men > 0 && !c.household), top = 112, room = $('council').getBoundingClientRect().top - top;
@@ -497,7 +507,6 @@ function finish() {
 function ending(won) { $('card').dataset.end = (D.side === 'french' ? 'french-' : '') + (won ? 'victory' : 'defeat'); }
 // What the battle earned, on its last card (honours.js, halls.js): first after a win, last after a defeat.
 function earned(s, lost) {
-  if (watching) return;
   const got = honours.record(b, { s, own: stand.state, mode, camp });
   if (camp) C.save(camp);
   $('card-text')[lost ? 'append' : 'prepend'](spoils(got, lost));
@@ -510,7 +519,7 @@ function finishAlone(s, won) {
      ${stand.state.shots ? `<p>You loosed ${stand.state.shots} arrows from your own bow and hit with ${stand.state.hits}, bringing down ${stand.state.kills}${s.leaders ? ` and ${s.leaders} of the men who led the attacks` : ''}. ${stand.state.perfects} left the string at the perfect moment.</p>` : ''}
      <p>${Math.round(s.arrowsUsed).toLocaleString()} arrows loosed. ${PITS ? `${s.impaled} horses went down in the pits.` : `${s.impaled} horses impaled on the stakes.`} ${s.earned} crowns won in ransom and plunder.</p>
      ${won ? `<p><i>${D.won}</i></p>` : ''}${beside(H.decisions(b))}`,
-    ...(watching ? [['Play it yourself', restart], ['Watch again', () => goTo('watch')]] : [['Fight again', restart]]),
+    ['Fight again', restart],
     ['Title', quit]);
 }
 // Why the battle was lost, and one thing to try.
@@ -588,7 +597,7 @@ function refreshOrders() {
   if (who.textContent !== text) who.textContent = text;
 }
 function hud() {
-  if (screen === 'menu' || screen === 'road') return;
+  if (show || screen === 'menu' || screen === 'road') return;
   if (french) { if (screen === 'battle') french.hud(); return; }
   const s = S.summary(b);
   set('gold', String(s.gold));
@@ -759,7 +768,7 @@ function flanks() {
 // ---------------------------------------------------------------- the leader to bring down
 let pinned = null;
 function leaderFrame() {
-  if (french) return;
+  if (french || show) return;
   if (screen === 'battle' && b.phase === 'battle' && !cine) S.callLeader(b);
   S.watchLeader(b);
   const a = b.leader, pin = $('leader-pin');
@@ -794,7 +803,7 @@ const buzz = ms => quake.buzz(ms);
 // How fierce it is where the player stands with the bow, or looks from above.
 function feel(dt, live) {
   const s = stand.state, v = field.view;
-  fury.tick(dt, s.active ? { x: s.x, z: s.z, reach: 42 } : { x: v.x, z: v.z, reach: 30 + v.dist * .3 }, live && screen === 'battle' && !sight);
+  fury.tick(dt, s.active ? { x: s.x, z: s.z, reach: 42 } : { x: v.x, z: v.z, reach: 30 + v.dist * .3 }, live && (screen === 'battle' || !!show?.fighting) && !sight);
   quake.tick(dt, s.active ? s.draw : 0);
 }
 function setMute(on) {
@@ -839,11 +848,13 @@ const ransom = { n: 0, x: 0, z: 0, at: null };
 function events() {
   if (ransom.at !== null && tick > ransom.at) { if (!stand.state.active) float(`Ransom +${ransom.n}`, ransom.x, 2, ransom.z, 'gold'); ransom.n = 0; ransom.at = null; }
   for (const e of b.events) {
-    fury.event(e); soundEvent(e); around.event(e, panOf);
-    if (!watching && (e.type === 'wave' || e.type === 'waveOver')) honours.note(b);
+    fury.event(e);
+    if (show) { if (e.type === 'guns') field.scenery.fireGuns(e.shots, () => { field.shake = Math.min(1, field.shake + .3); }); show.event(e); continue; }
+    soundEvent(e); around.event(e, panOf);
+    if ((e.type === 'wave' || e.type === 'waveOver')) honours.note(b);
     if (french) { frenchEvent(e); continue; }
     if (e.type === 'captured') { ransom.n += Math.max(1, Math.round(e.ransom * ECONOMY.perCapture)); ransom.x = e.x; ransom.z = e.z; ransom.at ??= tick + .7; }
-    else if (e.type === 'leader' && !watching) {
+    else if (e.type === 'leader') {
       const spec = b.leader?.leader;
       if (spec && !stand.state.active) { if (!tutor?.speaking()) toast(`${spec.name} in bowshot. ${spec.why}`, 4, null); buzz([20, 60, 20]); sound.cue(4); }
     } else if (e.type === 'leaderDown' && e.own) {
@@ -866,10 +877,8 @@ function events() {
       later(2.4, () => {
         if (b.phase !== 'between' || screen !== 'battle') return;
         openCouncil(`The wave is spent. ${s.men} of ${s.start} men stand, and ${ECONOMY.waveBonus} crowns come in for holding.${rushed()}`);
-        if (watching) watchCouncil();
       });
     } else if (e.type === 'over') { sound.cue(e.won ? 2 : 3); later(1.5, finish); }
-    if (watching) watchEvent(e);
   }
   b.events.length = 0;
 }
@@ -1210,85 +1219,8 @@ function bindPointer(canvas) {
   };
 }
 
-// ---------------------------------------------------------------- watch mode
-// The game plays itself while a few words at a time say what it is doing and why.
-let capT = 0, lastCap = '', capAt = -99, brainAt = 0, head = null, order = null, volleyAt = -99;
-function caption(text, sec = 2.6) {
-  if (text === lastCap && tick - capAt < 6) return;
-  lastCap = text; capAt = tick;
-  set('caption', text); $('caption').classList.add('on'); capT = sec;
-}
+// ---------------------------------------------------------------- the camera while the player leaves it alone
 const look = (x, z, dist, pitch = .85) => Object.assign(field.view, { x, z, dist, pitch, yaw: 0 });
-async function startWatch() {
-  watching = true; speed = 3;
-  set('speed-btn', '3×');
-  document.body.classList.add('watching');
-  startDeploy();
-  field.overlay.zones = false;
-  set('wave-name', 'Watch a battle'); set('wave-count', '');
-  look(0, -95, 175, .9);
-  caption('The French come down three tracks', 3); await wait(3.2);
-  caption('Off the tracks: deep mud', 2.6); await wait(2.8);
-  look(0, -8, 150, .95);
-  
-  let said = '';
-  for (const spec of D.army) {
-    const text = spec.unit === 'archers' ? 'Archers along the line' : 'Men-at-arms hold the centre';
-    if (text !== said) { caption(text, 2.2); said = text; }
-    S.place(b, spec.unit, spec.x, spec.z, spec.face || 0);
-    await wait(.45);
-  }
-  await wait(.6);
-  caption('Stakes in front: horses can\'t pass', 3);
-  for (const c of b.companies.filter(c => c.unit === 'archers')) {
-    const w = c.front + 8, z = c.z - D.stakeGap, per = Math.ceil(c.men * ENGLISH.archers.stakesPerMan / 2);
-    S.stakeLine(b, c.x - w / 2, z, c.x + w / 2, z, w / per);
-    await wait(.35);
-  }
-  await wait(1.2);
-  caption('Carts behind: spare arrows', 2.4);
-  for (const k of D.carts) { S.place(b, 'cart', k.x, k.z); await wait(.5); }
-  await wait(1.6);
-  b.phase = 'between';
-  openCouncil();
-  watchCouncil();
-}
-async function watchCouncil() {
-  const d = H.decisionFor(b);
-  if (d) {
-    caption(d.key === 'advance' ? 'Henry walks the line forward' : 'Henry orders the prisoners killed', 3); await wait(3);
-    H.decide(b, d, d.options.findIndex(o => o.henry)); while (H.march(b, .05));
-    openCouncil();
-  }
-  look(0, -8, 150, .95);
-  if (b.wave >= 0) { caption('Wave held. Ransoms pay crowns', 2.6); await wait(2.8); }
-  let arrows = S.summary(b).arrowsLeft, bought = 0;
-  while (arrows < 4500 && S.buy(b, 'arrows') && bought < 8) { arrows += ECONOMY.shop.arrows.arrows; bought++; }
-  if (bought) { caption('Buying arrows before they run out', 2.4); await wait(2.6); }
-  let refilled = false;
-  for (const c of b.companies) if (S.reinforceCost(b, c) && S.buy(b, 'reinforce', c)) refilled = true;
-  if (refilled) { caption('Refilling the ranks', 2); await wait(2.2); }
-  for (const c of [...b.companies].sort((p, q) => Math.abs(p.x) - Math.abs(q.x))) {
-    const ups = S.upgradesFor(b, c);
-    const pick = ups.length > 1 ? ups.find(u => u.id === (Math.abs(c.x) < 30 ? 'warbow' : 'quick')) : ups[0];
-    if (!pick || b.gold < pick.cost || !S.upgrade(b, c, pick.id)) continue;
-    select(c);
-    caption({ yeoman: 'Training yeomen: faster, harder', warbow: 'Heavy bows: they hit harder', quick: 'Quick bows: more arrows, faster' }[pick.id], 2.4);
-    await wait(2.6);
-  }
-  select(null);
-  const w = D.waves[b.wave + 1];
-  caption(`Wave ${b.wave + 2}: ${w.name}`, 2.4); await wait(2.6);
-  soundHorn();
-  head = order = null;
-}
-// Captions for what happens on the field.
-function watchEvent(e) {
-  if (e.type === 'impale') caption('Horses hit the stakes', 2.4);
-  else if (e.type === 'captured') caption('A lord yields: ransom', 2.2);
-  else if (e.type === 'companyBroken') caption('A company breaks', 2.2);
-  else if (e.type === 'standardFell') caption('The standard is down!', 3);
-}
 // Where men are hand to hand: the fight at the standard first, then the biggest. It stays with one
 // fight until that is over, so the view does not swing from wing to wing.
 let fight = null, fightAt = 0;
@@ -1322,29 +1254,6 @@ function follow(dt, act) {
   v.dist += (Math.max(tall ? 70 : 85, Math.min(tall ? 160 : 185, -near.z * (tall ? .8 : .95) + (tall ? 54 : 45))) - v.dist) * k;
   v.x += (Math.max(-45, Math.min(45, near.x * (tall ? .62 : .75))) - v.x) * k;
 }
-// The bot: the same play the tests use. It thinks once a simulated second.
-function watchFrame(dt, live) {
-  if (screen !== 'battle' || b.phase !== 'battle' || !live) return;
-  const act = b.agents.filter(a => S.isActive(a) && a.state !== 'rout');
-  follow(dt, act);
-  if (b.t < brainAt) return;
-  brainAt = b.t + 1;
-  const foot = act.some(a => !a.mounted && a.def.armour === 'plate');
-  const horse = act.filter(a => a.mounted);
-  let nearest = Infinity;
-  for (const a of act) nearest = Math.min(nearest, -a.z);
-  const h = foot ? 'bodkin' : 'broadhead', o = foot && nearest > 90 ? 'hold' : 'atWill';
-  S.setArrowhead(b, 'all', h); S.setOrder(b, 'all', o);
-  if (o !== order && act.length) caption(o === 'hold' ? 'Hold: let the armour come close' : 'Loose!', 2.2);
-  else if (h !== head && act.length) caption(h === 'bodkin' ? 'Bodkins: points made for armour' : 'Broadheads: they cut horses', 2.4);
-  if (act.length) { order = o; head = h; }
-  for (const r of horse) if (r.z > -130 && r.z < -40) {
-    if (S.volleyAt(b, r.x + r.vx * 2.5, r.z + r.vz * 2.5) && tick - volleyAt > 10) { volleyAt = tick; caption('Volley on the horsemen', 2.2); }
-    break;
-  }
-  if (S.meleeAvailable(b) && S.meleeCharge(b)) caption('They\'re worn out. Charge!', 2.6);
-}
-
 // ---------------------------------------------------------------- loop
 let keysTick = () => {}, pace = 1;
 let camTouched = -99;           // when the player last moved the camera; it follows the fight once they leave it alone
@@ -1352,12 +1261,13 @@ const CAM_IDLE = 4;
 function frame(now) {
   const dt = last ? Math.min(.1, (now - last) / 1000) : 1 / 60;
   last = now;
+  if (show) { if (show.held) return void requestAnimationFrame(frame); show.tick(dt); }
   keysTick(dt);
   const live = $('card').hidden && !paused;
   // The battle slows for the eye: at full draw, beside a followed arrow, and as each wave opens.
-  const want = b.phase !== 'battle' ? 1 : cine ? 1 : speed * stand.pace() * (tutor?.pace() ?? 1);
+  const want = show ? show.pace() : b.phase !== 'battle' ? 1 : cine ? 1 : speed * stand.pace() * (tutor?.pace() ?? 1);
   pace += (want - pace) * Math.min(1, dt * 14);
-  if (live && b.phase === 'battle') {
+  if (live && b.phase === 'battle' && (!show || show.fighting)) {
     acc += dt * pace;
     const h = 1 / 20;
     let n = 0;
@@ -1373,22 +1283,21 @@ function frame(now) {
   if (live) { tutor?.tick(dt); sightFrame(dt); cineFrame(dt); walkFrame(dt); leaderFrame(); }
   stand.tick(b, dt * rate, bowHit, live ? dt : 0);
   feel(dt, live);
-  field.render(sight?.stage || b, dt * rate, clock, dt);
-  soundFrame(dt);
+  if (!show?.covered) field.render(show?.stage || sight?.stage || b, dt * rate, clock, dt);
+  show?.after(field.renderer.domElement);
+  if (!show) soundFrame(dt);
   events();
   hud();
   bannerT -= dt; if (bannerT <= 0) $('banner').classList.remove('on');
   toastT -= dt; if (toastT <= 0) $('toast').hidden = true;
-  fpHud();
+  if (!show) fpHud();
   hitT -= dt; if (hitT <= 0) $('fp-hit').classList.remove('on');
   if (!paused) {
     tick += dt;
     for (let i = timers.length - 1; i >= 0; i--) if (timers[i].at <= tick) { const t = timers.splice(i, 1)[0]; t.fn(); }
   }
-  if (watching) watchFrame(dt, live);
-  else if (live && screen === 'battle' && b.phase === 'battle' && !stand.state.active && tick - camTouched > CAM_IDLE)
+  if (!show && live && screen === 'battle' && b.phase === 'battle' && !stand.state.active && tick - camTouched > CAM_IDLE)
     (french ? french.follow : follow)(dt, b.agents.filter(a => S.isActive(a) && a.state !== 'rout'));
-  capT -= dt; if (capT <= 0) $('caption').classList.remove('on');
   requestAnimationFrame(frame);
 }
 
@@ -1412,10 +1321,20 @@ function lessons() {
   };
 }
 
+// The game plays itself (watch/run.js): it is lent the battle, the field and what a player could do with them.
+function startWatch() {
+  screen = 'watch'; $('td').hidden = false; field.overlay.zones = field.overlay.routes = false;
+  if (D.side) french = { tick: h => F.defend(b, h) };
+  window.Yew.show = show;
+  show.start({ b, D, field, stand, battery });
+}
+
 async function boot() {
   const canvas = $('view');
   let road = null;
-  if (!mode && !params.get('play') && !params.get('watch')) {
+  if (plan?.shell) return runShell(plan);
+  if (plan) { sound.muted = true; show = makeShow(plan); }
+  else if (!mode && !params.get('play')) {
     // The title is a painting. The battlefield is not built until there is a battle.
     bindOrders();
     window.Yew = { fury, C, goTo, sound, music };
@@ -1438,17 +1357,17 @@ async function boot() {
   field.beforeCamera = () => stand.pose();
   addEventListener('resize', field.size);
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
-  if (mode !== 'watch' && !params.get('watch')) tutor = makeTutor(D, lessons(), $('td'));
+  if (!show) tutor = makeTutor(D, lessons(), $('td'));
   keysTick = bindPointer(canvas);
   window.Yew = { fury, tutor, camp, C, around, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   for (const n of ['victory', 'defeat']) new Image().src = `./assets/ui/${n}.webp`;      // the last card's painting, before it is wanted
-  if (road) { screen = 'road'; road.ready(); }
+  if (show) startWatch();
+  else if (road) { screen = 'road'; road.ready(); }
   else if (camp) startDeploy();
   else if (D.side) startFrench();
   else if (isMode(mode)) opening();
-  else if (params.get('play') || mode === 'play') startDeploy();
-  else startWatch();
+  else startDeploy();
   requestAnimationFrame(frame);
 }
-boot().catch(e => { console.error(e); set('loading', 'Could not load the battlefield: ' + e.message); });
+boot().catch(e => { console.error(e); show?.fail(e.message); set('loading', 'Could not load the battlefield: ' + e.message); });

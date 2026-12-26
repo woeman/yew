@@ -50,7 +50,7 @@
 body[data-screen=council] #tutor,body[data-screen=deploy] #tutor{top:calc(var(--top) + 84px)}
 body.tutoring:not([data-screen=council]) #toast{top:calc(var(--top) + 206px)}
 body.tutoring #breath{top:calc(var(--top) + 206px)}
-body.cine #tutor,body.sight #tutor,body.watching #tutor{display:none}
+body.cine #tutor,body.sight #tutor{display:none}
 .lit{position:relative;z-index:2;animation:lit 1s ease-in-out infinite alternate!important}
 #stats.lit{position:absolute;animation:none!important;background:linear-gradient(90deg,#ffc45e00,#c98a2ec0 20% 80%,#ffc45e00)}
 /* the first battle is set out already, so there is one thing to do */
