@@ -16,14 +16,16 @@ const t0 = Date.now(), run = (s) => page.evaluate(([s, f]) => window.__run(s, f)
 // wait for the first picture: keep the clock ticking while things load
 for (let i = 0; i < 400; i++) { await run(.2); if (await page.evaluate(() => window.__ready ? window.__ready() : true)) break; await new Promise(r => setTimeout(r, 150)); }
 console.log(`${name}: first picture after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-await run(J.from || 1);
+for (let left = J.from || 1; left > 0; left -= 10) await run(Math.min(10, left));
 for (let i = 0; i < (J.count || 6); i++) {
   await page.evaluate(() => window.__draw()); await page.evaluate(() => window.__draw());
   await page.screenshot({ path: `${out}/${name}-${String(i).padStart(3, '0')}.jpg`, type: 'jpeg', quality: 78 });
   console.log(`${name} ${i} at ${await page.evaluate(() => window.__now().toFixed(0))} s, ${((Date.now() - t0) / 1000).toFixed(0)} s of work: ${await page.evaluate(() => window.__note ? window.__note() : '')}`);
   if (Date.now() - t0 > (J.most || 900) * 1000) { console.log('out of time'); break; }
-  if (i < (J.count || 6) - 1) await run(J.every || 10);
+  if (i < (J.count || 6) - 1) for (let left = J.every || 10; left > 0; left -= 10) await run(Math.min(10, left));
 }
+// The very end, with every frame drawn, as it is kept on the screen: last: seconds to play on.
+if (J.last) { await page.evaluate(async ([s, f]) => { for (let i = 0; i < s * f; i++) await window.__draw(); }, [J.last, 30]); await page.screenshot({ path: `${out}/${name}-900.jpg`, type: 'jpeg', quality: 78 }); console.log(`${name} last: ${await page.evaluate(() => window.__note?.())}`); }
 // One sheet of all the pictures, put in the log so that it can be read from there (tools/watch/fetch.sh).
 const pics = fs.readdirSync(out).filter(f => f.startsWith(name + '-')).sort(), cols = J.cols || (w < h ? 6 : 3), cw = J.cell || (w < h ? 240 : 640), ch = Math.round(cw * h / w), per = cols * (J.rows || (w < h ? 2 : 4));
 for (let s = 0; s * per < pics.length; s++) {

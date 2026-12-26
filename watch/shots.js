@@ -47,9 +47,11 @@ export function clear(b, p) {
   }
   for (const k of b.carts) { const d = hypot(p[0] - k.x, p[2] - k.z); if (d < 5) y = max(y, mix(3.6, 1, clamp((d - 2.5) / 2.5, 0, 1))); }
   // A banner pole right before the lens would hide the field: the eye steps aside.
-  const pole = (x, z) => { const dx = p[0] - x, dz = p[2] - z, d = hypot(dx, dz); if (d < 2.6 && y < 9) { p[0] = x + (dx || .1) / (d || .1) * 2.6; p[2] = z + dz / (d || .1) * 2.6; } };
+  const pole = (x, z) => { const dx = p[0] - x, dz = p[2] - z, d = hypot(dx, dz); if (d < 4 && y < 9) { p[0] = x + (dx || .1) / (d || .1) * 4; p[2] = z + dz / (d || .1) * 4; } };
   pole(b.standard.x, b.standard.z);
-  for (const a of b.agents) if (S.isActive(a)) { if (a.type === 'banner') pole(a.x, a.z); else if (y < 2.9 && hypot(p[0] - a.x, p[2] - a.z) < (a.mounted ? 2.2 : 1.1)) y = 2.95; }
+  // Each body of men has its banner over its middle (render/banners.js).
+  for (const g of b.groups) if (g.alive > 0 && !g.broken) { let x = 0, z = 0, n = 0; for (const a of g.agents) if (S.isActive(a) && a.state !== 'rout') { x += a.x; z += a.z; n++; } if (n) pole(x / n, z / n); }
+  for (const a of b.agents) if (S.isActive(a) && y < 2.9 && hypot(p[0] - a.x, p[2] - a.z) < (a.mounted ? 2.2 : 1.1)) y = 2.95;
   p[1] = y; return p;
 }
 // Eye and target to the set shot of render/battle3d.js.
@@ -99,7 +101,7 @@ export function makeShots({ b, tall, r, eye, fallen = [] }) {
     },
     // From behind the stakes as the horses come.
     stakes(s) {
-      if (!s.riders || s.riders.front < -105) return null; const c = by(archers(), s.riders.x)[0]; if (!c) return null; const d = -Math.sign(c.x || 1), sec = long(1.15), to = trail(s.riders.x, s.riders.front, 3);
+      if (!s.riders || s.riders.front < -78) return null; const c = by(archers(), s.riders.x)[0]; if (!c) return null; const d = -Math.sign(c.x || 1), sec = long(1.15), to = trail(s.riders.x, s.riders.front, 3);
       return { sec, hold: true, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.riders && { x: n.riders.x, z: n.riders.front }, dt); return [from(c, d * mix(6.2, 4.6, u), mix(1.7, 2.4, u), mix(1.25, 1.5, u)), [to.x, 1.7, min(to.z, c.z - 9)], lens(44)]; } };
     },
     // Along the line of points, for the crash.
@@ -116,7 +118,7 @@ export function makeShots({ b, tall, r, eye, fallen = [] }) {
     // Behind the riders, the English line rising ahead.
     chase(s) {
       const g = s.riders || s.group; if (!g || g.front > -34) return null; const o = trail(g.x, g.back, 2.5), to = trail(g.x, 0, 1), sec = long(.9), d = side();
-      return { sec, pose: (t, dt, n) => { const u = drift(t / sec), q = n.riders || n.group; o.to(q && { x: q.x, z: q.back }, dt); to.to(q && { x: q.x * .8, z: 0 }, dt); return [[o.x + d * mix(4, 1, u), mix(3.4, 4.6, u), o.z - mix(6, 9, u)], [to.x, 3, min(0, o.z + 55)], lens(38)]; } };
+      return { sec, pose: (t, dt, n) => { const u = drift(t / sec), q = n.riders || n.group; o.to(q && { x: q.x, z: q.back }, dt); to.to(q && { x: q.x * .8, z: 0 }, dt); return [[o.x + d * mix(6.5, 4, u), mix(3.4, 4.6, u), o.z - mix(6, 9, u)], [to.x, 3, min(0, o.z + 55)], lens(38)]; } };
     },
     // Before the men on foot, giving ground as they come.
     walkers(s) {
@@ -205,7 +207,7 @@ export function makeShots({ b, tall, r, eye, fallen = [] }) {
   };
 
   // ---------------------------------------------------------------- which one now
-  const past = [];
+  const past = [], FAR = new Set(['wide', 'crane', 'valley', 'top']);
   const LISTS = {
     melee: { duel: 5, over: 2.2, profile: .7, top: .7, behind: .8, wide: .5 },
     crash: { crash: 6, stakes: 3 },
@@ -224,7 +226,7 @@ export function makeShots({ b, tall, r, eye, fallen = [] }) {
   };
   function next(s, want = null, ...more) {
     if (want) { const m = MAKE[want](s, ...more); if (m) { past.push(want); return { name: want, pace: 1, ...m }; } }
-    const list = Object.entries(LISTS[mood(s)]).map(([k, w]) => [k, w * (T.more[k] ?? 1) * (past.at(-1) === k ? .02 : past.slice(-3).includes(k) ? .25 : past.slice(-6).includes(k) ? .7 : 1) * (.4 + r())]).sort((p, q) => q[1] - p[1]);
+    const list = Object.entries(LISTS[mood(s)]).map(([k, w]) => [k, w * (T.more[k] ?? 1) * (past.at(-1) === k ? .02 : past.slice(-3).includes(k) ? .25 : past.slice(-6).includes(k) ? .7 : 1) * (FAR.has(k) && FAR.has(past.at(-1)) ? .2 : 1) * (.4 + r())]).sort((p, q) => q[1] - p[1]);
     for (const [k] of [...list, ['wide', 0]]) { const m = MAKE[k](s); if (m) { past.push(k); if (past.length > 12) past.shift(); return { name: k, pace: 1, ...m }; } }
   }
   return { next, mood, temper: T };

@@ -152,7 +152,7 @@ export function makeShow(plan) {
   // ---------------------------------------------------------------- one man's own bow (fps/stand.js)
   let lastBow = 1;
   function takeBow() {
-    const { b, stand } = on; if (!s.lead || s.near > 185 || s.near < 24) { lastBow = 0; return false; }
+    const { b, stand } = on; if (!s.lead || s.near > 128 || s.near < 26) { lastBow = 0; return false; }
     const c = b.companies.filter(c => c.unit === 'archers' && c.men > 6 && c.state === 'line').sort((p, q) => Math.abs(p.x - s.lead.x * .7) - Math.abs(q.x - s.lead.x * .7))[floor(r() * 2)];
     if (!c) { lastBow = 1; return false; }
     cut(() => { stand.enter(b, c); bow = { t: 0, for: 19 + r() * 9, aim: .1 + r() * .35, rest: .6, none: 0 }; return { name: 'bow' }; }, .45); return true;
@@ -189,8 +189,8 @@ export function makeShow(plan) {
     for (const p of army) { p.go(); await sleep(.36); }
     await sleep(.8);
     if (stakes.length) {
-      let x = stakes[0].x - 8;
-      scenes(() => ({ name: 'stakes in', sec: 99, pace: 1, pose: (t, dt) => { const to = stakes.find(p => !p.done) || stakes.at(-1); x += (to.x - x) * (1 - Math.exp(-dt * 1.9)); return [[x - 7, 2.1, stakes[0].z - 7.5], [x + 5, 1, to.z + 1.5], tall() ? 58 : 40]; } }), .7);
+      let x = stakes[0].x - 8, z = stakes[0].z;
+      scenes(() => ({ name: 'stakes in', sec: 99, pace: 1, pose: (t, dt) => { const to = stakes.find(p => !p.done) || stakes.at(-1); const k = 1 - Math.exp(-dt * 1.9); x += (to.x - x) * k; z += (to.z - z) * k; return [[x - 7, 2.1, z - 7.5], [x + 5, 1, z + 1.5], tall() ? 58 : 40]; } }), .7);
       await sleep(.9);
       for (const p of stakes) { p.go(); p.done = true; await sleep(.3); }
       await sleep(.7);
@@ -290,6 +290,8 @@ export function makeShow(plan) {
       if (shots && !covered) {
         seeT -= dt; if (seeT <= 0) { seeT = .15; s = survey(on.b); }
         slow -= dt; shotT += dt;
+        // At night the lens is opened a little, so that a screen in a bright room still shows the field.
+        if (on.D.light) on.field.renderer.toneMappingExposure = 1.3 * (1 + .32 * (1 - on.field.look.live.day));
         if (marching !== null) { marching += dt; if (!H.march(on.b, marching > .7 ? dt : 0)) marching = null; }
         if (fighting) direct(dt);
         if (film) film.tick(dt); else pose(dt);
