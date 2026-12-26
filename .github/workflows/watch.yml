@@ -5,7 +5,7 @@ permissions: { contents: read }
 jobs:
   list:
     if: contains(github.event.head_commit.message, '[shots]')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs: { names: "${{ steps.n.outputs.names }}" }
     steps:
       - uses: actions/checkout@v4
@@ -13,12 +13,10 @@ jobs:
         run: echo "names=$(node -p 'JSON.stringify(Object.keys(JSON.parse(require("fs").readFileSync("tools/watch/jobs.json"))))')" >> "$GITHUB_OUTPUT"
   shoot:
     needs: list
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { name: "${{ fromJSON(needs.list.outputs.names) }}" } }
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1.56 >/dev/null && npx playwright install --with-deps chromium-headless-shell >/dev/null && ln -s /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright-core@1.56 >/dev/null && ln -s /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"
       - run: node tools/watch/shoot.mjs tools/watch/jobs.json ${{ matrix.name }}
-      - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.name }}", path: shots, compression-level: 0 }
