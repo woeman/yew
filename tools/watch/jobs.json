@@ -1,13 +1,1 @@
-{
- "lords-top": {
-  "url": "play.html?watch=1&tv=1&style=lords&seed=34",
-  "size": [
-   1920,
-   1080
-  ],
-  "from": 62,
-  "every": 3,
-  "count": 12,
-  "fps": 20
- }
-}
+{}

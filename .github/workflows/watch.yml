@@ -13,6 +13,7 @@ jobs:
         run: echo "names=$(node -p 'JSON.stringify(Object.keys(JSON.parse(require("fs").readFileSync("tools/watch/jobs.json"))))')" >> "$GITHUB_OUTPUT"
   shoot:
     needs: list
+    if: needs.list.outputs.names != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { name: "${{ fromJSON(needs.list.outputs.names) }}" } }

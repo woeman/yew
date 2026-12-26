@@ -30,7 +30,7 @@ const play = {
     await p.goto(at + '/play.html?play=1&seed=5'); await until(p, () => !!window.Yew?.b); await run(p, 3);
     await p.evaluate(() => { Yew.startDeploy(); }); await run(p, 1);
     await p.evaluate(() => { const { S, b } = Yew; for (const a of b.data.army) S.place(b, a.unit, a.x, a.z, a.face || 0); b.phase = 'between'; Yew.openCouncil(); }); await run(p, 1);
-    await p.evaluate(() => Yew.soundHorn()); await run(p, 60); await picture(p, n + '-play');
+    await p.evaluate(() => { const { H, b } = Yew, d = H.decisionFor(b); if (d) H.decide(b, d, 1); Yew.openCouncil(); Yew.soundHorn(); }); await run(p, 90); await picture(p, n + '-play');
     return p.evaluate(() => { const s = Yew.S.summary(Yew.b); return `${document.body.dataset.screen} ${Yew.b.phase} t ${Yew.b.t.toFixed(1)} ${JSON.stringify(s)}`; });
   },
 }[game];
