@@ -9,29 +9,5 @@
   "every": 3,
   "count": 12,
   "fps": 20
- },
- "storm-day": {
-  "url": "play.html?watch=1&tv=1&style=storm&seed=34",
-  "size": [
-   844,
-   390
-  ],
-  "from": 60,
-  "every": 8,
-  "count": 18,
-  "fps": 20,
-  "mobile": true
- },
- "up-top": {
-  "url": "play.html?watch=1&tv=1&style=storm&seed=5",
-  "size": [
-   390,
-   844
-  ],
-  "from": 60,
-  "every": 8,
-  "count": 18,
-  "fps": 20,
-  "mobile": true
  }
 }

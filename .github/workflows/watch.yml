@@ -20,3 +20,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright-core@1.56 >/dev/null && ln -s /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"
       - run: node tools/watch/shoot.mjs tools/watch/jobs.json ${{ matrix.name }}
+  same:
+    name: shoot same
+    if: contains(github.event.head_commit.message, '[shots]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: before }
+      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm i playwright-core@1.56 >/dev/null && ln -s /tmp/pw/node_modules "$GITHUB_WORKSPACE/node_modules"
+      - run: node tools/watch/same.mjs yew "$GITHUB_WORKSPACE/before"
