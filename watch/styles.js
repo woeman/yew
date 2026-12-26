@@ -4,7 +4,8 @@
 //   line     how the army is drawn up, taste: how crowns are spent (watch/bot.js)
 //   show     the waves that are seen; the others are fought behind a dark screen
 //   eye      the temper of the camera (watch/shots.js)
-//   art      paintings from the road, seen while the field is built. map: stops on the painted map
+//   first    the painting seen while the field is built. map: stops on the painted map. rest: a painting and a few words
+//            for each stretch of waves that is passed over
 //   secs     about how long it runs
 const ROAD = [
   { title: 'Harfleur', date: 'September 1415', road: 0, line: 'line', taste: 'steady', show: [0, 1, 2, 3], secs: 305, first: 'landing', map: [['crossing'], ['harfleur', 'siege', 'guns']] },
@@ -14,9 +15,9 @@ const ROAD = [
 ];
 export const STYLES = {
   campaign: { name: 'The road to Agincourt', eye: 'steady', chapters: ROAD },
-  ridge: { name: 'The ridge at dusk', eye: 'dream', chapters: [{ title: 'Crécy', date: '26 August 1346', mode: 'crecy', line: 'crown', taste: 'masters', show: [0, 1, 2, 5], secs: 460, first: '1346-landing', map: [['blanchetaque', 'sunrise', '1346-ford'], ['crecy', 'storm', '1346-ridge']] }] },
-  storm: { name: 'Arrow storm', eye: 'quick', chapters: [{ title: 'The long night', date: '', mode: 'endless-crecy', line: 'jaws', taste: 'horde', show: [4, 6, 9, 12], secs: 365, first: 'valley' }] },
-  bowman: { name: 'One bowman', eye: 'bow', chapters: [{ title: 'In the line', date: '25 October 1415', mode: 'agincourt', line: 'jaws', taste: 'horde', show: [0, 1, 4, 5], secs: 390, first: 'dawn' }] },
+  ridge: { name: 'The ridge at dusk', eye: 'dream', chapters: [{ title: 'Crécy', date: '26 August 1346', mode: 'crecy', line: 'crown', taste: 'masters', show: [0, 1, 2, 5], secs: 465, first: '1346-landing', rest: [['crecy-blind-king', 'Charge after charge']], map: [['blanchetaque', 'sunrise', '1346-ford'], ['crecy', 'storm', '1346-ridge']] }] },
+  storm: { name: 'Arrow storm', eye: 'quick', chapters: [{ title: 'The long night', date: '', mode: 'endless-crecy', line: 'jaws', taste: 'horde', show: [4, 6, 9, 12], secs: 375, first: 'crecy-windmill', rest: [['crecy-the-slope', 'Night falls'], ['crecy-genoese', 'Morning'], null, ['crecy-blind-king', 'Night again']] }] },
+  bowman: { name: 'One bowman', eye: 'bow', chapters: [{ title: 'In the line', date: '25 October 1415', mode: 'agincourt', line: 'jaws', taste: 'horde', show: [0, 1, 4, 5], secs: 390, first: 'dawn', rest: [['stakes', 'Hours later']] }] },
   lords: { name: 'With the French', eye: 'french', chapters: [{ title: 'The French side', date: '25 October 1415', mode: 'french', show: [0, 1, 2], secs: 390, first: 'valley' }] },
 };
 export const IDS = Object.keys(STYLES);

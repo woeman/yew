@@ -65,11 +65,10 @@ button:active{transform:translateY(2px) scale(.985)}
 #breath{border:0;border-radius:15px;background:linear-gradient(#1a130ee0,#0d0a08d0);box-shadow:inset 0 0 0 1px #c9974a88,0 2px 5px #0007}
 
 /* words on the field: slips of vellum */
-#toast,#fp-hint,#caption,#who{color:var(--ink);text-shadow:none;border:0;background:url(./assets/ui/skin.webp) 50% 50%/220px;box-shadow:inset 0 0 0 1px #8a6231,inset 0 0 0 3px #f1dcb6,inset 0 0 0 4px #b98a43,inset 0 0 22px #9a6b3355,0 5px 16px #0009;padding:9px 16px}
+#toast,#fp-hint,#who{color:var(--ink);text-shadow:none;border:0;background:url(./assets/ui/skin.webp) 50% 50%/220px;box-shadow:inset 0 0 0 1px #8a6231,inset 0 0 0 3px #f1dcb6,inset 0 0 0 4px #b98a43,inset 0 0 22px #9a6b3355,0 5px 16px #0009;padding:9px 16px}
 #toast{top:calc(var(--top) + 100px);font-size:17.5px;animation:slip .3s var(--ease)}
 @keyframes slip{from{opacity:0;transform:translate(-50%,-9px)}}
 #who{font-size:16px;padding:7px 15px}
-#caption{font-weight:400}
 #deploy-hint{font-size:16.5px;color:#fbe8c6}
 
 /* the name of a wave: gold letters between two sprays of holly */

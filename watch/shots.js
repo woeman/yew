@@ -71,7 +71,7 @@ export function seen(b, act, q, wide) {
 
 // fallen: where men have lately gone down, newest last.
 export function makeShots({ b, tall, r, eye, fallen = [] }) {
-  const T = EYES[eye], side = () => (r() < .5 ? -1 : 1), lens = f => (tall() ? min(74, f * 1.5) : f);
+  const T = EYES[eye], side = () => (r() < .5 ? -1 : 1), lens = f => (tall() ? min(70, f * 1.36) : f);
   const archers = () => b.companies.filter(c => c.unit === 'archers' && c.men > 6 && c.state === 'line');
   const by = (list, x) => [...list].sort((p, q) => abs(p.x - x) - abs(q.x - x));
   const pick = (x, spread = 3) => { const l = by(archers(), x); return l[Math.floor(r() * min(spread, l.length))]; };
@@ -189,7 +189,7 @@ export function makeShots({ b, tall, r, eye, fallen = [] }) {
       let p = { x: (r() - .5) * 40, z: -24 }, most = 0;
       for (let i = 0; i < 9 && fallen.length; i++) { const q = fallen[Math.floor(r() * fallen.length)]; let n = r(); for (const o of fallen) if (hypot(o.x - q.x, o.z - q.z) < 7) n++; if (n > most && q.z < 4) { most = n; p = q; } }
       const d = p.x > 20 ? 1 : p.x < -20 ? -1 : side(), sec = long(1.1);
-      return { sec, calm: true, pose: t => { const u = drift(t / sec); return [[p.x + d * mix(-4.5, 3.5, u), mix(1.1, 1.75, u), p.z + mix(7.5, 5.5, u)], [p.x + d * mix(1.5, -2, u), mix(1.5, 3, u), p.z - 26], lens(34)]; } };
+      return { sec, calm: true, pose: t => { const u = drift(t / sec); return [[p.x + d * mix(-4.5, 3.5, u), mix(1.7, 2.7, u), p.z + mix(11, 8.5, u)], [p.x + d * mix(1.5, -2, u), mix(1.2, 2.2, u), p.z - 26], lens(34)]; } };
     },
     calm() {
       const d = side(), sec = long(1.1);

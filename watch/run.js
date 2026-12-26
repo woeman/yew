@@ -16,7 +16,7 @@ import { tell, listen } from './tell.js';
 
 const { min, max, hypot, floor } = Math;
 const el = (tag, id) => { const e = document.createElement(tag); if (id) e.id = id; return e; };
-const scene = art => new URL(`../assets/road/scenes/${art}.webp`, import.meta.url).href;
+const scene = art => new URL(/^crecy-/.test(art) ? `../assets/loading/${art}.jpg` : `../assets/road/scenes/${art}.webp`, import.meta.url).href;
 
 // The army that comes to a battle of the campaign: every earlier battle is really fought, unseen, by the same player.
 // A battle that is lost is fought again with its stragglers, as in the game (campaign.js, regroup).
@@ -50,7 +50,7 @@ export function makeShow(plan) {
   const shade = (to, sec = .5) => { darkTo = to; darkBy = 1 / max(.05, sec); return until(() => darkness === to); };
 
   // ---------------------------------------------------------------- paintings and the map
-  async function painting(name, move = true) {
+  async function painting(name, move = !/^crecy-/.test(name)) {
     const box = el('div'), img = el('img'); img.alt = ''; box.append(img); img.src = scene(name);
     try { await img.decode(); } catch { return null; }
     art.append(box); void box.offsetWidth; box.classList.add('on');
@@ -58,7 +58,7 @@ export function makeShow(plan) {
     return { off() { box.classList.remove('on'); sleep(1).then(() => { live?.end(); box.remove(); }); } };
   }
   let firstArt = null;
-  for (const [, , pic] of chapter.map || []) if (pic) new Image().src = scene(pic);
+  for (const pic of [...(chapter.map || []).map(m => m[2]), ...(chapter.rest || []).map(m => m?.[0])]) if (pic) new Image().src = scene(pic);
   const opened = painting(chapter.first, false).then(p => { firstArt = p; darkTo = 0; darkBy = 1.4; if (!on) step0(); });
   // Until the field is built there is no game clock, so the first painting is uncovered by a clock of its own.
   function step0() { if (on || over) return; const from = performance.now(); const go = now => { if (on || over) return; darkness = max(0, 1 - (now - from) / 700); dark.style.opacity = darkness; requestAnimationFrame(go); }; requestAnimationFrame(go); }
@@ -121,7 +121,7 @@ export function makeShow(plan) {
   }
 
   // ---------------------------------------------------------------- the battle, as the camera follows it
-  const fallen = [], fell = e => { if (e.type === 'death' || e.type === 'horseDown') { fallen.push({ x: e.x, z: e.z }); if (fallen.length > 90) fallen.shift(); } };
+  const fallen = [], fell = e => { if (e.type === 'death') { fallen.push({ x: e.x, z: e.z }); if (fallen.length > 90) fallen.shift(); } };
   let fighting = false, empty = 0, brain = 0, waveT = 0, lastMood = '';
   function direct(dt) {
     waveT += dt; const age = shotT, mood = shots.mood(s), T = shots.temper;
@@ -189,7 +189,7 @@ export function makeShow(plan) {
     for (const p of army) { p.go(); await sleep(.36); }
     await sleep(.8);
     if (stakes.length) {
-      let x = stakes[0].x - 8, z = stakes[0].z;
+      let x = stakes[0].x + 3, z = stakes[0].z;
       scenes(() => ({ name: 'stakes in', sec: 99, pace: 1, pose: (t, dt) => { const to = stakes.find(p => !p.done) || stakes.at(-1); const k = 1 - Math.exp(-dt * 1.9); x += (to.x - x) * k; z += (to.z - z) * k; return [[x - 7, 2.1, z - 7.5], [x + 5, 1, z + 1.5], tall() ? 58 : 40]; } }), .7);
       await sleep(.9);
       for (const p of stakes) { p.go(); p.done = true; await sleep(.3); }
@@ -233,7 +233,7 @@ export function makeShow(plan) {
     };
     await until(() => !rushing); s = survey(b);
   }
-  let rushing = null;
+  let rushing = null, resting = 0;
   async function play() {
     const { b, D, field } = on;
     if (chapter.map && !plan.skipTo) await journey(); else { await opened; await sleep(3.2); }
@@ -248,15 +248,20 @@ export function makeShow(plan) {
     while (b.phase !== 'over' && b.wave < end) {
       const i = b.wave + 1;
       if (!list.includes(i)) {
-        await shade(1, .5); await rush(() => b.phase === 'between' && list.includes(b.wave + 1));
+        await shade(1, .5);
+        // Several waves go by behind a painting.
+        const rest = chapter.rest?.[resting++], pic = rest && await painting(rest[0]);
+        if (pic) { art.hidden = false; covered = true; await shade(0, .7); speak(rest[1], '', 3.4); }
+        await Promise.all([rush(() => b.phase === 'between' && list.includes(b.wave + 1)), pic && sleep(4.6)]);
+        if (pic) { await shade(1, .5); pic.off(); art.hidden = true; covered = false; }
         if (b.phase === 'over') { shade(0, .8); break; }
         cut(() => shots.next(s, 'calm'), 0); await sleep(.15); shade(0, .8);
         await parley(b.wave + 1); await wave(b.wave + 1, true); 
       } else { await parley(i, i === 0 && !!b.stakeTotal && r() < .4); await wave(i, true); }
-      if (b.phase !== 'over' && b.wave < end) { turn(r() < .65 ? 'sun' : 'calm'); await sleep(5); }
+      if (b.phase !== 'over' && b.wave < end) { turn(D.endless ? (r() < .5 ? 'banner' : 'calm') : r() < .65 ? 'sun' : 'calm'); await sleep(5); }
     }
     const won = b.phase !== 'over' || b.result === 'victory', ours = french ? b.result === 'defeat' : won;
-    turn('sun'); await sleep(6);
+    turn(D.endless ? 'calm' : 'sun'); await sleep(6);
     speak(french ? (ours ? 'The line is broken' : 'The line still stands') : won ? 'The line holds' : 'The line is broken', '', 5.5);
     cut(() => ({ ...shots.next(s, D.endless || french ? 'valley' : 'crane'), sec: 99 }), 1.2); await sleep(8.5);
     if (on.camp && won) { C.settle(on.camp, b); try { if (parent.yewWatch) parent.yewWatch.camp = JSON.stringify({ seed: plan.seed, camp: on.camp }); } catch { /* another site's page */ } }
