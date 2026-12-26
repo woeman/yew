@@ -15,6 +15,8 @@
     for (const [i, t] of [...timers].sort((a, b) => a[1].at - b[1].at)) { if (t.at > now || !timers.has(i)) continue; if (t.every) t.at = now + t.every; else timers.delete(i); if (typeof t.fn === 'function') t.fn(...t.a); }
     const go = [...frames.values()]; frames.clear(); for (const fn of go) fn(now);
   };
+  // Nothing is really drawn unless it is wanted: that is what takes the time without a graphics card.
+  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'multiDrawArraysWEBGL']) { const f = C.prototype[k]; if (f) C.prototype[k] = function (...a) { if (window.__shot) return f.apply(this, a); }; }
   window.__real = real; window.__shot = true; window.__now = () => now / 1000;
   window.__run = async (secs, fps = 30, most = 40000) => {
     const end = now + secs * 1000, from = real.now(); let n = 0; window.__shot = false;
