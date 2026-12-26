@@ -10,6 +10,7 @@ const browser = await chromium.launch({ channel: 'chrome', args: ['--use-gl=angl
 const page = await (await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: J.scale || 1, hasTouch: !!J.mobile, isMobile: !!J.mobile, serviceWorkers: 'block' })).newPage();
 const said = []; page.on('console', m => { if (['error', 'warning'].includes(m.type()) || /^\[watch\]/.test(m.text())) said.push(`${m.type()}: ${m.text().slice(0, 300)}`); }); page.on('pageerror', e => said.push('PAGE ERROR ' + e.message + ' ' + (e.stack || '').slice(0, 400)));
 await page.addInitScript({ path: path.join(root, 'tools/watch/clock.js') }); if (fs.existsSync('tools/watch/hook.js')) await page.addInitScript({ path: path.join(root, 'tools/watch/hook.js') });
+if (J.gentle) await page.addInitScript(() => { window.__gentle = true; });      // for what loads as it goes: the clock waits for it
 await page.goto('http://localhost:8123/' + J.url);
 const t0 = Date.now(), run = (s) => page.evaluate(([s, f]) => window.__run(s, f), [s, J.fps || 30]);
 // wait for the first picture: keep the clock ticking while things load

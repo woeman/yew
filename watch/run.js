@@ -58,6 +58,7 @@ export function makeShow(plan) {
     return { off() { box.classList.remove('on'); sleep(1).then(() => { live?.end(); box.remove(); }); } };
   }
   let firstArt = null;
+  for (const [, , pic] of chapter.map || []) if (pic) new Image().src = scene(pic);
   const opened = painting(chapter.first, false).then(p => { firstArt = p; darkTo = 0; darkBy = 1.4; if (!on) step0(); });
   // Until the field is built there is no game clock, so the first painting is uncovered by a clock of its own.
   function step0() { if (on || over) return; const from = performance.now(); const go = now => { if (on || over) return; darkness = max(0, 1 - (now - from) / 700); dark.style.opacity = darkness; requestAnimationFrame(go); }; requestAnimationFrame(go); }
@@ -74,9 +75,9 @@ export function makeShow(plan) {
     let here = map.state.pos;
     for (const [key, mood, pic] of chapter.map) {
       const flying = key !== 'crossing' && where(key);
+      if (firstArt) await sleep(3);
       const sail = key === 'crossing' ? new Promise(ok => map.crossing(CROSSING.date.toUpperCase(), CROSSING.title, ok)) : map.go(flying, { french: foes[key], here: places[key][2], mood });
-      if (firstArt) { await sleep(.3); firstArt.off(); firstArt = null; }
-      chart.classList.add('on');
+      firstArt?.off(); firstArt = null; chart.classList.add('on');
       if (key === 'crossing') { await Promise.race([sail, sleep(9)]); continue; }
       for (const s of steps) for (const v of s.at === key ? [...(s.via || []), key] : []) map.state.seen.add(places[v][2]);
       const step = steps.filter(s => s.at === key).at(-1);
@@ -103,7 +104,8 @@ export function makeShow(plan) {
       const w = blend.width = min(1920, canvas.width), h = blend.height = Math.round(w * canvas.height / canvas.width);
       try { blend.getContext('2d').drawImage(canvas, 0, 0, w, h); mixing = 1; mixBy = 1 / soft; } catch { mixing = 0; }
     }
-    const next = make(); if (next) { shot = next; shotT = 0; }
+    const next = make(); if (!next) return; shot = next; shotT = 0;
+    if (bow && next.name !== 'bow') { on.stand.exit(); bow = null; }
   }
   function pose(dt) {
     if (!shot || bow) { on.field.shot = bow ? null : on.field.shot; return; }
@@ -141,23 +143,23 @@ export function makeShow(plan) {
   }
 
   // ---------------------------------------------------------------- one man's own bow (fps/stand.js)
-  let lastBow = 1, draws = 0;
+  let lastBow = 1;
   function takeBow() {
     const { b, stand } = on; if (!s.lead || s.near > 185 || s.near < 24) { lastBow = 0; return false; }
     const c = b.companies.filter(c => c.unit === 'archers' && c.men > 6 && c.state === 'line').sort((p, q) => Math.abs(p.x - s.lead.x * .7) - Math.abs(q.x - s.lead.x * .7))[floor(r() * 2)];
     if (!c) { lastBow = 1; return false; }
-    cut(() => { stand.enter(b, c); bow = { t: 0, for: 19 + r() * 9, aim: .1 + r() * .35, rest: .6, none: 0 }; draws = 0; return shot; }, .45); return true;
+    cut(() => { stand.enter(b, c); bow = { t: 0, for: 19 + r() * 9, aim: .1 + r() * .35, rest: .6, none: 0 }; return { name: 'bow' }; }, .45); return true;
   }
   function archer(dt) {
     const { b, stand } = on, st = stand.state; bow.t += dt; bow.rest -= dt;
     S.callLeader(b); S.watchLeader(b);
     if (st.company.men <= 0 || st.company.state !== 'line' || (bow.t > bow.for && !st.follow && st.followT <= 0 && !st.drawing) || bow.none > 3) {
-      if (!want) cut(() => { stand.exit(); bow = null; lastBow = r() < .5 ? 1 : 2; return shots.next(s); }, .45);
+      if (!want) cut(() => { lastBow = r() < .5 ? 1 : 2; return shots.next(s); }, .45);
       return;
     }
     if (st.follow || st.followT > 0) { bow.rest = .5; return; }
     bow.none = st.lock || st.drawing ? 0 : bow.none + dt;
-    if (!st.drawing) { if (st.lock && bow.rest <= 0 && s.near > 9) { stand.press(); draws++; bow.aim = r() < .8 ? .12 + r() * .35 : .8 + r() * .5; } }
+    if (!st.drawing) { if (st.lock && bow.rest <= 0 && s.near > 9) { stand.press(); bow.aim = r() < .8 ? .12 + r() * .35 : .8 + r() * .5; } }
     else if (st.draw >= 1 && st.held > bow.aim) { stand.release(b); bow.rest = .5 + r() * .7; }
   }
 
@@ -213,7 +215,7 @@ export function makeShow(plan) {
     s = survey(b); cut(() => shots.next(s, french ? 'valley' : r() < .5 ? 'crane' : null), .6);
     await until(() => b.phase !== 'battle' || waveT > 118);
     if (b.phase === 'battle') { await shade(1, .5); await rush(() => b.phase !== 'battle'); cut(() => shots.next(s, 'sun'), 0); shade(0, .7); }
-    fighting = false; if (bow) { cut(() => { on.stand.exit(); bow = null; return shots.next(s, 'sun'); }, .5); }
+    fighting = false; if (bow) turn('behind');
   }
   // Fights on behind the dark, a slice of it to each picture.
   async function rush(done) {
@@ -227,7 +229,7 @@ export function makeShow(plan) {
   let rushing = null;
   async function play() {
     const { b, D, field } = on;
-    if (chapter.map && !plan.skipTo) await journey(); else { await opened; await sleep(1.2); }
+    if (chapter.map && !plan.skipTo) await journey(); else { await opened; await sleep(3.2); }
     if (on.army) { while (!on.army.done) await sleep(.02); on.camp = on.army.value; }
     tell('chapter', { title: chapter.title });
     await shade(1, .6); firstArt?.off(); firstArt = null; covered = false; chart.hidden = true; art.hidden = true;

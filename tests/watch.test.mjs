@@ -14,7 +14,7 @@ const only = process.argv[2], seed = +process.argv[3] || 5, verbose = true;
 // A page that agrees to everything.
 const any = (over = {}) => { const t = function () {}; Object.assign(t, over); const p = new Proxy(t, { get: (o, k) => (k in over ? over[k] : k === Symbol.toPrimitive ? () => 1 : k === Symbol.iterator ? undefined : k === 'then' ? undefined : (over[k] = any())), set: (o, k, v) => { over[k] = v; return true; }, apply: () => any(), construct: () => any() }); return p; };
 const said = [];
-globalThis.innerWidth = 1920; globalThis.innerHeight = 1080;
+globalThis.devicePixelRatio = 1; globalThis.innerWidth = 1920; globalThis.innerHeight = 1080;
 globalThis.document = any({ createElement: () => { const kids = []; return any({ children: [any(), any()], isConnected: true, closest: () => null, offsetWidth: 1, append() {}, getBoundingClientRect: () => ({ width: 1920, height: 1080, left: 0, top: 0 }), decode: async () => {}, width: 1920, height: 1080, kids }); }, body: any(), fonts: undefined });
 globalThis.location = { origin: 'x', pathname: '/', search: '', replace() {} };
 globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
@@ -28,7 +28,7 @@ async function play(id, at) {
   const plan = { ...planFor(`?watch=1&style=${id}&chapter=${at}&tv=1&seed=${seed}`) }, ch = plan.chapter;
   const D = atLevel(ch.road === undefined ? battleFor(ch.mode, seed) : BATTLES[ROADS[ch.road].battle], FAIR), b = S.createBattle(D, { seed, deploy: !D.side });
   setHill(null); said.length = 0; frames = [];
-  const field = any({ view: {}, scenery: any({ fire: null }), shot: null, screen: () => null }), stand = any({ state: { active: false, company: null }, pace: () => 1 });
+  const field = any({ view: {}, scenery: any({ fire: null }), shot: null, screen: () => null }), st = { active: false, company: null, lock: null, draw: 1, held: 9, followT: 0 }, stand = any({ state: st, pace: () => 1, enter: (_, c) => { st.active = true; st.company = c; st.lock = {}; return true; }, exit: () => { st.active = false; } });
   const show = makeShow(plan); await new Promise(r => setTimeout(r, 0));
   show.start({ b, D, field, stand, battery() {} });
   const { defend } = await import('../sim/french.js');

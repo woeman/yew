@@ -26,14 +26,16 @@
   quieten();
   function quieten() {
   // Nothing is really drawn unless it is wanted: that is what takes the time without a graphics card.
-  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'multiDrawArraysWEBGL']) { const f = C.prototype[k]; if (f) C.prototype[k] = function (...a) { if (window.__shot) return f.apply(this, a); }; }
+  // Pictures a page paints for itself, off the screen (the ground, for one), are always drawn.
+  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) { const bind = C.prototype.bindFramebuffer; C.prototype.bindFramebuffer = function (t, f) { this.__off = !!f; return bind.call(this, t, f); }; }
+  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) if (C) for (const k of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'multiDrawArraysWEBGL']) { const f = C.prototype[k]; if (f) C.prototype[k] = function (...a) { if (window.__shot || this.__off) return f.apply(this, a); }; }
   // A copy of a picture that was not drawn is left empty, and not black.
   const copy = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (i, ...a) { if (window.__shot || !(i instanceof HTMLCanvasElement)) return copy.call(this, i, ...a); };
   }
   window.__real = real; window.__shot = true; window.__now = () => now / 1000;
   window.__run = async (secs, fps = 30, most = 40000) => {
     const end = now + secs * 1000, from = real.now(); let n = 0; window.__shot = false;
-    while (now < end - 1 && real.now() - from < most) { step(1000 / fps); if (++n % 6 === 0) await breathe(); }
+    while (now < end - 1 && real.now() - from < most) { step(1000 / fps); if (window.__gentle) await new Promise(ok => real.set(ok, 12)); else if (++n % 6 === 0) await breathe(); }
     return now >= end - 1;
   };
   window.__draw = async () => { window.__shot = true; step(1000 / 30); await breathe(); };
