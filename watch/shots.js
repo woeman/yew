@@ -168,8 +168,8 @@ export function makeShots({ b, tall, r, eye, fallen = [] }) {
     // Straight down on the crossing arrows.
     top(s) {
       if (!s.lead || s.near > 105) return null;
-      // The nearest of them and the men they are coming for, both in the picture.
-      const at = q => ({ x: q.x * .93, z: clamp(q.z * .52, -52, -8) }), a0 = at(s.lead), to = trail(a0.x, a0.z, .7), sec = long(), d = side(), high = clamp(s.near * .5 + 20, 30, 62);
+      // The nearest of them and the men they are coming for, both in the picture, and never the tops of the trees.
+      const at = q => { const z = clamp(q.z * .52, -52, -8), w = b.field.halfWidth(z) - 16; return { x: clamp(q.x * .93, -w, w), z }; }, a0 = at(s.lead), to = trail(a0.x, a0.z, .7), sec = long(), d = side(), high = clamp(s.near * .5 + 20, 30, 62);
       return { sec, far: s.near > 60, pose: (t, dt, n) => { const u = drift(t / sec); to.to(n.lead && at(n.lead), dt); return [[to.x + d * mix(9, -5, u), (tall() ? 1.25 : 1) * mix(high, high * .86, u), to.z + mix(high * .42, high * .34, u)], [to.x, 0, to.z], lens(40), d * mix(.05, -.03, u)]; } };
     },
     // Up from the banner until the whole line lies below.
