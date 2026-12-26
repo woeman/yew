@@ -5,19 +5,8 @@
    1920,
    1080
   ],
-  "from": 56,
-  "every": 4,
-  "count": 12,
-  "fps": 20
- },
- "ridge-king": {
-  "url": "play.html?watch=1&tv=1&style=ridge&seed=21",
-  "size": [
-   1280,
-   720
-  ],
-  "from": 368,
-  "every": 2,
+  "from": 62,
+  "every": 3,
   "count": 12,
   "fps": 20
  },
@@ -27,9 +16,21 @@
    844,
    390
   ],
-  "from": 190,
-  "every": 10,
-  "count": 12,
+  "from": 60,
+  "every": 8,
+  "count": 18,
+  "fps": 20,
+  "mobile": true
+ },
+ "up-top": {
+  "url": "play.html?watch=1&tv=1&style=storm&seed=5",
+  "size": [
+   390,
+   844
+  ],
+  "from": 60,
+  "every": 8,
+  "count": 18,
   "fps": 20,
   "mobile": true
  }
