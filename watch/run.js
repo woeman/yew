@@ -51,7 +51,7 @@ export function makeShow(plan) {
 
   // ---------------------------------------------------------------- paintings and the map
   async function painting(name, move = !/^crecy-/.test(name)) {
-    const box = el('div'), img = el('img'); img.alt = ''; box.append(img); img.src = scene(name);
+    const box = el('div'), img = el('img'); img.alt = ''; box.append(img); box.classList.toggle('square', /^crecy-/.test(name)); img.src = scene(name);
     try { await img.decode(); } catch { return null; }
     art.append(box); void box.offsetWidth; box.classList.add('on');
     const live = move ? livingPicture(box, img) : null; live?.show(name, scene('moving/' + name));

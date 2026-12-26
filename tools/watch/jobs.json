@@ -1,114 +1,129 @@
 {
- "storm": {
-  "url": "play.html?watch=1&tv=1&style=storm&seed=21",
+ "full-storm": {
+  "url": "play.html?watch=1&tv=1&style=storm&seed=34",
   "size": [
-   1280,
-   720
+   1920,
+   1080
   ],
-  "from": 24,
-  "every": 14,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 31,
+  "fps": 20,
+  "from": 3
  },
- "ridge-end": {
-  "url": "play.html?watch=1&tv=1&style=ridge&seed=21",
+ "full-bowman": {
+  "url": "play.html?watch=1&tv=1&style=bowman&seed=34",
   "size": [
-   1280,
-   720
+   1920,
+   1080
   ],
-  "from": 340,
-  "every": 6,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 34,
+  "fps": 20,
+  "from": 3
  },
- "bowman": {
-  "url": "play.html?watch=1&tv=1&style=bowman&seed=21",
+ "full-lords": {
+  "url": "play.html?watch=1&tv=1&style=lords&seed=34",
   "size": [
-   1280,
-   720
+   1920,
+   1080
   ],
-  "from": 40,
-  "every": 15,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 34,
+  "fps": 20,
+  "from": 3
  },
- "lords": {
-  "url": "play.html?watch=1&tv=1&style=lords&seed=21",
+ "full-road-1": {
+  "url": "play.html?watch=1&tv=1&style=campaign&chapter=1&seed=34",
   "size": [
-   1280,
-   720
+   1920,
+   1080
   ],
-  "from": 30,
-  "every": 15,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 26,
+  "fps": 20,
+  "from": 3
  },
- "road-1": {
-  "url": "play.html?watch=1&tv=1&style=campaign&chapter=1&seed=21",
+ "full-road-2": {
+  "url": "play.html?watch=1&tv=1&style=campaign&chapter=2&seed=34",
   "size": [
-   1280,
-   720
+   1920,
+   1080
   ],
-  "from": 44,
-  "every": 11,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 17,
+  "fps": 20,
+  "from": 3
  },
- "road-3": {
-  "url": "play.html?watch=1&tv=1&style=campaign&chapter=3&seed=21",
+ "wide-ridge": {
+  "url": "play.html?watch=1&tv=1&style=ridge&seed=34",
   "size": [
-   1280,
-   720
+   844,
+   390
   ],
-  "from": 44,
-  "every": 10,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 41,
+  "fps": 20,
+  "from": 3,
+  "mobile": true
  },
- "road-4": {
-  "url": "play.html?watch=1&tv=1&style=campaign&chapter=4&seed=21",
+ "wide-bowman": {
+  "url": "play.html?watch=1&tv=1&style=bowman&seed=34",
   "size": [
-   1280,
-   720
+   844,
+   390
   ],
-  "from": 44,
-  "every": 20,
-  "count": 24,
-  "fps": 20
+  "count": 12,
+  "every": 34,
+  "fps": 20,
+  "from": 3,
+  "mobile": true
  },
- "plain": {
-  "url": "play.html",
+ "wide-road-4": {
+  "url": "play.html?watch=1&tv=1&style=campaign&chapter=4&seed=34",
+  "size": [
+   844,
+   390
+  ],
+  "count": 12,
+  "every": 47,
+  "fps": 20,
+  "from": 3,
+  "mobile": true
+ },
+ "up-road-1": {
+  "url": "play.html?watch=1&tv=1&style=campaign&chapter=1&seed=34",
   "size": [
    390,
    844
   ],
-  "from": 1,
-  "every": 3,
-  "count": 6,
+  "count": 12,
+  "every": 26,
   "fps": 20,
+  "from": 3,
   "mobile": true
  },
- "normal": {
-  "url": "play.html?play=1&seed=3",
+ "up-road-2": {
+  "url": "play.html?watch=1&tv=1&style=campaign&chapter=2&seed=34",
   "size": [
-   1280,
-   720
+   390,
+   844
   ],
-  "from": 1,
-  "every": 4,
-  "count": 6,
-  "fps": 20
- },
- "hold": {
-  "url": "play.html?watch=1&tv=1&style=campaign&chapter=2&from=1&seed=13",
-  "size": [
-   480,
-   270
-  ],
-  "from": 92,
-  "every": 6,
-  "count": 2,
+  "count": 12,
+  "every": 17,
   "fps": 20,
-  "last": 48
+  "from": 3,
+  "mobile": true
+ },
+ "up-road-3": {
+  "url": "play.html?watch=1&tv=1&style=campaign&chapter=3&seed=34",
+  "size": [
+   390,
+   844
+  ],
+  "count": 12,
+  "every": 25,
+  "fps": 20,
+  "from": 3,
+  "mobile": true
  }
 }

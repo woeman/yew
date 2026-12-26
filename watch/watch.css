@@ -15,6 +15,7 @@ body.watching,body.watching *{cursor:none!important}
 #w-art img,#w-art canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 46%;animation:w-near 16s linear both}
 #w-art canvas{animation:none}
 #w-art>div:after{content:'';position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 46%,#0000 55%,#07050a99)}
+#w-art>.square img{object-position:50% 8%;transform-origin:50% 25%}
 @keyframes w-near{from{transform:scale(1.02)}to{transform:scale(1.13)}}
 #w-say{inset:auto auto max(7vh,calc(env(safe-area-inset-bottom) + 26px)) 0!important;margin:0;padding:34px 90px 26px clamp(22px,5vw,96px);max-width:92%;opacity:0;transform:translateY(8px);transition:opacity .9s,transform 1.4s cubic-bezier(.2,.7,.2,1);
   background:linear-gradient(90deg,#07050aa6,#07050a59 55%,#07050a00);-webkit-mask:linear-gradient(#0000,#000 38%,#000 66%,#0000);mask:linear-gradient(#0000,#000 38%,#000 66%,#0000)}
@@ -28,3 +29,4 @@ body.held #w-art *{animation-play-state:paused}
 /* the long cut: each battle in a frame of its own */
 #chapters{position:fixed;inset:0;z-index:30;background:#07050a}
 #chapters iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#07050a}
+@media (prefers-reduced-motion:reduce){#w-art img{animation:none}}
