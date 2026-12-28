@@ -2,7 +2,9 @@
 // own beginning, so it goes round without a gap, and it sinks under the pause card instead of stopping.
 
 // Each piece is a file in assets/music. Until a battle has one it is played without music, and nothing is fetched.
-export const MUSIC = {};
+export const MUSIC = {
+  title: 'title.mp3', harfleur: 'harfleur.mp3', corbie: 'corbie.mp3', bethencourt: 'bethencourt.mp3', agincourt: 'agincourt.mp3',
+};
 
 const KEY = 'yew-music', FULL = .7;              // how loud it is until the player moves the slider
 const FADE = 3;                                  // seconds the end of a piece overlaps its beginning
@@ -54,7 +56,7 @@ export function makeMusic(sound, D, where, pieces = MUSIC) {
     if (!name) return stop();
     // audio.js silences its own master on the pause card, so the music hangs beside it.
     if (!bus) { bus = c.createGain(); bus.gain.value = 0; bus.connect(c.destination); }
-    const level = sound.muted || sound.hidden ? 0 : vol * .34 * (sound.paused ? .45 : 1) * (screen === 'battle' ? .8 : 1);
+    const level = sound.muted || sound.hidden ? 0 : vol * .6 * (sound.paused ? .45 : 1) * (screen === 'battle' ? .6 : 1);
     bus.gain.setTargetAtTime(level, c.currentTime, .3);
     if (sound.muted || sound.hidden) return;
     if (piece?.name !== name) { stop(); start(name); }
