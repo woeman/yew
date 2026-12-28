@@ -14,6 +14,7 @@ import { makeStand } from './fps/stand.js';
 import { Sound } from './audio.js?v=5';
 import { makeField } from './sound/field.js';
 import { makeMusic } from './sound/music.js';
+import { makeCaptains } from './sound/captains.js';
 import { LOADING_FACTS, pick } from './data/loading.js';
 import { battleFor, isMode, showBattles, keepBest, bestOf, marchesFirst } from './modes.js';
 import * as F from './sim/french.js';
@@ -63,6 +64,11 @@ const sound = new Sound();
 const around = makeField(sound, b, S);     // the noise of the field beyond your own bow
 const fury = makeFury(b), quake = makeQuake(() => field, fury, () => sound.muted);
 const music = makeMusic(sound, D, () => screen);
+// What the captains call out is shown as well as spoken, so nothing is lost with the sound off.
+const captains = makeCaptains(sound, b, { silent: !!plan || !mode, onSay(who, text) {
+  $('say').hidden = !who;
+  if (who) { set('say-who', who.name); set('say-text', text); }
+} });
 // The pace the player last chose, kept from battle to battle.
 const kept = (() => { try { return +localStorage.getItem('yew-speed') || 2; } catch { return 2; } })();
 let field, stand, speed = kept, fieldSpeed = kept, hitT = 0, paused = false, volleyMode = false, toastT = 0, last = 0, acc = 0, clock = 0;
@@ -432,7 +438,7 @@ let cine = null;
 function openWave() {
   const w = D.waves[b.wave];
   banner(`Wave ${roman(b.wave + 1)}`, w.name, '', 3.2);
-  sound.cue(1); buzz(60); battery(); around.waveOpens();
+  sound.cue(1); buzz(60); battery(); around.waveOpens(); captains.waveOpens(3.6);
   cine = { t: 0, for: 3.2, group: null };
 }
 // At Harfleur the great guns speak as each wave opens.
@@ -488,7 +494,7 @@ function soundHorn() {
 }
 function callEarly() {
   if (!S.canCallEarly(b)) return;
-  S.startWave(b); setWaveTitle(); sound.cue(1); around.waveOpens(); banner(`Wave ${roman(b.wave + 1)}`, D.waves[b.wave].name);
+  S.startWave(b); setWaveTitle(); sound.cue(1); around.waveOpens(); captains.waveOpens(1.5); banner(`Wave ${roman(b.wave + 1)}`, D.waves[b.wave].name);
   toast(`${D.waves[b.wave].name}: they come on early. ${D.waves[b.wave].herald.split('. ')[0].replace(/\.$/, '')}.`, 6, null);
 }
 
@@ -577,7 +583,7 @@ function pause() {
   const w = D.waves[Math.max(0, b.wave)];
   card('Paused', screen === 'battle' ? w.name : `${D.name}, ${D.date}`, `<p>The battle waits for you.</p>${(f => `<p class="fact-note">${esc(f.text)}<small>${esc(f.source)}</small></p>`)(pick(LOADING_FACTS))}`,
     ['Resume', () => { paused = false; }], [sound.muted ? 'Sound: off' : 'Sound: on', () => { setMute(!sound.muted); paused = false; pause(); }], ['Start again', restart], ['Title', quit]);
-  $('card-text').append(music.slider(), quake.toggle());
+  $('card-text').append(music.slider(), quake.toggle(), captains.toggle());
 }
 
 // ---------------------------------------------------------------- battle HUD
@@ -824,7 +830,7 @@ function soundFrame(dt) {
     near = Math.min(near, -a.z);
   }
   sound.tick(dt, riders ? 1 - near / 150 : 0, riders, stand.state.drawing ? stand.state.draw : 0);
-  around.tick(screen, dt, fury);
+  around.tick(screen, dt, fury); captains.tick(screen, dt);
 }
 // Every volley and blow is heard once, however fast the battle runs.
 function soundEvent(e) {
@@ -850,7 +856,7 @@ function events() {
   for (const e of b.events) {
     fury.event(e);
     if (show) { if (e.type === 'guns') field.scenery.fireGuns(e.shots, () => { field.shake = Math.min(1, field.shake + .3); }); show.event(e); continue; }
-    soundEvent(e); around.event(e, panOf);
+    soundEvent(e); around.event(e, panOf); captains.event(e);
     if ((e.type === 'wave' || e.type === 'waveOver')) honours.note(b);
     if (french) { frenchEvent(e); continue; }
     if (e.type === 'captured') { ransom.n += Math.max(1, Math.round(e.ransom * ECONOMY.perCapture)); ransom.x = e.x; ransom.z = e.z; ransom.at ??= tick + .7; }
@@ -1359,7 +1365,7 @@ async function boot() {
   bindOrders(); bindDeploy(); bindCouncil(); bindBow();
   if (!show) tutor = makeTutor(D, lessons(), $('td'));
   keysTick = bindPointer(canvas);
-  window.Yew = { fury, tutor, camp, C, around, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
+  window.Yew = { fury, tutor, camp, C, around, captains, music, endSight, goTo, sound, b, S, H, field, stand, takeBow, leaveBow, startDeploy, soundHorn, openCouncil, callEarly, finish, release: fpRelease };
   $('load').hidden = true;
   for (const n of ['victory', 'defeat']) new Image().src = `./assets/ui/${n}.webp`;      // the last card's painting, before it is wanted
   if (show) startWatch();

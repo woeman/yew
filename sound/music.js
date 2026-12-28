@@ -56,7 +56,7 @@ export function makeMusic(sound, D, where, pieces = MUSIC) {
     if (!name) return stop();
     // audio.js silences its own master on the pause card, so the music hangs beside it.
     if (!bus) { bus = c.createGain(); bus.gain.value = 0; bus.connect(c.destination); }
-    const level = sound.muted || sound.hidden ? 0 : vol * .6 * (sound.paused ? .45 : 1) * (screen === 'battle' ? .6 : 1);
+    const level = sound.muted || sound.hidden ? 0 : vol * .6 * (sound.paused ? .45 : 1) * (screen === 'battle' ? .6 : 1) * (sound.talking ? .5 : 1);
     bus.gain.setTargetAtTime(level, c.currentTime, .3);
     if (sound.muted || sound.hidden) return;
     if (piece?.name !== name) { stop(); start(name); }

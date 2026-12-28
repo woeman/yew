@@ -112,6 +112,7 @@ export function makeField(sound, b, S) {
     if (!live) return;
     let torches = 0;
     if (fight) for (const a of b.agents) if (a.type === 'torch' && S.isActive(a)) torches++;
+    bus.gain.setTargetAtTime(sound.talking ? .45 : 1, sound.ctx.currentTime, .08);      // room for a captain to be heard
     if (now > gave) bed.gain.setTargetAtTime(1 - .42 * clamp(sound.pull), sound.ctx.currentTime, .16);      // the field falls away as you draw
     const across = x => Math.max(-.7, Math.min(.7, (x || 0) / 60));
     loop('march', .25 * fury.feet, across(fury.feetX));

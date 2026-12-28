@@ -1,6 +1,8 @@
 // The battle sounds made in code. `node tests/sound.test.mjs`
 import { MAKES, LOOPS, needed } from '../sound/makes.js';
 import { MUSIC, pieceFor } from '../sound/music.js';
+import { LINES, RECORDED, MANNER } from '../data/voices.js';
+import { ROLL } from '../data/campaign.js';
 import { existsSync } from 'fs';
 import { AGINCOURT } from '../data/agincourt.js';
 import { BATTLES } from '../data/battles.js';
@@ -29,4 +31,13 @@ check(pieceFor('menu', CRECY) === 'title' && pieceFor('road', BATTLES.corbie) ==
 check(pieceFor('battle', FRENCH_DAY) === 'agincourt' && pieceFor('battle', makeEndless(CRECY, 1)) === 'crecy', 'the French side and endless battles borrow their field’s piece');
 check([AGINCOURT, CRECY, ...Object.values(BATTLES)].every(d => pieces.includes(pieceFor('battle', d))), 'every battle asks for a piece by a known name');
 check(Object.entries(MUSIC).every(([k, f]) => pieces.includes(k) && existsSync(new URL('../assets/music/' + f, import.meta.url))), 'every piece named has its file');
+check(ROLL.every(c => MANNER[c.key] && ['come', 'horse', 'plate', 'close', 'broken', 'won', ...(c.unit === 'archers' ? ['short', 'charge'] : [])].every(k => LINES[c.key]?.[k])), 'no captain is lost for words');
+check(Object.keys(LINES).every(k => ROLL.some(c => c.key === k)), 'nobody speaks who is not on the roll');
+const words = Object.values(LINES).flatMap(l => Object.values(l));
+check(words.every(w => w.split(/\s+/).length <= 14) && new Set(words).size === words.length, 'every line is short enough to shout, and no two are the same');
+check(!/\b(fire|stakes?|mud|rain|okay|Agincourt|Harfleur|Crispin|King|Henry)\b/i.test(words.join(' ')), 'lines fit all four battles, and archers loose, never fire');
+for (const [k, r] of Object.entries(RECORDED)) {
+  const cuts = Object.keys(LINES[k]).map(l => r.cuts[l]);
+  check(existsSync(new URL('../assets/voice/' + r.file, import.meta.url)) && cuts.every(c => c?.[1] > c?.[0]), `${k} is recorded, every line marked`);
+}
 if (failed) { console.log(failed + ' failed'); process.exit(1); }
